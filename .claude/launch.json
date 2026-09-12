@@ -41,7 +41,7 @@
       "name": "backend",
       "runtimeExecutable": "mvn",
       "runtimeArgs": ["-q", "spring-boot:run"],
-      "cwd": "/Users/macbookair2020/Desktop/PROJECTS/TIRIK TARIX/backend",
+      "cwd": "backend",
       "port": 8080,
       "autoPort": false
     }
