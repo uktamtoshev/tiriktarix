@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+  <!--
+    ILVIRS — чистый референс без единой буквы: это изображение прикладывается
+    к видео-генератору как образец персонажа.
+    Голова, тиара, лицо, воротник и торс — геометрия 1:1 из
+    frontend/src/components/Mascot.tsx (круг тела r43 при cy=76).
+    Дорисованы только подол, рукава с лапами, стопы и хвост — на сайте
+    маскот виден по пояс, для анимации нужен полный рост.
+  -->
+  <defs>
+    <clipPath id="torso"><circle cx="60" cy="76" r="43"/></clipPath>
+  </defs>
+
+  <rect width="1200" height="1200" fill="#f7f2e6"/>
+
+  <g transform="translate(192,14) scale(5.8)">
+    <!-- хвост снежного барса — за корпусом -->
+    <path d="M104 170 C142 168 154 134 138 106" fill="none" stroke="#c5cedb" stroke-width="16" stroke-linecap="round"/>
+    <path d="M124 172 l3 -10" stroke="#8b96a6" stroke-width="3.4" stroke-linecap="round" opacity="0.5"/>
+    <path d="M142 156 l8 -6" stroke="#8b96a6" stroke-width="3.4" stroke-linecap="round" opacity="0.5"/>
+    <path d="M148 130 l9 -1" stroke="#8b96a6" stroke-width="3.4" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- стопы: выглядывают из-под подола -->
+    <ellipse cx="49" cy="173" rx="9.5" ry="6" fill="#e2e8f1"/>
+    <ellipse cx="71" cy="173" rx="9.5" ry="6" fill="#e2e8f1"/>
+
+    <!-- рукава: уходят за силуэт, начало прячется под торсом -->
+    <path d="M34 92 C16 110 6 130 6 148" fill="none" stroke="#1a2130" stroke-width="21" stroke-linecap="round"/>
+    <path d="M86 92 C104 110 114 130 114 148" fill="none" stroke="#1a2130" stroke-width="21" stroke-linecap="round"/>
+
+    <!-- подол чапана -->
+    <path d="M27 96 C20 122 15 148 13 168 Q60 180 107 168 C105 148 100 122 93 96 Z" fill="#1a2130"/>
+    <path d="M15 158 Q60 170 105 158" fill="none" stroke="#c8a247" stroke-width="2.4"/>
+
+    <!-- манжеты и лапы -->
+    <path d="M-2 138 h16" stroke="#c8a247" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M106 138 h16" stroke="#c8a247" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="6" cy="150" r="10.5" fill="#c5cedb"/>
+    <circle cx="114" cy="150" r="10.5" fill="#c5cedb"/>
+
+    <!-- ═══ дальше всё как на сайте, до пикселя ═══ -->
+    <circle cx="35" cy="31" r="10" fill="#e2e8f1"/>
+    <circle cx="85" cy="31" r="10" fill="#e2e8f1"/>
+    <circle cx="60" cy="76" r="43" fill="#1a2130"/>
+    <circle cx="60" cy="56" r="32" fill="#c5cedb"/>
+    <path d="M19 64 L60 101 L101 64 Z" fill="#c5cedb"/>
+    <g clip-path="url(#torso)">
+      <path d="M19 64 L60 101 L60 126 L2 126 L2 64 Z" fill="#1a2130"/>
+      <path d="M101 64 L60 101 L60 126 L118 126 L118 64 Z" fill="#1a2130"/>
+      <path d="M19 64 L60 101 L101 64" fill="none" stroke="#c8a247" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M24 65.5 L60 96 L96 65.5" fill="none" stroke="#ede2c8" stroke-opacity="0.7" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M60 101 V126" stroke="#c8a247" stroke-width="2.2"/>
+      <path d="M34 81.7 L38.3 86 L34 90.3 L29.7 86 Z" fill="#c8a247"/>
+      <path d="M45 96.2 L47.8 99 L45 101.8 L42.2 99 Z" fill="#c8a247"/>
+      <path d="M86 81.7 L90.3 86 L86 90.3 L81.7 86 Z" fill="#c8a247"/>
+      <path d="M75 96.2 L77.8 99 L75 101.8 L72.2 99 Z" fill="#c8a247"/>
+    </g>
+    <!-- продолжение золотой планки по подолу, одной непрерывной линией -->
+    <path d="M60 118 V172" stroke="#c8a247" stroke-width="2.2"/>
+    <path d="M46 42 Q60 33 74 42" fill="none" stroke="#c8a247" stroke-width="3.6" stroke-linecap="round"/>
+    <circle cx="53" cy="30" r="2.1" fill="#c8a247"/>
+    <circle cx="60" cy="27" r="2.8" fill="#c8a247"/>
+    <circle cx="67" cy="30" r="2.1" fill="#c8a247"/>
+    <circle cx="41" cy="60" r="1.9" fill="#8b96a6"/>
+    <circle cx="75.5" cy="58" r="1.6" fill="#8b96a6"/>
+    <circle cx="42" cy="69" r="4.4" fill="#e9a3b0"/>
+    <circle cx="78" cy="69" r="4.4" fill="#e9a3b0"/>
+    <circle cx="49" cy="58" r="4.6" fill="#0a0d13"/>
+    <circle cx="50.8" cy="56.2" r="1.7" fill="#fff"/>
+    <circle cx="47.4" cy="60" r="0.9" fill="#fff" fill-opacity="0.7"/>
+    <circle cx="71" cy="58" r="4.6" fill="#0a0d13"/>
+    <circle cx="72.8" cy="56.2" r="1.7" fill="#fff"/>
+    <circle cx="69.4" cy="60" r="0.9" fill="#fff" fill-opacity="0.7"/>
+    <circle cx="60" cy="66" r="2.6" fill="#7c8797"/>
+    <path d="M53 73 Q60 78.6 67 73" fill="none" stroke="#3c4657" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>
