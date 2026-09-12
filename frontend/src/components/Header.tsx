@@ -8,6 +8,7 @@ import { api, authApi, AvatarState, getClientId, getToken, logout, Profile } fro
 import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
+import { isMenuTransition, sectionOf } from "@/lib/nav";
 import LangSwitch from "@/components/ui/LangSwitch";
 import { Star } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
@@ -145,22 +146,17 @@ export default function Header() {
   }, []);
 
   /*
-    Boshqa BO'LIMGA o'tilganda «quyosh pardasi» ochiladi: belgi aylanib
-    kattalashadi, so'ng oq quyosh butun ekranni yoritadi (NavSunburst).
-    Manzilning birinchi bo'lagiga qaraladi: ajdodlar ro'yxatidan bitta
-    ajdodning sahifasiga kirish — bo'lim almashuvi emas, u yerda bunday
-    chaqnash ortiqcha shovqin bo'lardi.
+    «Quyosh pardasi» bosh menyuga kirilganda va undan chiqilganda ochiladi:
+    belgi aylanib kattalashadi, so'ng oq quyosh butun ekranni yoritadi
+    (NavSunburst). Qaror qoidasi — `lib/nav.ts` da, u yerda sinovi ham bor.
   */
-  const section = pathname.split("/")[1] ?? "";
+  const section = sectionOf(pathname);
   const prevSection = useRef<string | null>(null);
 
   useEffect(() => {
-    // Birinchi yuklanish — bu o'tish emas, chaqnamaydi
-    if (prevSection.current === null || prevSection.current === section) {
-      prevSection.current = section;
-      return;
-    }
+    const from = prevSection.current;
     prevSection.current = section;
+    if (!isMenuTransition(from, section)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
     const start = window.setTimeout(() => setNavBurst(true), 0);
