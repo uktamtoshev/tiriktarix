@@ -667,7 +667,8 @@ public class DuelService {
     }
 
     /** Elo: kutilgan natijadan qanchalik chetlashgan bo'lsa, shuncha ball. */
-    private static int eloDelta(int mine, int opponent, double actual) {
+    // Paket ichida ochiq — reyting hisobi sinovdan o'tkaziladi (DuelRatingTest).
+    static int eloDelta(int mine, int opponent, double actual) {
         double expected = 1.0 / (1.0 + Math.pow(10, (opponent - mine) / 400.0));
         return (int) Math.round(ELO_K * (actual - expected));
     }
