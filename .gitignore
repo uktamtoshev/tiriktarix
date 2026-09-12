@@ -6,6 +6,9 @@
 backups/
 .claude/settings.local.json
 
+# Mini-otbor uchun ishchi hujjat — o'zida «git ga qo'shilmaydi» deb yozilgan
+docs/mini_otbor_333.md
+
 # Node / Next.js
 node_modules/
 .next/

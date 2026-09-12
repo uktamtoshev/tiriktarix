@@ -6,7 +6,10 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
-        "dev"
+        "dev",
+        "--",
+        "-p",
+        "55708"
       ],
       "cwd": "frontend",
       "port": 55708,
