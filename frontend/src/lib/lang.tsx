@@ -3,36 +3,34 @@
 import { useEffect, useSyncExternalStore, ReactNode } from "react";
 
 /**
- * Язык интерфейса: русский (по умолчанию), узбекский и украинский.
+ * Interfeys tili — faqat o'zbekcha (lotin).
  *
- * <p>Голос предка (TTS) и распознавание речи (STT) НЕ зависят от этого
- * переключателя — они всегда работают на узбекском, потому что и модель
- * голоса, и факты в базе узбекские. Переключатель меняет только надписи
- * интерфейса: кнопки, меню, заголовки, подсказки.
+ * <p>Ilgari bu yerda rus va ukrain tillari ham bor edi, ruschasi esa standart
+ * til edi. Ular Rossiya tarixi katalogi bilan birga olib tashlandi (V315):
+ * loyiha O'zbekiston tarixiga va o'zbek tiliga qaytdi.
  *
- * <p>Содержимое из базы (имена предков, карточки фактов, вопросы тестов,
- * названия областей и районов) тоже остаётся узбекским: это данные, а не
- * интерфейс, и их правит методист, а не код.
+ * <p>Tuzilma ataylab saqlanib qoldi — `useT` va `Texts` joyida. Komponentlar
+ * ichidagi matn jadvallari (`const TXT = { uz: {...} }`) o'zgarmadi, ya'ni
+ * ertaga yangi til kerak bo'lsa, uni qaytarish bitta fayldan iborat.
+ *
+ * <p>Ajdod ovozi (TTS) va nutqni tanish (STT) avvalgidek o'zbekcha: ular
+ * metodist tasdiqlagan o'zbekcha kartochkalarga bog'langan.
  */
-export type Lang = "ru" | "uz" | "uk";
+export type Lang = "uz";
 
-export const LANGS: Lang[] = ["ru", "uz", "uk"];
+export const LANGS: Lang[] = ["uz"];
 
 /** Что написано на кнопке переключателя. */
-export const LANG_LABEL: Record<Lang, string> = { ru: "RU", uz: "UZ", uk: "UA" };
+export const LANG_LABEL: Record<Lang, string> = { uz: "UZ" };
 
 /** Полное название языка — для aria-label и подсказок. */
-export const LANG_NAME: Record<Lang, string> = {
-  ru: "Русский",
-  uz: "O‘zbekcha",
-  uk: "Українська",
-};
+export const LANG_NAME: Record<Lang, string> = { uz: "O‘zbekcha" };
 
 const STORAGE_KEY = "tirik-til";
-const DEFAULT_LANG: Lang = "ru";
+const DEFAULT_LANG: Lang = "uz";
 
 function isLang(value: unknown): value is Lang {
-  return value === "ru" || value === "uz" || value === "uk";
+  return value === "uz";
 }
 
 /* ---------------------------------------------------------------------------
@@ -116,22 +114,22 @@ export function useLang(): LangState {
 /**
  * Выбрать текст текущего языка.
  *
- * <p>УКРАИНСКИЙ ДОБАВЛЯЕТСЯ ПОСТЕПЕННО. Ключ `uk` необязателен: пока его нет,
- * показывается русская строка. Так перевод 34 файлов можно вести по частям,
- * не ломая сборку и не оставляя пользователя с пустым экраном.
+ * <p>Matn ko'rsatadigan komponentning yonida yotadi:
+ * `const TXT = { uz: {...} }`, razmetkada esa `const t = useT(TXT)`.
+ * Shunday qilib har bir fayl o'zicha to'liq qoladi.
  *
- * <p>Строки лежат рядом с компонентом, который их показывает:
- * `const TXT = { ru: {...}, uz: {...} }`, а в разметке — `const t = useT(TXT)`.
- * Так каждый файл остаётся самостоятельным и ничего не теряется при правках.
+ * <p>`ru` va `uk` kalitlari ixtiyoriy qilib qoldirildi: eski fayllarda ular
+ * hali turibdi va sborkani buzmaydi, lekin hech qachon ko'rsatilmaydi.
+ * Ularni tozalash alohida ish.
  */
-export type Texts<T> = Record<"ru" | "uz", T> & Partial<Record<"uk", T>>;
+export type Texts<T> = Record<"uz", T> & Partial<Record<"ru" | "uk", T>>;
 
 export function useT<T>(texts: Texts<T>): T {
   const { lang } = useLang();
-  return texts[lang] ?? texts.ru;
+  return texts[lang] ?? texts.uz;
 }
 
 /** То же самое вне компонента — когда язык уже известен. */
 export function pick<T>(texts: Texts<T>, lang: Lang): T {
-  return texts[lang] ?? texts.ru;
+  return texts[lang] ?? texts.uz;
 }

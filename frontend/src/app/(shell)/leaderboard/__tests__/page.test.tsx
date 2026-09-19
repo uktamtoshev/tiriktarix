@@ -42,7 +42,7 @@ function page(over: Partial<LeaderboardPage> = {}): LeaderboardPage {
   };
 }
 
-describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
+describe("Reyting jadvali sahifasi (o'zbekcha)", () => {
   beforeEach(() => {
     fetchLeaderboard.mockReset();
   });
@@ -51,7 +51,7 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
     fetchLeaderboard.mockResolvedValue(page());
 
     render(<LeaderboardPageView />);
-    expect(screen.getByText("Таблица лидеров загружается")).toBeInTheDocument();
+    expect(screen.getByText("Reyting jadvali yuklanmoqda")).toBeInTheDocument();
 
     expect(await screen.findAllByText("Ali")).not.toHaveLength(0);
     expect(screen.getAllByText("255").length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
 
     render(<LeaderboardPageView />);
 
-    expect(await screen.findAllByText("Ты")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Sen")).not.toHaveLength(0);
   });
 
   it("sahifadan tashqaridagi o'yinchi alohida qator bilan ko'rsatiladi", async () => {
@@ -83,7 +83,7 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
 
     render(<LeaderboardPageView />);
 
-    expect(await screen.findByText("Таблица пока пуста")).toBeInTheDocument();
+    expect(await screen.findByText("Jadval hali bo'sh")).toBeInTheDocument();
   });
 
   it("xatoda «qaytadan urinish» tugmasi ishlaydi", async () => {
@@ -91,9 +91,9 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
     fetchLeaderboard.mockRejectedValueOnce(new Error("tarmoq")).mockResolvedValue(page());
 
     render(<LeaderboardPageView />);
-    expect(await screen.findByText("Не удалось загрузить таблицу")).toBeInTheDocument();
+    expect(await screen.findByText("Jadvalni yuklab bo'lmadi")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Попробовать снова" }));
+    await user.click(screen.getByRole("button", { name: "Qaytadan urinish" }));
 
     expect(await screen.findAllByText("Ali")).not.toHaveLength(0);
   });
@@ -105,7 +105,7 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
     render(<LeaderboardPageView />);
     await screen.findAllByText("Ali");
 
-    await user.click(screen.getByRole("button", { name: "Неделя" }));
+    await user.click(screen.getByRole("button", { name: "Hafta" }));
 
     await waitFor(() => expect(fetchLeaderboard).toHaveBeenLastCalledWith("WEEK", 0, 50));
   });
@@ -122,7 +122,7 @@ describe("Reyting jadvali sahifasi (sukut bo'yicha ruscha)", () => {
     );
 
     render(<LeaderboardPageView />);
-    const more = await screen.findByRole("button", { name: "Показать ещё" });
+    const more = await screen.findByRole("button", { name: "Yana ko'rsatish" });
 
     await user.click(more);
 

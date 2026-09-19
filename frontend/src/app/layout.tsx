@@ -35,13 +35,13 @@ const cormorant = Cormorant_Garamond({
 
 /*
   Sarlavha va tavsif SERVERDA yoziladi, til tanlovi esa localStorage'da —
-  server uni bilmaydi. Shuning uchun bu yerda sukut bo'yicha til (ruscha)
-  turadi: havola ulashilganda va qidiruv tizimida aynan shu ko'rinadi.
+  server uni bilmaydi. Interfeys tili bitta — o'zbekcha, shuning uchun
+  havola ulashilganda va qidiruv tizimida aynan shu matn ko'rinadi.
   Nom «Tirik tarix» — loyihaning o'z nomi, tarjima qilinmaydi.
 */
-const TITLE = "Tirik tarix — Поговори с предками";
+const TITLE = "Tirik tarix — Ajdodlar bilan gaplash";
 const DESCRIPTION =
-  "Изучай историю Узбекистана в живом диалоге: беседы с предками, исторические события, карты эпох, документальные фильмы, испытания и библиотека-сокровищница. Проект полностью бесплатный.";
+  "O'zbekiston tarixini jonli suhbatda o'rgan: ajdodlar bilan gaplash, tarixiy voqealar, davr xaritalari, hujjatli filmlar, sinovlar va xazina-kutubxona. Loyiha butunlay bepul.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -55,8 +55,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     images: [{ url: "/logo/tirik-tarix-og.png", width: 1200, height: 630, alt: "Tirik tarix" }],
-    locale: "ru_RU",
-    alternateLocale: ["uz_UZ"],
+    locale: "uz_UZ",
     type: "website",
   },
   twitter: {
@@ -74,12 +73,12 @@ export default function RootLayout({
 }>) {
   return (
     /*
-      lang="ru" — sukut bo'yicha til. Saqlangan tanlov boshqacha bo'lsa,
+      lang="uz" — interfeys tili. Saqlangan tanlov boshqacha bo'lsa,
       LangProvider birinchi chizilishdan keyin uni almashtiradi: localStorage
       ni render paytida o'qib bo'lmaydi, aks holda gidratatsiya buziladi.
     */
     <html
-      lang="ru"
+      lang="uz"
       className={`${inter.variable} ${cinzel.variable} ${cormorant.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-obsidian font-sans text-parchment">

@@ -33,19 +33,19 @@ vi.mock("next/link", () => ({
 }));
 
 describe("LeaderboardButton", () => {
-  it("chiziladi va o'qiladigan nom hamda kubok belgisiga ega (sukut boyicha ruscha)", () => {
+  it("chiziladi va o'qiladigan nom hamda kubok belgisiga ega (o'zbekcha)", () => {
     render(<LeaderboardButton />);
 
-    const link = screen.getByRole("link", { name: "Открыть таблицу лидеров" });
+    const link = screen.getByRole("link", { name: "Reyting jadvalini ochish" });
     expect(link).toBeInTheDocument();
-    expect(link).toHaveTextContent("Таблица лидеров");
+    expect(link).toHaveTextContent("Reyting jadvali");
     expect(link).toHaveTextContent("🏆");
   });
 
   it("/leaderboard ga ishora qiladi", () => {
     render(<LeaderboardButton />);
 
-    expect(screen.getByRole("link", { name: "Открыть таблицу лидеров" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Reyting jadvalini ochish" })).toHaveAttribute(
       "href",
       "/leaderboard",
     );
@@ -55,7 +55,7 @@ describe("LeaderboardButton", () => {
     const user = userEvent.setup();
     render(<LeaderboardButton />);
 
-    await user.click(screen.getByRole("link", { name: "Открыть таблицу лидеров" }));
+    await user.click(screen.getByRole("link", { name: "Reyting jadvalini ochish" }));
 
     expect(navigate).toHaveBeenCalledWith("/leaderboard");
   });
@@ -63,7 +63,7 @@ describe("LeaderboardButton", () => {
   it("teginish maydoni 44x44 dan kichik emas va fokus ko'rinadi", () => {
     render(<LeaderboardButton />);
 
-    const link = screen.getByRole("link", { name: "Открыть таблицу лидеров" });
+    const link = screen.getByRole("link", { name: "Reyting jadvalini ochish" });
     // Tailwind jsdom da hisoblanmaydi — sinf darajasida tekshiramiz
     expect(link.className).toContain("min-h-[44px]");
     expect(link.className).toContain("min-w-[44px]");
@@ -74,7 +74,7 @@ describe("LeaderboardButton", () => {
     render(<LeaderboardButton />);
 
     // JAMI XP lavhasi bilan bir xil: rounded-sm + border-zar/40 + bg-zar/10
-    const link = screen.getByRole("link", { name: "Открыть таблицу лидеров" });
+    const link = screen.getByRole("link", { name: "Reyting jadvalini ochish" });
     expect(link.className).toContain("rounded-sm");
     expect(link.className).toContain("border-zar/40");
     expect(link.className).toContain("bg-zar/10");

@@ -15,7 +15,6 @@ import HeroMedallion from "@/components/ui/HeroMedallion";
 import LeaderboardButton from "@/components/ui/LeaderboardButton";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
-import CountrySwitch from "@/components/ui/CountrySwitch";
 
 const TXT = {
   ru: {
@@ -238,9 +237,7 @@ export default function ProfilePage() {
   );
   const earned = stats.achievements.filter((a) => a.earned);
 
-  /* Unvon ikkala tilda serverdan keladi (V107) — ilgari ruscha nom shu yerda
-     O'ZBEKCHA NOM bo'yicha qidirilardi va unvon tuzatilsa yo'qolardi. */
-  const rankLabel = lang === "ru" ? p.rankRu : p.rankUz;
+  const rankLabel = p.rankUz;
 
   const STATS_TILES = [
     String(stats.totalQuizzes),
@@ -430,16 +427,6 @@ export default function ProfilePage() {
         </Panel>
       )}
 
-      {/* ===================== Qaysi tarix ochiq ===================== */}
-      <section>
-        <h2 className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">
-          <Star className="h-3.5 w-3.5" />
-          {t.historyTitle}
-        </h2>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-dust">{t.historyHint}</p>
-        <CountrySwitch className="mt-5" />
-      </section>
-
       {/* ===================== Unvonlar zinasi ===================== */}
       <section>
         <h2 className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">
@@ -471,7 +458,7 @@ export default function ProfilePage() {
                     current ? "text-zar-bright" : passed ? "text-parchment" : "text-dust/80"
                   }`}
                 >
-                  {lang === "ru" ? (r.nameRu ?? r.nameUz) : r.nameUz}
+                  {r.nameUz}
                 </p>
                 <p className="mt-1 text-[10px] text-dust/85">
                   {/* Oraliq zinapoyaning o'zidan chiqadi: keyingi pog'onagacha,

@@ -450,7 +450,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   // To'liq bo'yli kadr bazadan (V102); yo'q bo'lsa — medalyondagi yaqin kadr.
   const fullPortrait = hero.portraitUrl ? (hero.portraitFullUrl ?? hero.portraitUrl) : null;
   const years = heroYears(hero.birthYear, hero.deathYear, lang);
-  const summary = parseSummary(heroSummary(hero, lang));
+  const summary = parseSummary(heroSummary(hero));
   const card = heroCard(hero, lang);
 
   return (

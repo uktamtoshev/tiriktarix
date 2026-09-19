@@ -118,7 +118,7 @@ export default function EventsPage() {
       <SectionTitle
         overline={t.overline}
         title={t.title}
-        subtitle={country === "RU" ? t.subtitleRU : t.subtitle}
+        subtitle={t.subtitle}
       />
 
       {error && (

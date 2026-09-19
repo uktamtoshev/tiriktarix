@@ -3,7 +3,12 @@
 import { useEffect, useSyncExternalStore, ReactNode } from "react";
 
 /**
- * Qaysi TARIX ochilgan: O'zbekiston yoki Rossiya (V105).
+ * Qaysi TARIX ochilgan. Hozir bittasi — O'zbekiston.
+ *
+ * <p>V105 da ikkinchi katalog (Rossiya tarixi) qo'shilgan edi, V315 da u
+ * butunlay olib tashlandi. Modul saqlanib qoldi, chunki so'rovlardagi
+ * `country` parametri va backenddagi ustunlar joyida: ertaga yana bir tarix
+ * kerak bo'lsa, tuzilmani qaytadan qurish shart emas.
  *
  * <p>TIL BILAN ADASHTIRMANG. Til — bu yozuvlar qaysi tilda ekani
  * (`lib/lang.tsx`). Mamlakat — bu QAYSI KATALOG ko'rsatilishi: davrlar,
@@ -15,24 +20,23 @@ import { useEffect, useSyncExternalStore, ReactNode } from "react";
  * do'kon (`useSyncExternalStore`), serverda va gidratatsiya paytida standart
  * qiymat, undan keyin — saqlangan tanlov.
  */
-export type Country = "UZ" | "RU";
+export type Country = "UZ";
 
-export const COUNTRIES: Country[] = ["UZ", "RU"];
+export const COUNTRIES: Country[] = ["UZ"];
 
-/** Bayroq — tanlagichdagi belgi. */
-export const COUNTRY_FLAG: Record<Country, string> = { UZ: "🇺🇿", RU: "🇷🇺" };
+/** Bayroq — sahifadagi belgi. */
+export const COUNTRY_FLAG: Record<Country, string> = { UZ: "🇺🇿" };
 
-/** Tarixning nomi — har uch tilda. */
-export const COUNTRY_NAME: Record<Country, { ru: string; uz: string; uk: string }> = {
-  UZ: { ru: "История Узбекистана", uz: "O‘zbekiston tarixi", uk: "Історія Узбекистану" },
-  RU: { ru: "История России", uz: "Rossiya tarixi", uk: "Історія Росії" },
+/** Tarixning nomi. */
+export const COUNTRY_NAME: Record<Country, { uz: string }> = {
+  UZ: { uz: "O‘zbekiston tarixi" },
 };
 
 const STORAGE_KEY = "tirik-mamlakat";
 const DEFAULT_COUNTRY: Country = "UZ";
 
 function isCountry(value: unknown): value is Country {
-  return value === "UZ" || value === "RU";
+  return value === "UZ";
 }
 
 let cache: Country | null = null;

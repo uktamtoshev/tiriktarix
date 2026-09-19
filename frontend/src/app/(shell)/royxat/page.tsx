@@ -816,7 +816,7 @@ export default function RegisterPage() {
                     {archetypeName(archetypes, option.code, lang)}
                   </span>
                   <span className="mt-2 text-center text-[11px] leading-relaxed text-dust">
-                    {archetypeTagline(option, lang)}
+                    {archetypeTagline(option)}
                   </span>
                 </button>
               );

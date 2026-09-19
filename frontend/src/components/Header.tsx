@@ -9,7 +9,6 @@ import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
 import { isMenuTransition, sectionOf } from "@/lib/nav";
-import LangSwitch from "@/components/ui/LangSwitch";
 import { Star } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
 
@@ -379,9 +378,6 @@ export default function Header() {
             </>
           )}
 
-          {/* Til tanlagich — telefonda menyuning ichida, u yerda joy kengroq */}
-          <LangSwitch className="hidden sm:flex" />
-
           <button
             aria-label={menuOpen ? t.closeMenu : t.openMenu}
             aria-expanded={menuOpen}
@@ -456,7 +452,6 @@ export default function Header() {
                   </Link>
                 </>
               )}
-              <LangSwitch className="sm:hidden" />
             </div>
           </div>
         </nav>

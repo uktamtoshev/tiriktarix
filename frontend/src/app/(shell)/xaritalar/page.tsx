@@ -184,21 +184,6 @@ export default function XaritalarPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         {/* ============================ Xarita ============================ */}
-        {/*
-          HALOLLIK. Xarita asosi — O'rta Osiyo (`CentralAsiaBase`), koordinatalar
-          o'sha rasmga bog'langan. Rossiya tarixida uni ko'rsatish «862-yil, Rusdan
-          Rossiya davlatigacha» sarlavhasi ostida Orol dengizi va Tyan-Shanni
-          chizish degani. Shuning uchun asos yo'q mamlakatda xarita o'rniga
-          rostini aytadigan panel turadi.
-        */}
-        {country === "RU" ? (
-          <Panel tone="hollow" className="p-8">
-            <p className="font-display text-sm font-semibold uppercase tracking-[0.16em] text-zar">
-              {t.noBaseTitle}
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-dust">{t.noBaseText}</p>
-          </Panel>
-        ) : (
         <Panel corners className="overflow-hidden p-2 sm:p-3">
           {/* Balandlik cheklangan: xarita bir ekranga sig'ishi kerak */}
           <svg
@@ -304,7 +289,6 @@ export default function XaritalarPage() {
             </g>
           </svg>
         </Panel>
-        )}
 
         {/* ========================= Yon panel ========================= */}
         <div className="space-y-4">

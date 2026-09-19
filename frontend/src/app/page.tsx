@@ -221,7 +221,7 @@ export default function Home() {
     counts?.events,
     counts?.quizQuestions,
   ].map((value, i) => ({
-    value: value === undefined ? "—" : value.toLocaleString(lang === "ru" ? "ru-RU" : "uz-UZ"),
+    value: value === undefined ? "—" : value.toLocaleString("uz-UZ"),
     label: t.statLabels[i],
   }));
 
