@@ -24,6 +24,12 @@ export type Era = {
 };
 
 export type Hero = {
+  /*
+    Ro'yxat (/api/heroes) YENGIL keladi: tarjimai hol, uning manbalari,
+    qisqacha ma'lumot va ruscha matn faqat bitta ajdod so'rovida
+    (/api/heroes/{slug}) bor. Shuning uchun o'sha maydonlar ixtiyoriy —
+    ro'yxatdan olingan ajdodda ular undefined.
+  */
   id: number;
   slug: string;
   nameUz: string;
@@ -44,25 +50,25 @@ export type Hero = {
    * Portret ostidagi qisqacha ma'lumot (V90). JSON qatori:
    * {"rows": [{"label", "value"}], "source"}. null — karta chizilmaydi.
    */
-  summaryUz: string | null;
+  summaryUz?: string | null;
   /** Tarjimai hol matni (V36). `## sarlavha` bloklariga bo'lingan. */
-  biographyUz: string | null;
+  biographyUz?: string | null;
   /** Manbalar JSON qatori: [{n, title, url, note}]. */
-  biographySources: string | null;
+  biographySources?: string | null;
   /** Metodist tekshiruvidan o'tganmi. */
-  biographyVerified: boolean;
+  biographyVerified?: boolean;
   /**
    * Suhbat panelidagi to'liq bo'yli kadr (V102). `portraitUrl` — medalyondagi
    * yaqin kadr, bu esa boshqa fayl. null — medalyon tasviri ishlatiladi.
    */
-  portraitFullUrl: string | null;
+  portraitFullUrl?: string | null;
   /** Medalyon rangi (V102). null — «zar». */
   accent: "zar" | "feruza" | "nil" | "qon" | null;
   /** Ruscha matn (V102). null — interfeys o'zbekcha aslini ko'rsatadi. */
-  nameRu: string | null;
-  titleRu: string | null;
-  bioRu: string | null;
-  portraitCaptionRu: string | null;
+  nameRu?: string | null;
+  titleRu?: string | null;
+  bioRu?: string | null;
+  portraitCaptionRu?: string | null;
   /** Buyuklik darajasi (V311): S — timsollar, A — yirik siymolar, B — tanish, C — qolganlar. */
   fameTier: "S" | "A" | "B" | "C";
   /** Daraja ichidagi tartib (0–100), kattasi yuqorida. */
@@ -91,14 +97,20 @@ export type FactCard = {
   /** Tayyor savol (flesh-karta uchun). Eski yozuvlarda bo'lmasligi mumkin. */
   questionUz: string | null;
   factUz: string;
-  /** «Batafsil» matni: faktning kengaytmasi. null — matn hali yozilmagan. */
+  /**
+   * «Batafsil» matni. Butun kutubxona ro'yxatida YUBORILMAYDI (og'ir) —
+   * `hasDetail` bor-yo'qligini aytadi, matn esa bosilganda
+   * `/api/library/factcards/{id}` dan keladi. Qahramon yoki davr bo'yicha
+   * kichik to'plamda darhol to'la.
+   */
   detailUz: string | null;
+  hasDetail: boolean;
   source: string;
-  // ===== Ruscha matn (V108). null — interfeys o'zbekcha aslini beradi. =====
-  topicRu: string | null;
-  questionRu: string | null;
-  factRu: string | null;
-  detailRu: string | null;
+  // Ruscha maydonlar endi kelmaydi (V315); eski kod uchun ixtiyoriy qoldi.
+  topicRu?: string | null;
+  questionRu?: string | null;
+  factRu?: string | null;
+  detailRu?: string | null;
 };
 
 export type QuizQuestion = {

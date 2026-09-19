@@ -11,11 +11,11 @@
  */
 
 /** Tarjimai hol matni. */
-export function heroBiography(hero: { biographyUz: string | null }): string | null {
-  return hero.biographyUz;
+export function heroBiography(hero: { biographyUz?: string | null }): string | null {
+  return hero.biographyUz ?? null;
 }
 
 /** Portret ostidagi qisqacha ma'lumot (JSON matni). */
-export function heroSummary(hero: { summaryUz: string | null }): string | null {
-  return hero.summaryUz;
+export function heroSummary(hero: { summaryUz?: string | null }): string | null {
+  return hero.summaryUz ?? null;
 }

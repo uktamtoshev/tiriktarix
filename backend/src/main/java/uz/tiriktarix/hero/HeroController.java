@@ -41,6 +41,30 @@ public class HeroController {
         }
     }
 
+    /**
+     * Ro'yxat uchun yengil ko'rinish. To'liq {@link HeroDto} da tarjimai hol,
+     * uning manbalari va ruscha matn bor — 121 ajdodda bu 700 KB dan oshadi,
+     * ro'yxatni esa bosh sahifa, zal, kutubxona va bellashuv har safar
+     * so'raydi. Tarjimai hol faqat bitta ajdod sahifasida kerak, u
+     * {@code /api/heroes/{slug}} orqali to'liq keladi.
+     */
+    public record HeroListDto(Long id, String slug, String nameUz, String titleUz,
+                              Integer birthYear, Integer deathYear, Long eraId, String bioUz,
+                              String greetingUz, String portraitEmoji,
+                              String portraitUrl, String portraitKind,
+                              String portraitCaptionUz, String portraitSource,
+                              String accent, String fameTier, int fameScore) {
+
+        static HeroListDto from(Hero h) {
+            return new HeroListDto(h.getId(), h.getSlug(), h.getNameUz(), h.getTitleUz(),
+                    h.getBirthYear(), h.getDeathYear(), h.getEraId(), h.getBioUz(),
+                    h.getGreetingUz(), h.getPortraitEmoji(),
+                    h.getPortraitUrl(), h.getPortraitKind(),
+                    h.getPortraitCaptionUz(), h.getPortraitSource(),
+                    h.getAccent(), h.getFameTier(), h.getFameScore());
+        }
+    }
+
     private final HeroRepository heroRepository;
 
     public HeroController(HeroRepository heroRepository) {
@@ -49,9 +73,9 @@ public class HeroController {
 
     /** Ajdodlar ro'yxati buyuklik tartibida. {@code country} berilmasa — o'zbek tarixi (V105). */
     @GetMapping
-    public List<HeroDto> list(@RequestParam(required = false) String country) {
+    public List<HeroListDto> list(@RequestParam(required = false) String country) {
         return heroRepository.findByCountryOrderByFame(Countries.normalize(country))
-                .stream().map(HeroDto::from).toList();
+                .stream().map(HeroListDto::from).toList();
     }
 
     @GetMapping("/{slug}")

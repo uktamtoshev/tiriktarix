@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useT } from "@/lib/lang";
 
 const TXT = {
-  ru: { open: "Подробнее", close: "Свернуть" },
-  uz: { open: "Batafsil", close: "Yopish" },
-  uk: { open: "Докладніше", close: "Згорнути" },
+  ru: { open: "Подробнее", close: "Свернуть", loading: "Загружается…", failed: "Не удалось загрузить текст. Попробуйте ещё раз." },
+  uz: { open: "Batafsil", close: "Yopish", loading: "Yuklanmoqda…", failed: "Matnni yuklab bo'lmadi. Qaytadan urinib ko'r." },
+  uk: { open: "Докладніше", close: "Згорнути", loading: "Завантажується…", failed: "Не вдалося завантажити текст. Спробуйте ще раз." },
 };
 
 /**
@@ -24,15 +24,40 @@ export default function FactDetail({
   detailUz,
   source,
   tone = "parchment",
+  loadDetail,
 }: {
-  detailUz: string;
+  /** Matn darhol bo'lsa — shu yerda; null bo'lsa `loadDetail` orqali keladi. */
+  detailUz: string | null;
   /** Manba ochilgan matn ostida takrorlanadi — tekshirib bo'ladigan bo'lsin. */
   source?: string;
   tone?: "parchment" | "steel";
+  /**
+   * KECH YUKLASH. Kutubxonada 1500 dan ortiq kartochka bor, «Batafsil» matni
+   * hammasi bilan birga kelsa — 0,6 MB. Shuning uchun ro'yxat matnsiz keladi,
+   * matn esa bola bosgan paytda bitta so'rov bilan olinadi. Bir marta
+   * yuklangach yopib-ochilganda qayta so'ralmaydi.
+   */
+  loadDetail?: () => Promise<string>;
 }) {
   const t = useT(TXT);
   const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string | null>(detailUz);
+  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
   const parchment = tone === "parchment";
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next && text === null && loadDetail && status !== "loading") {
+      setStatus("loading");
+      loadDetail()
+        .then((loaded) => {
+          setText(loaded);
+          setStatus("idle");
+        })
+        .catch(() => setStatus("failed"));
+    }
+  };
 
   return (
     <div>
@@ -41,7 +66,7 @@ export default function FactDetail({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggle}
           aria-expanded={open}
           className={`group/link -mr-1 inline-flex min-h-[44px] items-center gap-2 px-1 font-display text-[11px] font-semibold uppercase tracking-[0.24em] transition-colors ${
             parchment
@@ -68,13 +93,20 @@ export default function FactDetail({
             parchment ? "border-[#7a5f1c]/30 text-[#2b2415]" : "border-steel-2 text-dust"
           }`}
         >
+          {status === "loading" && <p className="text-xs opacity-70">{t.loading}</p>}
+          {status === "failed" && (
+            <button type="button" onClick={toggle} className="text-xs underline underline-offset-2">
+              {t.failed}
+            </button>
+          )}
           {/* Bir necha xatboshi bo'lishi mumkin — bo'sh qatorlar bilan ajratiladi */}
-          {detailUz.split(/\n{2,}/).map((para, i) => (
-            <p key={i} className={i > 0 ? "mt-2.5" : undefined}>
-              {para}
-            </p>
-          ))}
-          {source && (
+          {text !== null &&
+            text.split(/\n{2,}/).map((para, i) => (
+              <p key={i} className={i > 0 ? "mt-2.5" : undefined}>
+                {para}
+              </p>
+            ))}
+          {text !== null && source && (
             <p
               className={`mt-3 border-t pt-2.5 text-xs ${
                 parchment ? "border-[#7a5f1c]/25 text-[#5c4a1e]" : "border-steel-2 text-dust/80"

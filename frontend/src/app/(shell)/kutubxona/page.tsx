@@ -23,6 +23,7 @@ const TXT = {
     subtitle:
       "Все карточки фактов — каждая проверена. Именно эти карточки лежат в основе ответов предков, вопросов тестов и сценариев фильмов.",
     flashcards: "Флеш-карточки",
+    showMore: (rest: number) => `Показать ещё (осталось ${rest})`,
     offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     all: "Все",
     empty: "По этому фильтру карточек не найдено.",
@@ -33,6 +34,7 @@ const TXT = {
     subtitle:
       "Barcha fakt kartochkalari — har biri tekshirilgan. Aynan shu kartochkalar ajdodlar javoblari, test savollari va film stsenariylarining asosi.",
     flashcards: "Flesh-kartalar",
+    showMore: (rest: number) => `Yana ko'rsatish (${rest} ta qoldi)`,
     offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     all: "Barchasi",
     empty: "Bu filtr bo'yicha kartochka topilmadi.",
@@ -43,6 +45,7 @@ const TXT = {
     subtitle:
       "Усі картки фактів — кожну перевірено. Саме ці картки лежать в основі відповідей предків, питань випробувань і сценаріїв фільмів.",
     flashcards: "Флеш-картки",
+    showMore: (rest: number) => `Показати ще (залишилось ${rest})`,
     offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     all: "Усі",
     empty: "За цим фільтром карток не знайдено.",
@@ -139,6 +142,18 @@ export default function LibraryPage() {
     [heroById, eraById, lang],
   );
 
+  /*
+    Kartochkalar bo'lib chiziladi. Ilgari 1500 dan ortiq kartochka va ularning
+    avatarlari bir yo'la DOM ga tushardi — maktab noutbukida sahifa sekundlab
+    «muzlardi». Endi 40 tadan, «yana ko'rsatish» bilan. Filtr almashganda
+    oyna boshidan ochiladi.
+  */
+  const PAGE = 40;
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => {
+    setLimit(PAGE);
+  }, [filter]);
+
   const visible = cards.filter((c) => {
     if (filter === "all") return true;
     if (filter.startsWith("hero:")) {
@@ -216,7 +231,7 @@ export default function LibraryPage() {
 
       {/* Kartochkalar pergamentda — o'qish zonasi */}
       <div key={filter} className={`grid gap-5 sm:grid-cols-2 ${flashcards ? "hidden" : ""}`}>
-        {visible.map((c, i) => {
+        {visible.slice(0, limit).map((c, i) => {
           const hero = c.heroId !== null ? heroById.get(c.heroId) : null;
           const era = c.eraId !== null ? eraById.get(c.eraId) : null;
           const target = factTarget(c, heroLookup, eraLookup, lang);
@@ -244,9 +259,15 @@ export default function LibraryPage() {
               {/* «Batafsil» — batafsil matn bo'lsa, SHU YERDA ochiladi.
                   Matn yozilmagan kartochkada eski xatti-harakat qoladi:
                   havola qahramon tarjimai holiga yoki davr lentasiga olib boradi. */}
-              {text.detail ? (
+              {text.detail || c.hasDetail ? (
                 <div className="mt-3 border-t border-[#7a5f1c]/30 pt-1">
-                  <FactDetail detailUz={text.detail} source={c.source} />
+                  <FactDetail
+                    detailUz={text.detail}
+                    source={c.source}
+                    loadDetail={() =>
+                      api<FactCard>(`/api/library/factcards/${c.id}`).then((full) => full.detailUz ?? "")
+                    }
+                  />
                 </div>
               ) : (
                 target && (
@@ -259,6 +280,14 @@ export default function LibraryPage() {
           );
         })}
       </div>
+
+      {visible.length > limit && !flashcards && (
+        <div className="flex justify-center pt-2">
+          <Button variant="steel" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+            {t.showMore(visible.length - limit)}
+          </Button>
+        </div>
+      )}
 
       {visible.length === 0 && !error && !flashcards && (
         <Panel tone="hollow" className="p-8 text-center">
