@@ -11,6 +11,9 @@ export const ERA_EMOJI: Record<string, string> = {
   qadimgi: "🏺",
   antik: "🏛️",
   arab: "📿",
+  // 1000–1369: Qoraxoniylar, Xorazmshohlar, mo'g'ullar istilosi (V319).
+  // Kamon — Manguberdi mudofaasi va ko'chmanchi lashkarlar zamoni.
+  xorazmshohlar: "🏹",
   temuriylar: "🕌",
   xonliklar: "🏰",
   jadidlar: "✒️",

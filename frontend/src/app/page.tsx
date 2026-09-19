@@ -54,7 +54,7 @@ const TXT = {
       },
       "/voqealar": {
         title: "Исторические события",
-        text: "От «Авесты» до независимости — восемь эпох и более шестидесяти событий на ленте времени.",
+        text: "От «Авесты» до независимости — девять эпох и более шестидесяти событий на ленте времени.",
       },
       "/xaritalar": {
         title: "Карты эпох",
@@ -86,7 +86,7 @@ const TXT = {
     menuTitle: "Шесть врат",
     menuSubtitle: "Каждые врата — отдельный мир истории. С чего начать, выбираешь ты.",
     chronicleOverline: "Летопись",
-    chronicleTitle: "Восемь эпох",
+    chronicleTitle: "Девять эпох",
     chronicleSubtitle: "От пещеры Селунгур до независимости — весь путь на одной линии.",
     riddleOverline: "Каждый день новая",
     riddleTitle: "Ежедневная загадка",
@@ -106,7 +106,7 @@ const TXT = {
       },
       "/voqealar": {
         title: "Tarixiy voqealar",
-        text: "«Avesto»dan mustaqillikkacha — sakkiz davr, oltmishdan ortiq voqea vaqt o'qida.",
+        text: "«Avesto»dan mustaqillikkacha — to'qqiz davr, oltmishdan ortiq voqea vaqt o'qida.",
       },
       "/xaritalar": {
         title: "Zamon xaritalari",
@@ -138,7 +138,7 @@ const TXT = {
     menuTitle: "Oltita darvoza",
     menuSubtitle: "Har bir darvoza — tarixning alohida olami. Qayerdan boshlashni o'zing tanla.",
     chronicleOverline: "Salnoma",
-    chronicleTitle: "Sakkiz davr",
+    chronicleTitle: "To'qqiz davr",
     chronicleSubtitle: "Selungur g'oridan mustaqillikkacha — butun yo'lni bir chiziqda ko'r.",
     riddleOverline: "Har kuni yangi",
     riddleTitle: "Kunlik topishmoq",
@@ -158,7 +158,7 @@ const TXT = {
       },
       "/voqealar": {
         title: "Історичні події",
-        text: "Від «Авести» до незалежності — вісім епох і понад шістдесят подій на стрічці часу.",
+        text: "Від «Авести» до незалежності — дев'ять епох і понад шістдесят подій на стрічці часу.",
       },
       "/xaritalar": {
         title: "Карти епох",
@@ -190,7 +190,7 @@ const TXT = {
     menuTitle: "Шість брам",
     menuSubtitle: "Кожна брама — окремий світ історії. З чого почати, обираєш ти.",
     chronicleOverline: "Літопис",
-    chronicleTitle: "Вісім епох",
+    chronicleTitle: "Дев'ять епох",
     chronicleSubtitle: "Від печери Селунгур до незалежності — увесь шлях на одній лінії.",
     riddleOverline: "Щодня нова",
     riddleTitle: "Щоденна загадка",
