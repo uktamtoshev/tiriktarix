@@ -99,7 +99,7 @@ const ERA_MAP_IMAGE: Record<string, { src: string; source: string }> = {
   },
   "xx-asr": {
     src: "/xaritalar/xx-asr.svg",
-    source: "Wikimedia Commons, «Uzbek SSR in the Soviet Union», CC BY-SA 3.0 — sayt uslubiga moslangan",
+    source: "Wikimedia Commons, «Uzbekistan, administrative divisions», CC BY-SA 3.0 — sayt uslubiga moslangan",
   },
   mustaqillik: {
     src: "/xaritalar/mustaqillik.svg",
