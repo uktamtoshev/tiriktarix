@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Кинозал — Tirik tarix",
+  title: "Hujjatli filmlar — Tirik tarix",
   description:
-    "Исторические ролики и документальные фильмы по эпохам. Каждый сценарий рождается из проверенной карточки факта.",
+    "Davrlar bo'yicha tarixiy roliklar va hujjatli filmlar. Har bir ssenariy tekshirilgan fakt kartochkasidan tug'iladi.",
 };
 
 export default function FilmlarLayout({ children }: { children: ReactNode }) {

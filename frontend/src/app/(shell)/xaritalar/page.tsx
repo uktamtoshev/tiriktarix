@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api, Era, MapFeature } from "@/lib/api";
+import Image from "next/image";
 import CentralAsiaBase from "@/components/art/CentralAsiaBase";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -80,6 +81,23 @@ const TXT = {
 
 /** Hudud qatlamlari navbat bilan shu ranglarni oladi. */
 const TERRITORY_COLORS = ["#c8a247", "#2e8a87", "#5a7fbe"] as const;
+
+/**
+ * Tayyor xarita tasviri bo'lgan davrlar.
+ *
+ * <p>NEGA RASM. `CentralAsiaBase` — qo'lda chizilgan sxematik asos. U ko'p
+ * davrga yetarli, lekin saltanat chegarasi O'rta Osiyodan ancha chiqib
+ * ketadigan davrda (Temuriylar) sxema haqiqatni ko'rsatolmaydi.
+ *
+ * <p>Manba va litsenziya `source` da turadi va sahifada chiqadi — CC BY-SA
+ * shuni talab qiladi.
+ */
+const ERA_MAP_IMAGE: Record<string, { src: string; source: string }> = {
+  temuriylar: {
+    src: "/xaritalar/temuriylar.webp",
+    source: "Wikimedia Commons, CC BY-SA 4.0 — sayt uslubiga moslangan",
+  },
+};
 
 export default function XaritalarPage() {
   const t = useT(TXT);
@@ -185,7 +203,21 @@ export default function XaritalarPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         {/* ============================ Xarita ============================ */}
         <Panel corners className="overflow-hidden p-2 sm:p-3">
-          {/* Balandlik cheklangan: xarita bir ekranga sig'ishi kerak */}
+          {eraCode && ERA_MAP_IMAGE[eraCode] ? (
+            <figure className="m-0">
+              <Image
+                src={ERA_MAP_IMAGE[eraCode].src}
+                alt={t.mapAria(era ? eraName(era, lang) : t.era)}
+                width={1920}
+                height={1200}
+                priority
+                className="h-[min(64vh,700px)] w-full rounded-sm object-contain"
+              />
+              <figcaption className="px-2 pb-1 pt-2 text-[10px] tracking-[0.12em] text-dust/70">
+                {ERA_MAP_IMAGE[eraCode].source}
+              </figcaption>
+            </figure>
+          ) : (
           <svg
             viewBox="0 0 1000 700"
             preserveAspectRatio="xMidYMid meet"
@@ -288,6 +320,7 @@ export default function XaritalarPage() {
               })}
             </g>
           </svg>
+          )}
         </Panel>
 
         {/* ========================= Yon panel ========================= */}

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Карты эпох — Tirik tarix",
+  title: "Zamon xaritalari — Tirik tarix",
   description:
-    "Выбери эпоху — границы сдвигаются, города загораются, прочерчиваются пути походов.",
+    "Davrni tanla — chegaralar suriladi, shaharlar yonadi, yurish yo'llari chiziladi.",
 };
 
 export default function XaritalarLayout({ children }: { children: ReactNode }) {
