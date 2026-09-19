@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, Era, FactCard, Hero } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
@@ -47,6 +48,27 @@ const TXT = {
     empty: "За цим фільтром карток не знайдено.",
   },
 };
+
+/**
+ * Ajdodning kichik avatari. Ilgari bu yerda faqat emoji turardi — kutubxonada
+ * o'nlab kartochka bo'lgani uchun bola qaysi ajdod haqida o'qiyotganini
+ * yuzidan darrov ajratolmasdi. Portret bo'lmasa emoji qoladi.
+ */
+function HeroAvatar({ hero, size = 20 }: { hero: Hero; size?: number }) {
+  if (!hero.portraitUrl) {
+    return <span>{hero.portraitEmoji}</span>;
+  }
+  return (
+    <Image
+      src={hero.portraitUrl}
+      alt=""
+      width={size}
+      height={size}
+      className="inline-block shrink-0 rounded-full object-cover align-[-0.3em] ring-1 ring-zar/40"
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 export default function LibraryPage() {
   const t = useT(TXT);
@@ -163,7 +185,10 @@ export default function LibraryPage() {
               active={filter === `hero:${h.slug}`}
               onClick={() => setFilter(`hero:${h.slug}`)}
             >
-              {h.portraitEmoji} {heroName(h, lang)}
+              <span className="flex items-center gap-2">
+                <HeroAvatar hero={h} />
+                {heroName(h, lang)}
+              </span>
             </FilterChip>
           ))}
         </div>
@@ -203,7 +228,12 @@ export default function LibraryPage() {
               style={{ animationDelay: `${Math.min(i * 35, 450)}ms` }}
             >
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#5f4a12]">
-                {hero && `${hero.portraitEmoji} ${heroName(hero, lang)}`}
+                {hero && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <HeroAvatar hero={hero} size={18} />
+                    {heroName(hero, lang)}
+                  </span>
+                )}
                 {era && `${eraEmoji(era.code)} ${eraName(era, lang)}`}
               </p>
               <h2 className="mt-2 font-display text-base font-bold uppercase leading-snug tracking-[0.05em] text-[#3a2f14]">
