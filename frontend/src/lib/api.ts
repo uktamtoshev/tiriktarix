@@ -502,9 +502,7 @@ export type UnlockType =
   | "ERA_TEST_SCORE"
   | "HERO_QUIZ_SCORE"
   | "RIDDLE_COUNT"
-  | "TALK_HEROES"
-  /** Sotib olinadi. XP bilan hech qachon ochilmaydi — narx `priceUzs` da. */
-  | "PAID";
+  | "TALK_HEROES";
 
 /** Vitrinadagi belgi. Ochilish shartiga ta'sir qilmaydi. */
 export type Rarity = "COMMON" | "RARE";
@@ -528,8 +526,6 @@ export type AvatarItem = {
   descriptionRu: string | null;
   /** COMMON yoki RARE (V308). */
   rarity: Rarity;
-  /** So'mda. Faqat `unlockType === "PAID"` bo'lganda to'la, aks holda null. */
-  priceUzs: number | null;
 };
 
 export type AvatarState = {

@@ -26,16 +26,13 @@ public class AvatarService {
     /** Ro'yxatdan o'tganda darhol kiyiladigan boshlang'ich jihoz. */
     private static final List<String> STARTER_ITEMS = List.of("oddiy-chopon", "doppi");
 
-    /**
-     * @param rarity   COMMON yoki RARE — vitrinadagi belgi.
-     * @param priceUzs faqat PAID jihozda to'la, qolganlarida null.
-     */
+    /** @param rarity COMMON yoki RARE — vitrinadagi belgi. */
     public record ItemView(String code, String nameUz, String slot, String descriptionUz,
                            String unlockType, int unlockValue, String unlockRef,
                            String requirementUz, boolean unlocked,
                            int progress, int target,
                            String nameRu, String descriptionRu,
-                           String rarity, Integer priceUzs) {
+                           String rarity) {
     }
 
     public record AvatarState(String gender, String archetype, Map<String, String> equipped,
@@ -85,7 +82,7 @@ public class AvatarService {
                     item.getUnlockRef(), AvatarUnlockService.requirementUz(item, labels),
                     unlocked, Math.min(p[0], p[1]), p[1],
                     item.getNameRu(), item.getDescriptionRu(),
-                    item.getRarity(), item.getPriceUzs()));
+                    item.getRarity()));
         }
         return new AvatarState(profile.getAvatarGender(), archetypeOf(profile), equipped, views);
     }

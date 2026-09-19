@@ -42,8 +42,6 @@ const TXT = {
     putOn: "Надеть",
     task: "Задание",
     rare: "Редкое",
-    price: "Цена",
-    shopSoon: "Магазин пока не открыт",
   },
   uz: {
     slots: {
@@ -74,8 +72,6 @@ const TXT = {
     putOn: "Kiyish",
     task: "Topshiriq",
     rare: "Nodir",
-    price: "Narxi",
-    shopSoon: "Do'kon hali ochilmagan",
   },
   uk: {
     slots: {
@@ -105,8 +101,6 @@ const TXT = {
     putOn: "Вдягнути",
     task: "Завдання",
     rare: "Рідкісне",
-    price: "Ціна",
-    shopSoon: "Крамниця ще не відкрита",
   },
 };
 
@@ -357,25 +351,6 @@ export default function QurolxonaPage() {
                           >
                             {worn ? t.takeOff : t.putOn}
                           </Button>
-                        </div>
-                      ) : item.unlockType === "PAID" ? (
-                        /*
-                          Pullik jihozda topshiriq YO'Q — uni XP bilan ochib
-                          bo'lmaydi, faqat sotib olinadi. Shuning uchun bu yerda
-                          progress-bar ham ko'rsatilmaydi: u yolg'on umid berardi.
-                          To'lov hali ulanmagan, shuning uchun tugma o'rniga
-                          halol yozuv turadi.
-                        */
-                        <div className="mt-4 rounded-sm border border-zar/30 bg-obsidian/40 p-3">
-                          <p className="font-display text-[9px] font-semibold uppercase tracking-[0.2em] text-zar/80">
-                            {t.price}
-                          </p>
-                          <p className="mt-1.5 font-display text-base font-bold text-zar-bright">
-                            {item.requirementUz}
-                          </p>
-                          <p className="mt-1.5 text-[10px] leading-relaxed text-dust/80">
-                            {t.shopSoon}
-                          </p>
                         </div>
                       ) : (
                         /*
