@@ -53,7 +53,9 @@ public class AuthController {
         }
     }
 
-    public record AuthResponse(String token, String clientId, String username, ProfileDto profile) {
+    /** {@code role} — USER, TEACHER yoki ADMIN: interfeys o'qituvchi kabinetiga havolani shunga qarab ko'rsatadi. */
+    public record AuthResponse(String token, String clientId, String username, ProfileDto profile,
+                               String role) {
     }
 
     private final AuthService authService;
@@ -82,14 +84,16 @@ public class AuthController {
     public AuthResponse register(@RequestBody RegisterRequest request) {
         var result = authService.register(request, request.anonymousClientId());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
-                ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())));
+                ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
+                result.role());
     }
 
     @PostMapping("/login")
     public AuthResponse login(@RequestBody LoginRequest request) {
         var result = authService.login(request.username(), request.password());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
-                ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())));
+                ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
+                result.role());
     }
 
     @GetMapping("/me")
@@ -99,6 +103,7 @@ public class AuthController {
         }
         LearnerProfile profile = authService.profileOf(principal);
         return new AuthResponse(null, profile.getClientId(),
-                authService.usernameOf(principal.userId()), ProfileDto.from(profile, avatarService.archetypeOf(profile)));
+                authService.usernameOf(principal.userId()), ProfileDto.from(profile, avatarService.archetypeOf(profile)),
+                principal.role());
     }
 }

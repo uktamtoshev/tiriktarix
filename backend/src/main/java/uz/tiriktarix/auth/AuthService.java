@@ -31,7 +31,7 @@ public class AuthService {
     private static final int MIN_PASSWORD = 6;
     private static final int MIN_AGE = 5;
 
-    public record AuthResult(String token, String clientId, LearnerProfile profile) {
+    public record AuthResult(String token, String clientId, LearnerProfile profile, String role) {
     }
 
     private final UserRepository userRepository;
@@ -103,7 +103,7 @@ public class AuthService {
                 request.archetype());
 
         return new AuthResult(jwtService.issue(user.getId(), profile.getClientId(), user.getRole()),
-                profile.getClientId(), profile);
+                profile.getClientId(), profile, user.getRole());
     }
 
     @Transactional(readOnly = true)
@@ -121,7 +121,7 @@ public class AuthService {
         LearnerProfile profile = profileRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
         return new AuthResult(jwtService.issue(user.getId(), profile.getClientId(), user.getRole()),
-                profile.getClientId(), profile);
+                profile.getClientId(), profile, user.getRole());
     }
 
     @Transactional(readOnly = true)

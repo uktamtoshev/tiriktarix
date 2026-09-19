@@ -131,7 +131,7 @@ public class AdminUserController {
     public UserRow changeRole(@AuthenticationPrincipal AuthPrincipal principal,
                               @PathVariable Long id, @RequestBody RoleRequest request) {
         User user = userRepository.findById(id).orElseThrow(() -> notFound("Учётная запись не найдена"));
-        String role = oneOf(request.role(), "Роль", User.ROLE_USER, User.ROLE_ADMIN);
+        String role = oneOf(request.role(), "Роль", User.ROLE_USER, User.ROLE_TEACHER, User.ROLE_ADMIN);
         // O'zini roldan mahrum qilish va oxirgi administratorni yo'qotish —
         // ikkalasi ham panelga kirishning yopilib qolishiga olib keladi.
         if (user.isAdmin() && !User.ROLE_ADMIN.equals(role)) {

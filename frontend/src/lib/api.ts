@@ -493,12 +493,43 @@ export type AuthProfile = {
   rankRu: string;
 };
 
+/** Hisob roli: o'quvchi, o'qituvchi (V320) yoki boshqaruv paneli egasi. */
+export type Role = "USER" | "TEACHER" | "ADMIN";
+
 export type AuthResponse = {
   token: string | null;
   clientId: string;
   username: string | null;
   profile: AuthProfile;
+  role: Role;
 };
+
+// ============================ Sinflar (V320) ============================
+
+/** O'quvchi ko'radigan o'z sinfi. */
+export type MyClass = { id: number; code: string; nameUz: string; schoolUz: string | null };
+
+/** O'qituvchi ro'yxatidagi sinf. */
+export type TeacherClass = MyClass & { pupils: number };
+
+export type ClassPupil = {
+  profileId: number;
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  xp: number;
+  level: number;
+  rankUz: string;
+  streakDays: number;
+  /** ISO sana yoki null — hali hech qachon faol bo'lmagan. */
+  lastActiveDate: string | null;
+  quizzesTotal: number;
+  quizzesWeek: number;
+  heroesTalked: number;
+  chatsWeek: number;
+};
+
+export type ClassReport = { classroom: TeacherClass; pupils: ClassPupil[] };
 
 export type EquipSlot = "HEAD" | "BODY" | "WEAPON" | "SHIELD" | "ACCESSORY";
 
@@ -560,14 +591,29 @@ export function getToken(): string | null {
  * clientId ham yozib qo'yiladi — shu sabab boshqa qurilmadan kirganda
  * eski progress (XP, seriya) o'z-o'zidan tiklanadi.
  */
-export function saveSession(token: string, clientId: string) {
+export function saveSession(token: string, clientId: string, role: Role = "USER") {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem("tirik-tarix-client-id", clientId);
+  localStorage.setItem(ROLE_KEY, role);
+}
+
+const ROLE_KEY = "tirik-tarix-role";
+
+/**
+ * Sessiya roli — interfeys o'qituvchi kabinetiga havolani shunga qarab
+ * ko'rsatadi. Bu faqat KO'RSATISH uchun: haqiqiy ruxsatni server JWT dagi
+ * roldan tekshiradi, localStorage ni o'zgartirish hech narsa ochmaydi.
+ */
+export function getRole(): Role {
+  if (typeof window === "undefined" || !getToken()) return "USER";
+  const r = localStorage.getItem(ROLE_KEY);
+  return r === "TEACHER" || r === "ADMIN" ? r : "USER";
 }
 
 /** Chiqish: token o'chadi, foydalanuvchi o'z clientId si bilan mehmon bo'lib qoladi. */
 export function logout() {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(ROLE_KEY);
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */

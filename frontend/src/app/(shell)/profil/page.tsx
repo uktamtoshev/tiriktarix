@@ -8,6 +8,7 @@ import Character from "@/components/art/Character";
 import Avatar3D from "@/components/art/Avatar3D";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
+import ClassroomJoin from "@/components/ClassroomJoin";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -426,6 +427,9 @@ export default function ProfilePage() {
           </div>
         </Panel>
       )}
+
+      {/* ===================== Sinf (V320) ===================== */}
+      <ClassroomJoin />
 
       {/* ===================== Unvonlar zinasi ===================== */}
       <section>

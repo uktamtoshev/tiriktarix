@@ -55,6 +55,9 @@ public class LearnerProfile {
 
     private String schoolUz;
 
+    /** Sinf (V320). null — sinfga qo'shilmagan; sinf o'chsa, baza null ga qaytaradi. */
+    private Long classroomId;
+
     /** Bellashuv reytingi (V89). Boshlang'ich qiymat — 1000. */
     private int duelRating = 1000;
 
@@ -197,6 +200,14 @@ public class LearnerProfile {
 
     public String getDistrictUz() {
         return districtUz;
+    }
+
+    public Long getClassroomId() {
+        return classroomId;
+    }
+
+    public void setClassroomId(Long classroomId) {
+        this.classroomId = classroomId;
     }
 
     public String getSchoolUz() {

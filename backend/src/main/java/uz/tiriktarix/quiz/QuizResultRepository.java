@@ -73,4 +73,10 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
              order by count(r) desc
             """)
     List<Object[]> scopePopularity();
+
+    // ===== O'qituvchi hisoboti (V320) =====
+
+    long countByProfileId(Long profileId);
+
+    long countByProfileIdAndCreatedAtAfter(Long profileId, OffsetDateTime since);
 }

@@ -1,5 +1,6 @@
 package uz.tiriktarix.chat;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -30,4 +31,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     /** Qaysi ajdod bilan qancha suhbat bo'lgan — panel reytingi. */
     @Query("select c.heroId, count(c) from Conversation c group by c.heroId order by count(c) desc")
     List<Object[]> countGroupedByHero();
+
+    /** O'qituvchi hisoboti (V320): oxirgi hafta ichida boshlangan suhbatlar. */
+    long countByClientIdAndStartedAtAfter(String clientId, OffsetDateTime since);
 }

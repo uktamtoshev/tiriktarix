@@ -40,6 +40,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/avatar/**").authenticated()
                         .requestMatchers("/api/admin/auth/login").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(User.ROLE_ADMIN)
+                        // O'qituvchi kabineti (V320) — TEACHER; ADMIN ham ko'ra oladi
+                        .requestMatchers("/api/teacher/**").hasAnyRole(User.ROLE_TEACHER, User.ROLE_ADMIN)
+                        .requestMatchers("/api/classroom/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))

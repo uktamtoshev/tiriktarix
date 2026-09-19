@@ -87,7 +87,7 @@ export default function LoginPage() {
       }
       const auth = body as AuthResponse;
       // clientId ham saqlanadi — shu sabab boshqa qurilmada progress tiklanadi
-      saveSession(auth.token!, auth.clientId);
+      saveSession(auth.token!, auth.clientId, auth.role);
       router.push("/profil");
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);

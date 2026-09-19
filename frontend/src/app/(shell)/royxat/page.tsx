@@ -503,7 +503,7 @@ export default function RegisterPage() {
         throw new Error(body?.message ?? t.registerError);
       }
       const auth = body as AuthResponse;
-      saveSession(auth.token!, auth.clientId);
+      saveSession(auth.token!, auth.clientId, auth.role);
       router.push("/profil");
     } catch (e) {
       setError(e instanceof Error ? e.message : t.error);

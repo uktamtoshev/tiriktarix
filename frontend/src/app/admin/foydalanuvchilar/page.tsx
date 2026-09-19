@@ -126,6 +126,8 @@ function UsersTable() {
                   <Cell>
                     {user.role === "ADMIN" ? (
                       <Pill tone="warn">ADMIN</Pill>
+                    ) : user.role === "TEACHER" ? (
+                      <Pill tone="info">учитель</Pill>
                     ) : (
                       <Pill tone="dust">ученик</Pill>
                     )}
@@ -154,6 +156,25 @@ function UsersTable() {
                     >
                       {user.role === "ADMIN" ? "Снять админа" : "Сделать админом"}
                     </AdminButton>{" "}
+                    {user.role !== "ADMIN" && (
+                      <>
+                        <AdminButton
+                          size="sm"
+                          onClick={() =>
+                            act(() =>
+                              adminApi(`/api/admin/users/${user.id}/role`, {
+                                method: "PUT",
+                                body: JSON.stringify({
+                                  role: user.role === "TEACHER" ? "USER" : "TEACHER",
+                                }),
+                              })
+                            )
+                          }
+                        >
+                          {user.role === "TEACHER" ? "Снять учителя" : "Сделать учителем"}
+                        </AdminButton>{" "}
+                      </>
+                    )}
                     <AdminButton size="sm" onClick={() => setPasswordFor(user)}>
                       Пароль
                     </AdminButton>{" "}

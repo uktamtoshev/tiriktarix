@@ -1,5 +1,6 @@
 package uz.tiriktarix.profile;
 
+import java.util.List;
 import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -62,4 +63,10 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
                and (p.xp > :xp or (p.xp = :xp and p.id < :id))
             """)
     long aheadOf(@Param("xp") int xp, @Param("id") Long id);
+
+    // ===== Sinflar (V320) =====
+
+    List<LearnerProfile> findByClassroomIdOrderByXpDesc(Long classroomId);
+
+    long countByClassroomId(Long classroomId);
 }

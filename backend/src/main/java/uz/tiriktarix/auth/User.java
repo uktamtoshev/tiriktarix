@@ -17,6 +17,8 @@ public class User {
 
     public static final String ROLE_USER = "USER";
     public static final String ROLE_ADMIN = "ADMIN";
+    /** O'qituvchi (V320): o'z sinfini ko'radi, boshqaruv paneliga kirmaydi. */
+    public static final String ROLE_TEACHER = "TEACHER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,7 +28,7 @@ public class User {
 
     private String passwordHash;
 
-    /** USER — o'quvchi, ADMIN — boshqaruv paneli egasi (V37). */
+    /** USER — o'quvchi, ADMIN — boshqaruv paneli egasi (V37), TEACHER — o'qituvchi (V320). */
     private String role;
 
     private OffsetDateTime createdAt;
