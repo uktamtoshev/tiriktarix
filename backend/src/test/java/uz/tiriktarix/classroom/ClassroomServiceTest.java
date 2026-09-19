@@ -16,6 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.chat.ConversationRepository;
+import uz.tiriktarix.era.EraRepository;
+import uz.tiriktarix.film.FilmRepository;
+import uz.tiriktarix.film.FilmWatchRepository;
+import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.profile.AchievementService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
 import uz.tiriktarix.quiz.QuizResultRepository;
@@ -29,7 +34,9 @@ class ClassroomServiceTest {
     private final ClassroomRepository classrooms = mock(ClassroomRepository.class);
     private final LearnerProfileRepository profiles = mock(LearnerProfileRepository.class);
     private final ClassroomService service = new ClassroomService(classrooms, profiles,
-            mock(QuizResultRepository.class), mock(ConversationRepository.class));
+            mock(QuizResultRepository.class), mock(ConversationRepository.class),
+            mock(HeroRepository.class), mock(EraRepository.class), mock(FilmRepository.class),
+            mock(FilmWatchRepository.class), mock(AchievementService.class));
 
     private static AuthPrincipal teacher(long userId) {
         return new AuthPrincipal(userId, "client-" + userId, "TEACHER");
@@ -110,6 +117,29 @@ class ClassroomServiceTest {
 
         assertThrows(ResponseStatusException.class, () -> service.join(principal, "ZZZZZZ"));
         verify(profiles, never()).save(any());
+    }
+
+    // ======================= O'quvchi haqida batafsil =======================
+
+    /** Bola boshqa o'qituvchining sinfida — u haqida hech narsa ko'rinmaydi. */
+    @Test
+    void pupilDetailIsHiddenFromForeignTeacher() {
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        pupil.setClassroomId(5L);
+        when(profiles.findById(9L)).thenReturn(Optional.of(pupil));
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.pupilDetail(teacher(200L), 9L));
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
+    /** Sinfsiz bola ham o'qituvchiga ko'rinmaydi — u hech kimning o'quvchisi emas. */
+    @Test
+    void pupilWithoutClassroomIsHidden() {
+        when(profiles.findById(9L)).thenReturn(Optional.of(new LearnerProfile("client-7")));
+
+        assertThrows(ResponseStatusException.class, () -> service.pupilDetail(teacher(100L), 9L));
     }
 
     // ============================ Yaratish ============================

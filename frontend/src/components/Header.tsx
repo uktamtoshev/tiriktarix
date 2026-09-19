@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, getClientId, getRole, getToken, logout, Profile, Role } from "@/lib/api";
+import { api, authApi, AvatarState, getClientId, getToken, logout, Profile } from "@/lib/api";
 import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
@@ -43,7 +43,6 @@ const TXT = {
       "/qurolxona": "Оружейная",
     } as Record<string, string>,
     achievements: "Достижения",
-    myClass: "Мой класс",
     days: "дн.",
     level: (n: number) => `${n}-й уровень`,
     myHero: "Мой герой",
@@ -68,7 +67,6 @@ const TXT = {
       "/qurolxona": "Qurolxona",
     } as Record<string, string>,
     achievements: "Yutuqlar",
-    myClass: "Sinfim",
     days: "kun",
     level: (n: number) => `${n}-daraja`,
     myHero: "Mening qahramonim",
@@ -93,7 +91,6 @@ const TXT = {
       "/qurolxona": "Зброярня",
     } as Record<string, string>,
     achievements: "Досягнення",
-    myClass: "Мій клас",
     days: "дн.",
     level: (n: number) => `${n}-й рівень`,
     myHero: "Мій герой",
@@ -133,8 +130,6 @@ export default function Header() {
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
   /** Hisobga kirganmi — «Chiqish» yoki «Ro'yxatdan o'tish» ko'rsatiladi. */
   const [signedIn, setSignedIn] = useState(false);
-  /** O'qituvchi bo'lsa — «Sinfim» havolasi. Server baribir o'zi tekshiradi. */
-  const [role, setRole] = useState<Role>("USER");
   const prevXp = useRef(0);
   const [xpBumped, setXpBumped] = useState(false);
   const [vaultSpinning, setVaultSpinning] = useState(false);
@@ -216,12 +211,10 @@ export default function Header() {
       .then((state) => {
         setAvatar(state);
         setSignedIn(Boolean(getToken()));
-        setRole(getRole());
       })
       .catch(() => {
         setAvatar(null);
         setSignedIn(Boolean(getToken()));
-        setRole(getRole());
       });
   }, [pathname]);
 
@@ -368,16 +361,9 @@ export default function Header() {
           {/* Kirgan bo'lsa — chiqish; bo'lmasa — kirish va ro'yxatdan o'tish.
               Ro'yxatdan o'tish ASOSIY amal, shuning uchun zar tugma. */}
           {signedIn ? (
-            <>
-              {role !== "USER" && (
-                <Link href="/oqituvchi" className={`${HEADER_BTN} ${HEADER_BTN_GOLD} hidden sm:block`}>
-                  {t.myClass}
-                </Link>
-              )}
-              <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden sm:block`}>
-                {t.signOut}
-              </button>
-            </>
+            <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden sm:block`}>
+              {t.signOut}
+            </button>
           ) : (
             <>
               <Link
@@ -420,7 +406,6 @@ export default function Header() {
               { href: "/", label: t.home },
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
-              ...(role !== "USER" ? [{ href: "/oqituvchi", label: t.myClass }] : []),
             ].map((item, i) => {
               const active = isActive(item.href, pathname);
               return (

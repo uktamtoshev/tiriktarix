@@ -9,11 +9,23 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import uz.tiriktarix.auth.AuthPrincipal;
+import uz.tiriktarix.chat.Conversation;
 import uz.tiriktarix.chat.ConversationRepository;
+import uz.tiriktarix.era.EraRepository;
+import uz.tiriktarix.film.FilmRepository;
+import uz.tiriktarix.film.FilmWatch;
+import uz.tiriktarix.film.FilmWatchRepository;
+import uz.tiriktarix.hero.Hero;
+import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.profile.AchievementService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
 import uz.tiriktarix.profile.Levels;
+import uz.tiriktarix.quiz.QuizResult;
 import uz.tiriktarix.quiz.QuizResultRepository;
 
 /**
@@ -44,6 +56,27 @@ public class ClassroomService {
     public record ClassReport(ClassView classroom, List<PupilRow> pupils) {
     }
 
+    // ===== Bitta o'quvchi haqida batafsil (o'qituvchi platformasi) =====
+
+    /** Bir hafta: 0 — joriy hafta, 1 — o'tgan hafta, … */
+    public record WeekActivity(int weeksAgo, long quizzes, long chats, long xp) {
+    }
+
+    /** Test natijasi, mavzu nomi bilan («Temuriylar davri — o'rta», «Amir Temur», «Kunlik topishmoq»). */
+    public record QuizRow(OffsetDateTime at, String scopeLabel, int score, int total, int xp) {
+    }
+
+    public record HeroTalk(String slug, String nameUz, long conversations, OffsetDateTime last) {
+    }
+
+    public record FilmRow(String titleUz, OffsetDateTime startedAt, OffsetDateTime completedAt) {
+    }
+
+    public record PupilDetail(PupilRow pupil, String schoolUz, String classroomName, Long classroomId,
+                              List<WeekActivity> weeks, List<QuizRow> quizzes, List<HeroTalk> heroes,
+                              List<AchievementService.Achievement> achievements, List<FilmRow> films) {
+    }
+
     /** O'quvchi tomonidan ko'rinadigan sinf. */
     public record MyClass(Long id, String code, String nameUz, String schoolUz) {
         static MyClass of(Classroom c) {
@@ -57,14 +90,26 @@ public class ClassroomService {
     private final LearnerProfileRepository profiles;
     private final QuizResultRepository quizResults;
     private final ConversationRepository conversations;
+    private final HeroRepository heroes;
+    private final EraRepository eras;
+    private final FilmRepository films;
+    private final FilmWatchRepository filmWatches;
+    private final AchievementService achievements;
     private final SecureRandom random = new SecureRandom();
 
     public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
-                            QuizResultRepository quizResults, ConversationRepository conversations) {
+                            QuizResultRepository quizResults, ConversationRepository conversations,
+                            HeroRepository heroes, EraRepository eras, FilmRepository films,
+                            FilmWatchRepository filmWatches, AchievementService achievements) {
         this.classrooms = classrooms;
         this.profiles = profiles;
         this.quizResults = quizResults;
         this.conversations = conversations;
+        this.heroes = heroes;
+        this.eras = eras;
+        this.films = films;
+        this.filmWatches = filmWatches;
+        this.achievements = achievements;
     }
 
     // ============================== O'qituvchi ==============================
@@ -92,17 +137,111 @@ public class ClassroomService {
         Classroom c = owned(teacher, classroomId);
         OffsetDateTime weekAgo = OffsetDateTime.now(TASHKENT).minusDays(7);
         List<PupilRow> rows = profiles.findByClassroomIdOrderByXpDesc(c.getId()).stream()
-                .map(p -> {
-                    Levels.LevelInfo lvl = Levels.of(p.getXp());
-                    return new PupilRow(p.getId(), p.getDisplayName(), p.getFirstName(), p.getLastName(),
-                            p.getXp(), lvl.level(), lvl.rankUz(), p.getStreakDays(), p.getLastActiveDate(),
-                            quizResults.countByProfileId(p.getId()),
-                            quizResults.countByProfileIdAndCreatedAtAfter(p.getId(), weekAgo),
-                            conversations.countDistinctHeroesByClientId(p.getClientId()),
-                            conversations.countByClientIdAndStartedAtAfter(p.getClientId(), weekAgo));
-                })
+                .map(p -> row(p, weekAgo))
                 .toList();
         return new ClassReport(view(c), rows);
+    }
+
+    private PupilRow row(LearnerProfile p, OffsetDateTime weekAgo) {
+        Levels.LevelInfo lvl = Levels.of(p.getXp());
+        return new PupilRow(p.getId(), p.getDisplayName(), p.getFirstName(), p.getLastName(),
+                p.getXp(), lvl.level(), lvl.rankUz(), p.getStreakDays(), p.getLastActiveDate(),
+                quizResults.countByProfileId(p.getId()),
+                quizResults.countByProfileIdAndCreatedAtAfter(p.getId(), weekAgo),
+                conversations.countDistinctHeroesByClientId(p.getClientId()),
+                conversations.countByClientIdAndStartedAtAfter(p.getClientId(), weekAgo));
+    }
+
+    /**
+     * Bitta o'quvchi haqida hamma narsa. Faqat o'z sinfidagi bola: aks holda
+     * 404 — begona sinf bilan bir xil siyosat.
+     */
+    @Transactional(readOnly = true)
+    public PupilDetail pupilDetail(AuthPrincipal teacher, Long profileId) {
+        LearnerProfile p = profiles.findById(profileId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "O'quvchi topilmadi"));
+        Classroom c = p.getClassroomId() == null ? null
+                : classrooms.findById(p.getClassroomId()).orElse(null);
+        if (c == null || !(c.ownedBy(teacher.userId()) || teacher.isAdmin())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "O'quvchi topilmadi");
+        }
+        OffsetDateTime now = OffsetDateTime.now(TASHKENT);
+        List<QuizResult> results = quizResults.findByProfileIdOrderByCreatedAtDesc(p.getId());
+        List<Conversation> talks = conversations.findByClientId(p.getClientId());
+
+        // Haftalar: 0 — joriy, 3 — uch hafta oldin
+        List<WeekActivity> weeks = new ArrayList<>();
+        for (int w = 0; w < 4; w++) {
+            OffsetDateTime from = now.minusDays(7L * (w + 1));
+            OffsetDateTime to = now.minusDays(7L * w);
+            long q = results.stream().filter(r -> inRange(r.getCreatedAt(), from, to)).count();
+            long xp = results.stream().filter(r -> inRange(r.getCreatedAt(), from, to)).mapToLong(QuizResult::getXpEarned).sum();
+            long ch = talks.stream().filter(t -> inRange(t.getStartedAt(), from, to)).count();
+            weeks.add(new WeekActivity(w, q, ch, xp));
+        }
+
+        List<QuizRow> quizzes = results.stream().limit(50)
+                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope()), r.getScore(), r.getTotal(), r.getXpEarned()))
+                .toList();
+
+        // Ajdodlar bo'yicha guruhlab: nechta suhbat, oxirgisi qachon
+        Map<Long, List<Conversation>> byHero = new LinkedHashMap<>();
+        for (Conversation t : talks) {
+            byHero.computeIfAbsent(t.getHeroId(), k -> new ArrayList<>()).add(t);
+        }
+        List<HeroTalk> heroTalks = byHero.entrySet().stream()
+                .map(e -> {
+                    Hero h = heroes.findById(e.getKey()).orElse(null);
+                    OffsetDateTime last = e.getValue().stream().map(Conversation::getStartedAt)
+                            .filter(x -> x != null).max(OffsetDateTime::compareTo).orElse(null);
+                    return new HeroTalk(h == null ? null : h.getSlug(), h == null ? "?" : h.getNameUz(),
+                            e.getValue().size(), last);
+                })
+                .sorted((a, b) -> Long.compare(b.conversations(), a.conversations()))
+                .toList();
+
+        int perfect = (int) results.stream().filter(r -> r.getTotal() > 0 && r.getScore() == r.getTotal()).count();
+        int totalQuestions = results.stream().mapToInt(QuizResult::getTotal).sum();
+        boolean riddle = results.stream().anyMatch(r -> "riddle".equals(r.getScope()) && r.getScore() > 0);
+        List<AchievementService.Achievement> earned = achievements.compute(new AchievementService.Inputs(
+                p.getXp(), p.getStreakDays(), results.size(), perfect, totalQuestions,
+                talks.size(), byHero.size(), riddle));
+
+        List<FilmRow> filmRows = filmWatches.findByProfileId(p.getId()).stream()
+                .map(fw -> new FilmRow(films.findById(fw.getFilmId()).map(f -> f.getTitleUz()).orElse("?"),
+                        fw.getStartedAt(), fw.getCompletedAt()))
+                .toList();
+
+        return new PupilDetail(row(p, now.minusDays(7)), p.getSchoolUz(), c.getNameUz(), c.getId(),
+                weeks, quizzes, heroTalks, earned, filmRows);
+    }
+
+    private static boolean inRange(OffsetDateTime t, OffsetDateTime from, OffsetDateTime to) {
+        return t != null && !t.isBefore(from) && t.isBefore(to);
+    }
+
+    /** «era:temuriylar:medium» → «Temuriylar davri · o'rta», «hero:amir-temur» → «Amir Temur». */
+    private String scopeLabel(String scope) {
+        if (scope == null) return "?";
+        if ("riddle".equals(scope)) return "Kunlik topishmoq";
+        if (scope.startsWith("hero:")) {
+            return heroes.findBySlug(scope.substring(5)).map(Hero::getNameUz).orElse(scope);
+        }
+        if (scope.startsWith("era:")) {
+            String[] parts = scope.split(":");
+            String name = eras.findByCode(parts[1]).map(e -> e.getNameUz()).orElse(parts[1]);
+            String level = parts.length > 2 ? switch (parts[2]) {
+                case "easy" -> " · oson"; case "hard" -> " · qiyin"; default -> " · o'rta"; } : "";
+            return name + level;
+        }
+        if (scope.startsWith("film:")) {
+            try {
+                return films.findById(Long.valueOf(scope.substring(5))).map(f -> "Film: " + f.getTitleUz()).orElse(scope);
+            } catch (NumberFormatException e) {
+                return scope;
+            }
+        }
+        return scope;
     }
 
     /** O'quvchini sinfdan chiqarish — progressi saqlanadi, faqat a'zolik ketadi. */

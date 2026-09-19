@@ -42,6 +42,13 @@ public class TeacherController {
         return service.report(teacher, id);
     }
 
+    /** Bitta o'quvchi haqida batafsil — faqat o'z sinfidagi bola. */
+    @GetMapping("/pupils/{profileId}")
+    public ClassroomService.PupilDetail pupil(@AuthenticationPrincipal AuthPrincipal teacher,
+                                              @PathVariable Long profileId) {
+        return service.pupilDetail(teacher, profileId);
+    }
+
     @DeleteMapping("/classes/{id}")
     public void delete(@AuthenticationPrincipal AuthPrincipal teacher, @PathVariable Long id) {
         service.delete(teacher, id);
