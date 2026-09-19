@@ -97,6 +97,14 @@ const ERA_MAP_IMAGE: Record<string, { src: string; source: string }> = {
     src: "/xaritalar/temuriylar.webp",
     source: "Wikimedia Commons, CC BY-SA 4.0 — sayt uslubiga moslangan",
   },
+  "xx-asr": {
+    src: "/xaritalar/xx-asr.svg",
+    source: "Wikimedia Commons, «Uzbek SSR in the Soviet Union», CC BY-SA 3.0 — sayt uslubiga moslangan",
+  },
+  mustaqillik: {
+    src: "/xaritalar/mustaqillik.svg",
+    source: "Wikimedia Commons, «Uzbekistan, administrative divisions», CC BY-SA 3.0 — sayt uslubiga moslangan",
+  },
 };
 
 export default function XaritalarPage() {
@@ -205,14 +213,25 @@ export default function XaritalarPage() {
         <Panel corners className="overflow-hidden p-2 sm:p-3">
           {eraCode && ERA_MAP_IMAGE[eraCode] ? (
             <figure className="m-0">
-              <Image
-                src={ERA_MAP_IMAGE[eraCode].src}
-                alt={t.mapAria(era ? eraName(era, lang) : t.era)}
-                width={1920}
-                height={1200}
-                priority
-                className="h-[min(64vh,700px)] w-full rounded-sm object-contain"
-              />
+              {/* SVG ni Next/Image optimizatsiya qilmaydi, shuning uchun
+                  vektor xaritalar oddiy <img> orqali beriladi. */}
+              {ERA_MAP_IMAGE[eraCode].src.endsWith(".svg") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={ERA_MAP_IMAGE[eraCode].src}
+                  alt={t.mapAria(era ? eraName(era, lang) : t.era)}
+                  className="h-[min(64vh,700px)] w-full rounded-sm object-contain"
+                />
+              ) : (
+                <Image
+                  src={ERA_MAP_IMAGE[eraCode].src}
+                  alt={t.mapAria(era ? eraName(era, lang) : t.era)}
+                  width={1920}
+                  height={1200}
+                  priority
+                  className="h-[min(64vh,700px)] w-full rounded-sm object-contain"
+                />
+              )}
               <figcaption className="px-2 pb-1 pt-2 text-[10px] tracking-[0.12em] text-dust/70">
                 {ERA_MAP_IMAGE[eraCode].source}
               </figcaption>
