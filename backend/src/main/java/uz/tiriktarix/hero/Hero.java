@@ -109,11 +109,22 @@ public class Hero {
      */
     private String fameTier;
 
+    /** MALE yoki FEMALE (V321) — qaysi ovoz bilan gapiradi. */
+    private String voiceGender;
+
     /** Daraja ichidagi aniq tartib (0–100). Tenglikda ism alifbosi hal qiladi. */
     private int fameScore;
 
     public Long getId() {
         return id;
+    }
+
+    public String getVoiceGender() {
+        return voiceGender == null ? "MALE" : voiceGender;
+    }
+
+    public void setVoiceGender(String voiceGender) {
+        this.voiceGender = voiceGender;
     }
 
     public String getFameTier() {

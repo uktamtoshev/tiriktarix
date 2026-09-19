@@ -47,7 +47,7 @@ public class AdminHeroController {
                           List<String> onTopicKeywords,
                           String portraitFullUrl, String accent,
                           String nameRu, String titleRu, String bioRu, String portraitCaptionRu,
-                          String fameTier, int fameScore,
+                          String fameTier, int fameScore, String voiceGender,
                           long factCards, long quizQuestions, long films, long conversations) {
     }
 
@@ -59,7 +59,7 @@ public class AdminHeroController {
                               List<String> onTopicKeywords,
                               String portraitFullUrl, String accent,
                               String nameRu, String titleRu, String bioRu, String portraitCaptionRu,
-                              String fameTier, Integer fameScore) {
+                              String fameTier, Integer fameScore, String voiceGender) {
     }
 
     private final HeroRepository heroRepository;
@@ -176,6 +176,10 @@ public class AdminHeroController {
                     "Очки величия — от 0 до 100");
         }
         hero.setFameScore(score);
+        // Ovoz jinsi (V321): erkak ajdodga ayol ovozi berilmaydi va aksincha
+        String gender = optional(request.voiceGender());
+        hero.setVoiceGender(gender == null ? "MALE"
+                : AdminSupport.oneOf(gender, "Голос", "MALE", "FEMALE"));
     }
 
     private HeroDto toDto(Hero h) {
@@ -186,7 +190,7 @@ public class AdminHeroController {
                 h.getOnTopicKeywords() == null ? List.of() : h.getOnTopicKeywords(),
                 h.getPortraitFullUrl(), h.getAccent(),
                 h.getNameRu(), h.getTitleRu(), h.getBioRu(), h.getPortraitCaptionRu(),
-                h.getFameTier(), h.getFameScore(),
+                h.getFameTier(), h.getFameScore(), h.getVoiceGender(),
                 factCardRepository.countByHeroId(h.getId()),
                 quizQuestionRepository.countByHeroId(h.getId()),
                 filmRepository.countByHeroId(h.getId()),

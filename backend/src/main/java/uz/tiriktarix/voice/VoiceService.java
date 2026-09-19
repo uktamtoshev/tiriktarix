@@ -18,6 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.config.AppProperties;
+import uz.tiriktarix.hero.Hero;
+import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.integration.IntegrationKeyService;
 import uz.tiriktarix.integration.IntegrationKeyService.Config;
 
@@ -44,16 +46,37 @@ public class VoiceService {
     private final AppProperties properties;
     private final ObjectMapper mapper;
     private final VoiceCacheService cache;
+    private final HeroRepository heroes;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
     public VoiceService(IntegrationKeyService keys, AppProperties properties, ObjectMapper mapper,
-                        VoiceCacheService cache) {
+                        VoiceCacheService cache, HeroRepository heroes) {
         this.keys = keys;
         this.properties = properties;
         this.mapper = mapper;
         this.cache = cache;
+        this.heroes = heroes;
+    }
+
+    // ===================== Ovoz jinsi (V321) =====================
+
+    /**
+     * Ayol ajdod — TTS_MAIN (hozirgi ovoz), erkak ajdod — TTS_MALE. Ikkinchisi
+     * ulanmaguncha erkaklar jim: bitta ovoz hammaga berilmaydi.
+     */
+    static String ttsKeyFor(String voiceGender) {
+        return "FEMALE".equals(voiceGender) ? "TTS_MAIN" : "TTS_MALE";
+    }
+
+    private String genderOf(String heroSlug) {
+        return heroes.findBySlug(heroSlug).map(Hero::getVoiceGender).orElse("MALE");
+    }
+
+    /** Shu ajdod uchun ovoz bormi: ro'yxatda va uning jinsi uchun xizmat ulangan. */
+    public boolean ttsConfiguredFor(String heroSlug) {
+        return isEnabled(heroSlug) && keys.secretOf(ttsKeyFor(genderOf(heroSlug))).isPresent();
     }
 
     // ============================ Holat ============================
@@ -75,8 +98,9 @@ public class VoiceService {
         return heroes.contains("*") || heroes.contains(heroSlug);
     }
 
+    /** Umumiy holat: hech bo'lmasa bitta ovoz ulangan. */
     public boolean ttsConfigured() {
-        return keys.secretOf("TTS_MAIN").isPresent();
+        return keys.secretOf("TTS_MAIN").isPresent() || keys.secretOf("TTS_MALE").isPresent();
     }
 
     public boolean sttConfigured() {
@@ -119,9 +143,11 @@ public class VoiceService {
         if (clean.length() > MAX_TTS_CHARS) {
             clean = clean.substring(0, MAX_TTS_CHARS);
         }
-        Config cfg = keys.configOf("TTS_MAIN")
+        String key = ttsKeyFor(genderOf(heroSlug));
+        Config cfg = keys.configOf(key)
+                .filter(c -> c.secret() != null && !c.secret().isBlank())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "TTS ulanmagan"));
+                        "TTS_MALE".equals(key) ? "Erkak ovozi hali ulanmagan" : "TTS ulanmagan"));
 
         /*
           KESH (V150). Bir xil jumla qayta-qayta sintez qilinishi — bu to'g'ridan
@@ -131,7 +157,8 @@ public class VoiceService {
           Keshning HAR QANDAY nosozligi jimgina o'tadi: bola ovozni baribir
           eshitishi kerak, kesh esa faqat tezlik va xarajat masalasi.
         */
-        String voice = cfg.model();
+        // Ikki ovoz (ayol/erkak) bir xil jumlani turlicha aytadi — kalitga yozuv kodi kiradi
+        String voice = cfg.code() + ":" + (cfg.model() == null ? "" : cfg.model());
         try {
             var cached = cache.lookup(voice, clean);
             if (cached.isPresent()) {

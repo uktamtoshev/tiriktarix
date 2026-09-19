@@ -37,9 +37,13 @@ public class VoiceController {
     }
 
     /** Sahifa tugmalarni ko'rsatishdan oldin holatni so'raydi. */
+    /** {@code hero} berilsa, {@code tts} aynan shu ajdod uchun ovoz bor-yo'qligini aytadi (V321). */
     @GetMapping("/status")
-    public StatusDto status() {
-        return new StatusDto(voiceService.ttsConfigured(), voiceService.sttConfigured(),
+    public StatusDto status(@RequestParam(required = false) String hero) {
+        boolean tts = hero == null || hero.isBlank()
+                ? voiceService.ttsConfigured()
+                : voiceService.ttsConfiguredFor(hero);
+        return new StatusDto(tts, voiceService.sttConfigured(),
                 List.copyOf(voiceService.enabledHeroes()));
     }
 

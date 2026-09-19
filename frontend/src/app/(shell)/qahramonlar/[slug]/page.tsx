@@ -200,14 +200,16 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
       });
     // Ajdod ro'yxatda bo'lsa yetarli: server ovozi ishlamasa ham, brauzer
     // o'qiydi va tinglaydi — bola uchun jimlik buzilgan mahsulotdek ko'rinadi.
-    api<{ tts: boolean; stt: boolean; heroes: string[] }>("/api/voice/status")
+    api<{ tts: boolean; stt: boolean; heroes: string[] }>(`/api/voice/status?hero=${slug}`)
       .then((s) => {
         // «*» — hamma ajdodlar uchun ovoz yoqilgan
         const enabled = s.heroes.includes("*") || s.heroes.includes(slug);
         const canListen =
           typeof window !== "undefined" &&
           ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
-        setVoice({ tts: enabled, stt: enabled && (s.stt || canListen) });
+        // s.tts — aynan shu ajdodning jinsi uchun ovoz ulanganmi (V321):
+        // erkak ovozi ulanmaguncha erkak ajdodlarda «Eshitish» chiqmaydi
+        setVoice({ tts: enabled && s.tts, stt: enabled && (s.stt || canListen) });
       })
       .catch(() => setVoice({ tts: false, stt: false }));
   }, [slug]);

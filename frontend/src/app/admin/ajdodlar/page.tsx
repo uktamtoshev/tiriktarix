@@ -63,6 +63,17 @@ export default function AdminHeroesPage() {
         inTable: false,
         hint: "Точный порядок внутри уровня — больше очков, выше в списке",
       },
+      {
+        name: "voiceGender",
+        label: "Голос",
+        type: "select",
+        options: [
+          { value: "MALE", label: "Мужской" },
+          { value: "FEMALE", label: "Женский" },
+        ],
+        inTable: false,
+        hint: "Женские предки говорят голосом TTS_MAIN, мужские — TTS_MALE. Пока мужской голос не подключён, мужчины молчат.",
+      },
       { name: "portraitEmoji", label: "Эмодзи", inTable: false },
       { name: "greetingUz", label: "Приветствие", type: "textarea", rows: 2, inTable: false },
       { name: "bioUz", label: "Краткая биография", type: "textarea", rows: 3, inTable: false },

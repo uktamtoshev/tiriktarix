@@ -204,6 +204,8 @@ export type AdminHero = {
   /** Buyuklik darajasi (V311): zal ro'yxati shu bo'yicha tartiblanadi. */
   fameTier: "S" | "A" | "B" | "C";
   fameScore: number;
+  /** Qaysi ovoz bilan gapiradi (V321). */
+  voiceGender: "MALE" | "FEMALE";
   factCards: number;
   quizQuestions: number;
   films: number;
