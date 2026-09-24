@@ -17,7 +17,7 @@ public class ProfileController {
 
     public record ProfileDto(String clientId, int xp, int streakDays, int level,
                              String rankUz, String rankEmoji, int xpIntoLevel, int xpForNext,
-                             boolean activeToday, String rankRu) {
+                             boolean activeToday, String rankRu, String mascot) {
 
         private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
@@ -26,7 +26,7 @@ public class ProfileController {
             boolean activeToday = LocalDate.now(TASHKENT).equals(p.getLastActiveDate());
             return new ProfileDto(p.getClientId(), p.getXp(), p.getStreakDays(), info.level(),
                     info.rankUz(), info.rankEmoji(), info.xpIntoLevel(), info.xpForNext(),
-                    activeToday, info.rankRu());
+                    activeToday, info.rankRu(), p.getMascot());
         }
     }
 
@@ -60,19 +60,14 @@ public class ProfileController {
     public StatsDto stats(@PathVariable String clientId) {
         LearnerProfile profile = profileService.getOrCreate(clientId);
         List<QuizResult> results = quizResultRepository.findByProfileIdOrderByCreatedAtDesc(profile.getId());
-        int perfect = (int) results.stream().filter(r -> r.getScore() == r.getTotal()).count();
         int correct = results.stream().mapToInt(QuizResult::getScore).sum();
-        int questions = results.stream().mapToInt(QuizResult::getTotal).sum();
-        long conversations = conversationRepository.countByClientId(clientId);
-        long heroesTalked = conversationRepository.countDistinctHeroesByClientId(clientId);
-        boolean riddleSolved = results.stream()
-                .anyMatch(r -> "riddle".equals(r.getScope()) && r.getScore() == r.getTotal());
 
-        List<AchievementService.Achievement> achievements = achievementService.compute(new AchievementService.Inputs(
-                profile.getXp(), profile.getStreakDays(), results.size(), perfect,
-                questions, conversations, heroesTalked, riddleSolved));
+        // Yutuq ko'rsatkichlari bir joyda hisoblanadi (o'qituvchi hisoboti ham shu usulni ishlatadi)
+        AchievementService.Inputs inputs = achievementService.inputsFor(profile, results,
+                conversationRepository.findByClientId(clientId));
+        List<AchievementService.Achievement> achievements = achievementService.compute(inputs);
 
-        return new StatsDto(ProfileDto.from(profile), results.size(), perfect, correct,
-                questions, conversations, heroesTalked, achievements);
+        return new StatsDto(ProfileDto.from(profile), results.size(), inputs.perfectQuizzes(), correct,
+                inputs.totalQuestions(), inputs.conversations(), inputs.heroesTalked(), achievements);
     }
 }

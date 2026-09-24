@@ -9,6 +9,8 @@ import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
 import { isMenuTransition, sectionOf } from "@/lib/nav";
+import MascotImage from "@/components/mascots/MascotImage";
+import { isMascot } from "@/lib/mascots";
 import { Star } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
 
@@ -43,6 +45,7 @@ const TXT = {
       "/qurolxona": "Оружейная",
     } as Record<string, string>,
     achievements: "Достижения",
+    myClass: "Мой класс",
     days: "дн.",
     level: (n: number) => `${n}-й уровень`,
     myHero: "Мой герой",
@@ -67,6 +70,7 @@ const TXT = {
       "/qurolxona": "Qurolxona",
     } as Record<string, string>,
     achievements: "Yutuqlar",
+    myClass: "Mening sinfim",
     days: "kun",
     level: (n: number) => `${n}-daraja`,
     myHero: "Mening qahramonim",
@@ -91,6 +95,7 @@ const TXT = {
       "/qurolxona": "Зброярня",
     } as Record<string, string>,
     achievements: "Досягнення",
+    myClass: "Мій клас",
     days: "дн.",
     level: (n: number) => `${n}-й рівень`,
     myHero: "Мій герой",
@@ -145,7 +150,7 @@ export default function Header() {
   }, []);
 
   /*
-    «Quyosh pardasi» bosh menyuga kirilganda va undan chiqilganda ochiladi:
+    «Quyosh pardasi» faqat bosh menyuga qaytilganda ochiladi:
     belgi aylanib kattalashadi, so'ng oq quyosh butun ekranni yoritadi
     (NavSunburst). Qaror qoidasi — `lib/nav.ts` da, u yerda sinovi ham bor.
   */
@@ -347,13 +352,17 @@ export default function Header() {
               className="relative hidden h-10 w-10 shrink-0 overflow-hidden rounded-full border border-zar/50 bg-steel/70 transition hover:border-zar sm:block"
             >
               <span className="absolute inset-0 grid place-items-center">
-                <Character
-                  gender={avatar.gender}
-                  archetype={avatar.archetype}
-                  equipped={avatar.equipped}
-                  size={40}
-                  crop="head"
-                />
+                {isMascot(avatar.mascot) ? (
+                  <MascotImage code={avatar.mascot} size={34} />
+                ) : (
+                  <Character
+                    gender={avatar.gender}
+                    archetype={avatar.archetype}
+                    equipped={avatar.equipped}
+                    size={40}
+                    crop="head"
+                  />
+                )}
               </span>
             </Link>
           )}
@@ -406,6 +415,7 @@ export default function Header() {
               { href: "/", label: t.home },
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
+              { href: "/sinfim", label: t.myClass },
             ].map((item, i) => {
               const active = isActive(item.href, pathname);
               return (

@@ -38,6 +38,9 @@ public class LearnerProfile {
     /** Qahramon tipi (arxetip): jangchi, malika, olima… Mehmonlarda bo'sh. */
     private String avatarArchetype;
 
+    /** Maskot — bola tanlagan rasm kodi (V324, katalog {@code Mascots}). Bo'sh bo'lishi mumkin. */
+    private String mascot;
+
     /**
      * Shaxsiy ma'lumotlar (V91) — ro'yxatdan o'tishda so'raladi, mehmonlarda
      * bo'sh. Bu maydonlar OCHIQ EMAS: reytingda va suhbatda taxallus
@@ -174,6 +177,14 @@ public class LearnerProfile {
 
     public void setAvatarArchetype(String avatarArchetype) {
         this.avatarArchetype = avatarArchetype;
+    }
+
+    public String getMascot() {
+        return mascot;
+    }
+
+    public void setMascot(String mascot) {
+        this.mascot = mascot;
     }
 
     public void setDisplayName(String displayName) {

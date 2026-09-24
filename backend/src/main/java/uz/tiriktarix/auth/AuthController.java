@@ -30,7 +30,7 @@ public class AuthController {
                                   String archetype, String displayName,
                                   String firstName, String lastName, String birthDate,
                                   String region, String district, String school,
-                                  String anonymousClientId) {
+                                  String anonymousClientId, String mascot) {
     }
 
     public record LoginRequest(String username, String password) {
@@ -39,7 +39,7 @@ public class AuthController {
     public record ProfileDto(String clientId, String displayName, int xp, int streakDays,
                              int level, String rankUz, String rankEmoji,
                              int xpIntoLevel, int xpForNext, String avatarGender,
-                             String avatarArchetype, String rankRu) {
+                             String avatarArchetype, String rankRu, String mascot) {
 
         /*
           Tip endi bazadan olinadi (V107), shuning uchun uni chaqiruvchi beradi:
@@ -49,7 +49,7 @@ public class AuthController {
             Levels.LevelInfo info = Levels.of(p.getXp());
             return new ProfileDto(p.getClientId(), p.getDisplayName(), p.getXp(), p.getStreakDays(),
                     info.level(), info.rankUz(), info.rankEmoji(), info.xpIntoLevel(),
-                    info.xpForNext(), p.getAvatarGender(), archetype, info.rankRu());
+                    info.xpForNext(), p.getAvatarGender(), archetype, info.rankRu(), p.getMascot());
         }
     }
 

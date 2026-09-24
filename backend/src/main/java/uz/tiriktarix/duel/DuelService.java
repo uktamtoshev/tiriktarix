@@ -498,7 +498,7 @@ public class DuelService {
                 avatarService.lookOf(clientId), quizService.duelPool(scope));
         Side bot = new Side(BOT_CLIENT_ID, "Ilvirs", scope, 1000,
                 level.rankLevel, level.rareEquipped,
-                new AvatarLook("MALE", level.archetype, Map.of()),
+                new AvatarLook("MALE", level.archetype, Map.of(), null),
                 quizService.duelPool(scope));
         applyAdvantage(host, bot);
         // Reja bir marta tuziladi — natija poll'lar orasida o'zgarib qolmaydi

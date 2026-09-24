@@ -14,6 +14,9 @@ import {
   fetchArchetypes,
 } from "@/lib/archetypes";
 import { fetchRegions, OTHER_DISTRICT, Region, districtsOf } from "@/lib/regions";
+import { suggestUsername, usernameProblem } from "@/lib/username";
+import { randomMascot } from "@/lib/mascots";
+import MascotPicker from "@/components/mascots/MascotPicker";
 import Character from "@/components/art/Character";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -55,6 +58,12 @@ const TXT = {
         subtitle: "Все типы открыты и бесплатны. Его можно сменить в любой момент.",
         label: "Тип",
       },
+      5: {
+        overline: "Пятый шаг",
+        title: "Выбери маскота",
+        subtitle: "Это твой значок: его увидят учитель и одноклассники. Поменять можно в любой момент.",
+        label: "Маскот",
+      },
     },
     stepsAria: "Шаги регистрации",
     registerError: "Ошибка при регистрации",
@@ -63,8 +72,10 @@ const TXT = {
     usernamePlaceholder: "например: qaldirgoch_21",
     usernameTaken: "Этот псевдоним занят — придумай другой.",
     usernameFree: "Псевдоним свободен — можно брать!",
+    usernameInvalid: (hint: string) =>
+      `Только латинские буквы, цифры и _ (3–20 знаков). Без пробелов, апострофов и кириллицы.${hint ? ` Например: ${hint}` : ""}`,
     usernameHint:
-      "На сайте будет виден именно этот псевдоним — и в рейтинге, и в беседе. 3–20 букв, цифр или знаков подчёркивания.",
+      "На сайте будет виден именно этот псевдоним — и в рейтинге, и в беседе. 3–20 латинских букв, цифр или знаков подчёркивания.",
     password: "Пароль",
     passwordHint: "Минимум 6 знаков.",
     haveAccount: "У меня есть аккаунт",
@@ -134,6 +145,12 @@ const TXT = {
         subtitle: "Barcha tiplar ochiq va bepul. Uni keyin ham almashtirsa bo'ladi.",
         label: "Tip",
       },
+      5: {
+        overline: "Beshinchi qadam",
+        title: "Maskotni tanla",
+        subtitle: "Bu sening belging: uni o'qituvching va sinfdoshlaring ko'radi. Keyin ham almashtirsa bo'ladi.",
+        label: "Maskot",
+      },
     },
     stepsAria: "Ro'yxatdan o'tish qadamlari",
     registerError: "Ro'yxatdan o'tishda xatolik",
@@ -142,8 +159,10 @@ const TXT = {
     usernamePlaceholder: "masalan: qaldirgoch_21",
     usernameTaken: "Bu taxallus band — boshqasini o'ylab top.",
     usernameFree: "Taxallus bo'sh — olsang bo'ladi!",
+    usernameInvalid: (hint: string) =>
+      `Faqat lotin harflari, raqam va _ (3–20 belgi). Bo'shliq, apostrof va kirill harflarisiz.${hint ? ` Masalan: ${hint}` : ""}`,
     usernameHint:
-      "Saytda aynan shu taxallus ko'rinadi — reytingda ham, suhbatda ham. 3–20 ta harf, raqam yoki pastki chiziq.",
+      "Saytda aynan shu taxallus ko'rinadi — reytingda ham, suhbatda ham. 3–20 ta lotin harfi, raqam yoki pastki chiziq.",
     password: "Parol",
     passwordHint: "Kamida 6 ta belgi.",
     haveAccount: "Hisobim bor",
@@ -213,6 +232,12 @@ const TXT = {
         subtitle: "Усі типи відкриті й безкоштовні. Його можна змінити будь-коли.",
         label: "Тип",
       },
+      5: {
+        overline: "П'ятий крок",
+        title: "Обери маскота",
+        subtitle: "Це твій значок: його побачать учитель і однокласники. Змінити можна будь-коли.",
+        label: "Маскот",
+      },
     },
     stepsAria: "Кроки реєстрації",
     registerError: "Помилка під час реєстрації",
@@ -221,8 +246,10 @@ const TXT = {
     usernamePlaceholder: "наприклад: qaldirgoch_21",
     usernameTaken: "Цей псевдонім зайнято — придумай інший.",
     usernameFree: "Псевдонім вільний — можна брати!",
+    usernameInvalid: (hint: string) =>
+      `Лише латинські літери, цифри та _ (3–20 знаків). Без пробілів, апострофів і кирилиці.${hint ? ` Наприклад: ${hint}` : ""}`,
     usernameHint:
-      "На сайті буде видно саме цей псевдонім — і в рейтингу, і в бесіді. 3–20 літер, цифр або знаків підкреслення.",
+      "На сайті буде видно саме цей псевдонім — і в рейтингу, і в бесіді. 3–20 латинських літер, цифр або знаків підкреслення.",
     password: "Пароль",
     passwordHint: "Щонайменше 6 знаків.",
     haveAccount: "У мене є акаунт",
@@ -269,12 +296,12 @@ const TXT = {
 
 const GENDERS: Gender[] = ["MALE", "FEMALE"];
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
 
 const FIELD_CLASS =
   "mt-2 w-full rounded-md border border-zar/25 bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors placeholder:text-dust/60 focus:border-zar/70";
 
-const STEPS: Step[] = [1, 2, 3, 4];
+const STEPS: Step[] = [1, 2, 3, 4, 5];
 
 /**
  * Qadamlar yo'lkasi. Avval to'rtta chiziqcha edi — bola nechanchi qadamda
@@ -398,6 +425,15 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<Gender>("MALE");
   const [archetype, setArchetype] = useState<ArchetypeCode>("oddiy-yigit");
+  /*
+    Maskot (V324) — boshlang'ich tanlov tasodifiy, lekin faqat brauzerda:
+    serverda ham tasodif olinsa, gidratsiyada ikki xil rasm chiqadi.
+  */
+  const [mascot, setMascot] = useState<string | null>(null);
+  useEffect(() => {
+    const t0 = window.setTimeout(() => setMascot((m) => m ?? randomMascot()), 0);
+    return () => window.clearTimeout(t0);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -430,10 +466,19 @@ export default function RegisterPage() {
   */
   const [usernameTaken, setUsernameTaken] = useState<boolean | null>(null);
 
+  /*
+    FORMAT birinchi qadamda, mijozda tekshiriladi (`lib/username.ts`, qoida
+    serverdagi bilan bir xil). Ilgari faqat uzunlik va bandlik qaralardi:
+    kirill yoki apostrofli taxallus («Уктам», «G'ozal») shu qadamdan o'tib,
+    to'rtinchi qadamda serverdan «3–20 ta harf…» xatosi bilan qaytardi.
+  */
+  const usernameIssue = usernameProblem(username);
+  const usernameBadChars = username.trim().length > 0 && usernameIssue === "chars";
+
   useEffect(() => {
     const name = username.trim();
     // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
-    if (name.length < 3) {
+    if (usernameProblem(name) !== null) {
       const reset = window.setTimeout(() => setUsernameTaken(null), 0);
       return () => window.clearTimeout(reset);
     }
@@ -447,8 +492,7 @@ export default function RegisterPage() {
     return () => window.clearTimeout(timer);
   }, [username]);
 
-  const canContinue =
-    username.trim().length >= 3 && password.length >= 6 && usernameTaken !== true;
+  const canContinue = usernameIssue === null && password.length >= 6 && usernameTaken !== true;
   const districts = districtsOf(regions, region);
   /** «Boshqa tuman» tanlansa — tuman nomi qo'lda yoziladi. */
   const districtValue = district === OTHER_DISTRICT ? otherDistrict.trim() : district;
@@ -488,6 +532,7 @@ export default function RegisterPage() {
           password,
           gender,
           archetype,
+          mascot,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           birthDate,
@@ -544,14 +589,18 @@ export default function RegisterPage() {
               maxLength={20}
               autoComplete="off"
               placeholder={t.usernamePlaceholder}
-              aria-invalid={usernameTaken === true}
+              aria-invalid={usernameTaken === true || usernameBadChars}
               className={`mt-2 w-full rounded-md border bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors placeholder:text-dust/60 ${
-                usernameTaken === true
+                usernameTaken === true || usernameBadChars
                   ? "border-qon/70 focus:border-qon"
                   : "border-zar/25 focus:border-zar/70"
               }`}
             />
-            {usernameTaken === true ? (
+            {usernameBadChars ? (
+              <p role="alert" className="mt-2 text-xs leading-relaxed text-[#e8a99f]">
+                {t.usernameInvalid(suggestUsername(username))}
+              </p>
+            ) : usernameTaken === true ? (
               <p className="mt-2 text-xs leading-relaxed text-[#e8a99f]">{t.usernameTaken}</p>
             ) : usernameTaken === false ? (
               <p className="mt-2 text-xs leading-relaxed text-zar/90">{t.usernameFree}</p>
@@ -830,7 +879,27 @@ export default function RegisterPage() {
             >
               {t.back}
             </button>
-            <Button variant="zar" size="lg" sweep disabled={busy} onClick={submit}>
+            <Button variant="zar" size="md" onClick={() => setStep(5)}>
+              {t.next}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 5 && (
+        <div className="space-y-8">
+          <Panel corners girih className="p-6 sm:p-8">
+            <MascotPicker value={mascot} onChange={setMascot} />
+          </Panel>
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <button
+              onClick={() => setStep(4)}
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-zar"
+            >
+              {t.back}
+            </button>
+            <Button variant="zar" size="lg" sweep disabled={busy || !mascot} onClick={submit}>
               {busy ? t.busy : t.start}
             </Button>
           </div>

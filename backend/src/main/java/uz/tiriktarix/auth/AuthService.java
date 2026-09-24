@@ -100,7 +100,7 @@ public class AuthService {
         profile.fillPersonalDetails(firstName, lastName, birthDate, region, district, school);
         profileRepository.save(profile);
         avatarService.initialise(profile, request.gender() == null ? "MALE" : request.gender(),
-                request.archetype());
+                request.archetype(), request.mascot());
 
         return new AuthResult(jwtService.issue(user.getId(), profile.getClientId(), user.getRole()),
                 profile.getClientId(), profile, user.getRole());

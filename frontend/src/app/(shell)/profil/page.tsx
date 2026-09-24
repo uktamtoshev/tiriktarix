@@ -9,6 +9,8 @@ import Avatar3D from "@/components/art/Avatar3D";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import ClassroomJoin from "@/components/ClassroomJoin";
+import MascotImage from "@/components/mascots/MascotImage";
+import MascotPicker from "@/components/mascots/MascotPicker";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -35,6 +37,12 @@ const TXT = {
       "Снаряжение надевается в «Оружейной». XP не тратится — открытое снаряжение остаётся твоим.",
     armoury: "Оружейная",
     signOut: "Выйти",
+    mascotTitle: "Маскот",
+    mascotHint: "Твой значок: его видят учитель в классе и одноклассники.",
+    mascotNone: "Маскот ещё не выбран — выбери, чтобы тебя узнавали в классе.",
+    mascotPick: "Выбрать маскота",
+    mascotChange: "Сменить маскота",
+    mascotClose: "Готово",
     changeType: "Сменить тип",
     boy: "Мальчик",
     girl: "Девочка",
@@ -69,6 +77,12 @@ const TXT = {
       "Jihozlarni «Qurolxona»da kiyasan. XP sarflanmaydi — ochilgan jihoz sizniki bo'lib qoladi.",
     armoury: "Qurolxona",
     signOut: "Chiqish",
+    mascotTitle: "Maskot",
+    mascotHint: "Sening belging: uni sinfda o'qituvching va sinfdoshlaring ko'radi.",
+    mascotNone: "Maskot hali tanlanmagan — tanla, sinfda seni shundan tanishsin.",
+    mascotPick: "Maskot tanlash",
+    mascotChange: "Maskotni almashtirish",
+    mascotClose: "Tayyor",
     changeType: "Tipni almashtir",
     boy: "O'g'il bola",
     girl: "Qiz bola",
@@ -113,6 +127,12 @@ const TXT = {
       "Спорядження вдягається у «Зброярні». XP не витрачається — відкрите спорядження лишається твоїм.",
     armoury: "Зброярня",
     signOut: "Вийти",
+    mascotTitle: "Маскот",
+    mascotHint: "Твій значок: його бачать учитель у класі й однокласники.",
+    mascotNone: "Маскот ще не обрано — обери, щоб тебе впізнавали в класі.",
+    mascotPick: "Обрати маскота",
+    mascotChange: "Змінити маскота",
+    mascotClose: "Готово",
     changeType: "Змінити тип",
     boy: "Хлопчик",
     girl: "Дівчинка",
@@ -155,6 +175,7 @@ function demoStatsFrom(real: ProfileStats): ProfileStats {
       xpIntoLevel: 180,
       xpForNext: 400,
       activeToday: true,
+      mascot: null,
     },
     totalQuizzes: 14,
     perfectQuizzes: 5,
@@ -176,6 +197,7 @@ export default function ProfilePage() {
   const [real, setReal] = useState<ProfileStats | null>(null);
   const [demo, setDemo] = useState(false);
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
+  const [pickingMascot, setPickingMascot] = useState(false);
   // Qaysi jinsning tiplari ko'rsatilyapti. Tip tanlanganda jins ham shunga o'tadi.
   const [genderTab, setGenderTab] = useState<Gender | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -426,6 +448,44 @@ export default function ProfilePage() {
             </div>
           </div>
         </Panel>
+      )}
+
+      {/* ===================== Maskot (V324) ===================== */}
+      {avatar && (
+        <section>
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">{t.mascotTitle}</h2>
+          <Panel corners className="mt-3 p-6">
+            <div className="flex flex-wrap items-center gap-5">
+              <div className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl border border-zar/30 bg-steel/50">
+                {avatar.mascot ? <MascotImage code={avatar.mascot} size={84} /> : <span className="text-3xl text-dust/40">?</span>}
+              </div>
+              <div className="min-w-[12rem] flex-1">
+                <p className="text-sm leading-relaxed text-dust">{avatar.mascot ? t.mascotHint : t.mascotNone}</p>
+                <Button
+                  variant={avatar.mascot ? "steel" : "zar"}
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => setPickingMascot((v) => !v)}
+                >
+                  {pickingMascot ? t.mascotClose : avatar.mascot ? t.mascotChange : t.mascotPick}
+                </Button>
+              </div>
+            </div>
+            {pickingMascot && (
+              <div className="mt-6 border-t border-zar/15 pt-6">
+                <MascotPicker
+                  compact
+                  value={avatar.mascot}
+                  onChange={(code) =>
+                    authApi<AvatarState>("/api/avatar/mascot", { method: "PATCH", body: JSON.stringify({ mascot: code }) })
+                      .then(setAvatar)
+                      .catch((e: Error) => setAvatarError(e.message))
+                  }
+                />
+              </div>
+            )}
+          </Panel>
+        </section>
       )}
 
       {/* ===================== Sinf (V320) ===================== */}

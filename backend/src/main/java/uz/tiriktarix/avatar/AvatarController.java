@@ -25,6 +25,9 @@ public class AvatarController {
     public record ArchetypeRequest(String archetype) {
     }
 
+    public record MascotRequest(String mascot) {
+    }
+
     private final AvatarService avatarService;
 
     public AvatarController(AvatarService avatarService) {
@@ -53,6 +56,13 @@ public class AvatarController {
     public AvatarService.AvatarState archetype(@AuthenticationPrincipal AuthPrincipal principal,
                                                @RequestBody ArchetypeRequest request) {
         return avatarService.setArchetype(clientId(principal), request.archetype());
+    }
+
+    /** Maskotni almashtirish — bepul, xuddi tip kabi. */
+    @PatchMapping("/mascot")
+    public AvatarService.AvatarState mascot(@AuthenticationPrincipal AuthPrincipal principal,
+                                            @RequestBody MascotRequest request) {
+        return avatarService.setMascot(clientId(principal), request.mascot());
     }
 
     private String clientId(AuthPrincipal principal) {

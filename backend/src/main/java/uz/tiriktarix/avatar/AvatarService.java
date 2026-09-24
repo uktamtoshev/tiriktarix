@@ -36,7 +36,7 @@ public class AvatarService {
     }
 
     public record AvatarState(String gender, String archetype, Map<String, String> equipped,
-                              List<ItemView> items) {
+                              List<ItemView> items, String mascot) {
     }
 
     /** Sinov natijasida yangi ochilgan jihoz. */
@@ -84,7 +84,8 @@ public class AvatarService {
                     item.getNameRu(), item.getDescriptionRu(),
                     item.getRarity()));
         }
-        return new AvatarState(profile.getAvatarGender(), archetypeOf(profile), equipped, views);
+        return new AvatarState(profile.getAvatarGender(), archetypeOf(profile), equipped, views,
+                profile.getMascot());
     }
 
     private Map<String, String> equippedOf(Long profileId, Map<Long, AvatarItem> byId) {
@@ -99,7 +100,7 @@ public class AvatarService {
     }
 
     /** Bellashuv arenasida jangchini chizish uchun — butun katalogsiz, faqat ko'rinish. */
-    public record AvatarLook(String gender, String archetype, Map<String, String> equipped) {
+    public record AvatarLook(String gender, String archetype, Map<String, String> equipped, String mascot) {
     }
 
     /**
@@ -113,9 +114,9 @@ public class AvatarService {
                     Map<Long, AvatarItem> byId = new LinkedHashMap<>();
                     itemRepository.findAllByOrderByOrdinalAsc().forEach(i -> byId.put(i.getId(), i));
                     return new AvatarLook(profile.getAvatarGender(), archetypeOf(profile),
-                            equippedOf(profile.getId(), byId));
+                            equippedOf(profile.getId(), byId), profile.getMascot());
                 })
-                .orElseGet(() -> new AvatarLook(null, null, Map.of()));
+                .orElseGet(() -> new AvatarLook(null, null, Map.of(), null));
     }
 
     /**
@@ -184,15 +185,36 @@ public class AvatarService {
         return stateOf(clientId);
     }
 
-    /** Ro'yxatdan o'tganda chaqiriladi: jins, tip va boshlang'ich jihoz. */
+    /**
+     * Maskotni almashtirish — bepul va istalgan paytda. Kod katalogda
+     * bo'lishi shart ({@link Mascots}): frontend faylini topa olmaydigan
+     * kodni saqlab bo'lmaydi.
+     */
     @Transactional
-    public void initialise(LearnerProfile profile, String gender, String archetype) {
+    public AvatarState setMascot(String clientId, String mascot) {
+        if (!Mascots.isValid(mascot)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noma'lum maskot");
+        }
+        LearnerProfile profile = requireProfile(clientId);
+        profile.setMascot(mascot);
+        profileRepository.save(profile);
+        return stateOf(clientId);
+    }
+
+    /**
+     * Ro'yxatdan o'tganda chaqiriladi: jins, tip, maskot va boshlang'ich
+     * jihoz. Noma'lum maskot kodi jimgina tashlanadi — ro'yxatdan o'tish
+     * shu sabab to'xtamasin, profilda keyin tanlaydi.
+     */
+    @Transactional
+    public void initialise(LearnerProfile profile, String gender, String archetype, String mascot) {
         String resolvedGender = "FEMALE".equals(gender) ? "FEMALE" : "MALE";
         String resolvedArchetype = archetypes.matchesGender(archetype, resolvedGender)
                 ? archetype
                 : archetypes.defaultFor(resolvedGender);
         profile.setAvatarGender(resolvedGender);
         profile.setAvatarArchetype(resolvedArchetype);
+        profile.setMascot(Mascots.isValid(mascot) ? mascot : null);
         profileRepository.save(profile);
         for (String code : STARTER_ITEMS) {
             itemRepository.findByCode(code).ifPresent(item ->
