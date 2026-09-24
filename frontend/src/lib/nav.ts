@@ -1,9 +1,12 @@
 /**
  * «Quyosh pardasi» qachon ochilishini hal qiladi.
  *
- * Qoida: parda FAQAT bosh menyuga kirilganda va undan chiqilganda ochiladi.
- * Bo'limdan bo'limga yurishda chaqnamaydi — o'tish 1,7 soniya davom etadi va
- * tez-tez takrorlanganda bezak bo'lishdan to'siqqa aylanadi.
+ * Qoida: parda FAQAT bosh menyuga QAYTILGANDA ochiladi. Bo'limdan bo'limga
+ * yurishda va menyudan bo'limga kirishda chaqnamaydi — o'tish 1,7 soniya
+ * davom etadi va tez-tez takrorlanganda bezak bo'lishdan to'siqqa aylanadi.
+ * Menyudan chiqishdagi chaqnash ham olib tashlandi: bola bo'limga «kirmoqchi»,
+ * uni bir yarim soniya ushlab turish — to'siq; menyuga qaytish esa «uy»ga
+ * qaytish, u yerda tantana o'rinli.
  *
  * Bo'lim deb manzilning birinchi bo'lagi olinadi (`/qahramonlar/amir-temur`
  * → `qahramonlar`), shuning uchun ro'yxatdan bitta ajdod sahifasiga kirish
@@ -23,5 +26,5 @@ export function isMenuTransition(from: string | null, to: string): boolean {
   if (from === null || from === to) {
     return false;
   }
-  return from === MENU_SECTION || to === MENU_SECTION;
+  return to === MENU_SECTION;
 }

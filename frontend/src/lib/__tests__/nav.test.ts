@@ -18,12 +18,15 @@ describe("sectionOf", () => {
 });
 
 describe("isMenuTransition", () => {
-  it("bosh menyudan bo'limga chiqishda chaqnaydi", () => {
-    expect(isMenuTransition("", "qahramonlar")).toBe(true);
-  });
-
   it("bo'limdan bosh menyuga qaytishda chaqnaydi", () => {
     expect(isMenuTransition("testlar", "")).toBe(true);
+    expect(isMenuTransition("qahramonlar", "")).toBe(true);
+  });
+
+  /** Menyudan bo'limga kirish — jim: bola bo'limga kirmoqchi, uni ushlab turmaymiz. */
+  it("bosh menyudan bo'limga chiqishda chaqnamaydi", () => {
+    expect(isMenuTransition("", "qahramonlar")).toBe(false);
+    expect(isMenuTransition("", "filmlar")).toBe(false);
   });
 
   /** Asosiy talab: bo'limlar orasida yurish jim kechadi. */
