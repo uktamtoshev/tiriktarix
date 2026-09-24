@@ -231,6 +231,8 @@ export type Profile = {
   activeToday: boolean;
   /** Ruscha unvon (V107). Bo'sh bo'lsa server o'zbekcha aslini qaytaradi. */
   rankRu: string;
+  /** Maskot kodi (V324), tanlanmagan bo'lsa null. */
+  mascot: string | null;
 };
 
 /** Unvonlar zinapoyasining pog'onasi (V107) — `/api/ranks`. */
@@ -489,6 +491,8 @@ export type AuthProfile = {
   xpForNext: number;
   avatarGender: Gender | null;
   avatarArchetype: string | null;
+  /** Maskot kodi (V324), tanlanmagan bo'lsa null. */
+  mascot: string | null;
   /** Ruscha unvon (V107). */
   rankRu: string;
 };
@@ -509,8 +513,8 @@ export type AuthResponse = {
 /** O'quvchi ko'radigan o'z sinfi. */
 export type MyClass = { id: number; code: string; nameUz: string; schoolUz: string | null };
 
-/** O'qituvchi ro'yxatidagi sinf. */
-export type TeacherClass = MyClass & { pupils: number };
+/** O'qituvchi ro'yxatidagi sinf. `activeWeek` — oxirgi 7 kunda faol bolalar. */
+export type TeacherClass = MyClass & { pupils: number; activeWeek: number };
 
 export type ClassPupil = {
   profileId: number;
@@ -527,9 +531,40 @@ export type ClassPupil = {
   quizzesWeek: number;
   heroesTalked: number;
   chatsWeek: number;
+  chatsTotal: number;
+  /** Davr ichida sinovlardan olingan XP — reyting jadvali shunga qaraydi. */
+  xpWeek: number;
+  xpMonth: number;
+  /** To'g'ri javoblar ulushi, 0–100; test yechmagan bolada null. */
+  avgScorePct: number | null;
+  perfectQuizzes: number;
+  filmsCompleted: number;
+  achievementsEarned: number;
+  achievementsTotal: number;
+  /** Bolaning qahramoni — sinf kartochkalarida chiziladi. */
+  avatar: {
+    gender: Gender | null;
+    archetype: string | null;
+    equipped: Partial<Record<EquipSlot, string>>;
+    /** Maskot kodi (V324) — kartochkada qahramon o'rniga shu chiziladi. */
+    mascot: string | null;
+  } | null;
 };
 
-export type ClassReport = { classroom: TeacherClass; pupils: ClassPupil[] };
+export type WeekActivity = { weeksAgo: number; quizzes: number; chats: number; xp: number };
+
+/** Sinf bo'yicha mavzu natijasi — eng zaifi ro'yxatda birinchi. */
+export type TopicStat = { scope: string; label: string; attempts: number; pupils: number; avgScorePct: number };
+
+export type HeroTalk = { slug: string | null; nameUz: string; conversations: number; last: string | null };
+
+export type ClassReport = {
+  classroom: TeacherClass;
+  pupils: ClassPupil[];
+  weeks: WeekActivity[];
+  topics: TopicStat[];
+  heroes: HeroTalk[];
+};
 
 export type EquipSlot = "HEAD" | "BODY" | "WEAPON" | "SHIELD" | "ACCESSORY";
 
@@ -576,6 +611,8 @@ export type AvatarState = {
   archetype: string | null;
   equipped: Partial<Record<EquipSlot, string>>;
   items: AvatarItem[];
+  /** Maskot kodi (V324), tanlanmagan bo'lsa null. */
+  mascot: string | null;
 };
 
 /** Sinov natijasida ochilgan jihoz. */
@@ -637,5 +674,9 @@ export async function authApi<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new Error(message);
   }
-  return res.json();
+  // Ba'zi endpointlar (masalan, DELETE /api/classroom/leave) 200 bilan bo'sh
+  // tana qaytaradi — bo'shni JSON deb o'qish «Unexpected end of JSON input»
+  // beradi va muvaffaqiyatli amal xato bo'lib ko'rinadi.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }

@@ -8,7 +8,7 @@ import { useT } from "@/lib/lang";
 /** Ustunlar tuzilishi — yozuvlarsiz: ular TXT dan tilga qarab olinadi. */
 const COLUMNS: { key: "gates" | "knowledge"; hrefs: string[] }[] = [
   { key: "gates", hrefs: ["/qahramonlar", "/voqealar", "/xaritalar", "/filmlar"] },
-  { key: "knowledge", hrefs: ["/testlar", "/kutubxona", "/profil"] },
+  { key: "knowledge", hrefs: ["/testlar", "/kutubxona", "/profil", "/sinfim"] },
 ];
 
 const TXT = {
@@ -22,6 +22,7 @@ const TXT = {
       "/testlar": "Испытания",
       "/kutubxona": "Сокровищница — библиотека",
       "/profil": "Зал достижений",
+      "/sinfim": "Мой класс",
     } as Record<string, string>,
     motto: "«Искусственный интеллект создаёт форму — за правду отвечают люди.»",
     lead:
@@ -39,6 +40,7 @@ const TXT = {
       "/testlar": "Sinovlar",
       "/kutubxona": "Xazina — kutubxona",
       "/profil": "Yutuqlar zali",
+      "/sinfim": "Mening sinfim",
     } as Record<string, string>,
     motto: "«Sun'iy intellekt shaklni yaratadi — haqiqat uchun odamlar javob beradi.»",
     lead:
@@ -56,6 +58,7 @@ const TXT = {
       "/testlar": "Випробування",
       "/kutubxona": "Скарбниця — бібліотека",
       "/profil": "Зала досягнень",
+      "/sinfim": "Мій клас",
     } as Record<string, string>,
     motto: "«Штучний інтелект створює форму — за правду відповідають люди.»",
     lead:
