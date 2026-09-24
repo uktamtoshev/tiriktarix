@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { teacherApi, TeacherClass } from "@/lib/teacher";
-import { AdminButton, AdminCard, Empty, Notice, Spinner, StatTile } from "@/components/admin/ui";
+import { AdminButton, AdminCard, Empty, Notice, Pill, Spinner, StatTile } from "@/components/admin/ui";
 
 /**
  * Bosh sahifa: sinflar va umumiy raqamlar. O'qituvchi haftada bir kiradi —
@@ -43,21 +43,28 @@ export default function OqituvchiBoshPage() {
   };
 
   const totalPupils = classes?.reduce((n, c) => n + c.pupils, 0) ?? 0;
+  const totalActive = classes?.reduce((n, c) => n + c.activeWeek, 0) ?? 0;
 
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">O'qituvchi platformasi</p>
+        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{"O'qituvchi platformasi"}</p>
         <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">Mening sinflarim</h1>
       </header>
 
       {error && <Notice>{error}</Notice>}
 
       {classes && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile label="Sinflar" value={classes.length} />
           <StatTile label="O'quvchilar" value={totalPupils} tone="feruza" />
-          <StatTile label="Sinf kodi" value="6 belgi" hint="Bola profilida «Sinf» bo'limida kiritadi" />
+          <StatTile
+            label="Shu hafta faol"
+            value={totalPupils === 0 ? "—" : `${totalActive} / ${totalPupils}`}
+            tone={totalPupils > 0 && totalActive < totalPupils / 2 ? "qon" : "zar"}
+            hint="Oxirgi 7 kunda saytga kirgan bolalar"
+          />
+          <StatTile label="Sinf kodi" value="6 belgi" tone="dust" hint="Bola saytda «Mening sinfim» (/sinfim) sahifasida kiritadi" />
         </div>
       )}
 
@@ -76,7 +83,7 @@ export default function OqituvchiBoshPage() {
       </AdminCard>
 
       {classes === null && !error && <Spinner label="Yuklanmoqda…" />}
-      {classes && classes.length === 0 && <Empty>Hali sinf yo'q. Birinchisini yarating.</Empty>}
+      {classes && classes.length === 0 && <Empty>{"Hali sinf yo'q. Birinchisini yarating."}</Empty>}
 
       {classes && classes.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -84,12 +91,20 @@ export default function OqituvchiBoshPage() {
             <AdminCard
               key={c.id}
               title={c.nameUz}
-              action={<span className="text-[11px] text-dust">{`${c.pupils} o'quvchi${c.schoolUz ? ` · ${c.schoolUz}` : ""}`}</span>}
+              action={<span className="text-[11px] text-dust">{c.schoolUz ?? ""}</span>}
             >
               <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">Sinf kodi</p>
               <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em] text-zar-bright">{c.code}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Pill tone="dust">{`${c.pupils} o'quvchi`}</Pill>
+                {c.pupils > 0 && (
+                  <Pill tone={c.activeWeek === 0 ? "warn" : c.activeWeek === c.pupils ? "ok" : "info"}>
+                    {c.activeWeek} / {c.pupils} shu hafta faol
+                  </Pill>
+                )}
+              </div>
               <div className="mt-4">
-                <Link href={`/oqituvchi/sinf/${c.id}`}><AdminButton size="sm">O'quvchilar →</AdminButton></Link>
+                <Link href={`/oqituvchi/sinf/${c.id}`}><AdminButton size="sm">Hisobot →</AdminButton></Link>
               </div>
             </AdminCard>
           ))}

@@ -41,7 +41,9 @@ public class AdminAchievementController {
 
     private static final String[] METRICS = {
             "XP", "STREAK_DAYS", "TOTAL_QUIZZES", "PERFECT_QUIZZES", "TOTAL_QUESTIONS",
-            "CONVERSATIONS", "HEROES_TALKED", "RIDDLE_SOLVED"
+            "CONVERSATIONS", "HEROES_TALKED", "RIDDLE_SOLVED",
+            "FILMS_COMPLETED", "DUEL_WINS", "CLASS_JOINED", "PERFECT_STREAK",
+            "ERAS_EXPLORED", "WEEKEND_DAYS", "EARLY_QUIZZES", "TOP_OF_CLASS_WEEK"
     };
 
     public record AchievementDto(Long id, String code, String metric, int target,

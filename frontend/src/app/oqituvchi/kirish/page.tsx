@@ -37,7 +37,7 @@ export default function OqituvchiKirishPage() {
         <header className="mb-6 text-center">
           <Logo size="lg" className="mx-auto mb-4" />
           <p className="font-display text-lg font-bold uppercase tracking-[0.22em] text-marble">Tirik tarix</p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-zar/90">O'qituvchi platformasi</p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-zar/90">{"O'qituvchi platformasi"}</p>
         </header>
         <form onSubmit={submit} className="space-y-4 rounded-md border border-zar/25 bg-basalt/80 p-6 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.9)]">
           {error && <Notice>{error}</Notice>}
@@ -51,7 +51,7 @@ export default function OqituvchiKirishPage() {
           </div>
           <AdminButton type="submit" variant="zar" className="w-full" disabled={busy}>{busy ? "Kuting…" : "Kirish"}</AdminButton>
           <p className="text-center text-[11px] leading-relaxed text-dust">
-            Hisob saytdagi bilan bir xil. O'qituvchi ruxsatini metodist beradi.
+            {"Hisob saytdagi bilan bir xil. O'qituvchi ruxsatini metodist beradi."}
           </p>
         </form>
       </div>

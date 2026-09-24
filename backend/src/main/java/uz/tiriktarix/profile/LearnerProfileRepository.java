@@ -69,4 +69,7 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
     List<LearnerProfile> findByClassroomIdOrderByXpDesc(Long classroomId);
 
     long countByClassroomId(Long classroomId);
+
+    /** Sinfda oxirgi hafta faol bo'lganlar — o'qituvchi sinflar ro'yxatida ko'radi. */
+    long countByClassroomIdAndLastActiveDateAfter(Long classroomId, LocalDate after);
 }

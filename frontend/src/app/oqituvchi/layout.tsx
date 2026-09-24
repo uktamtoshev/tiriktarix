@@ -59,12 +59,18 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
           <Link href="/oqituvchi" className="flex items-center gap-3">
             <Logo size="sm" />
             <span className="hidden font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90 sm:block">
-              O'qituvchi platformasi
+              {"O'qituvchi platformasi"}
             </span>
           </Link>
           <nav className="ml-auto flex items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.2em]">
             <Link href="/oqituvchi" className={pathname === "/oqituvchi" ? "text-zar-bright" : "text-dust hover:text-marble"}>
               Sinflar
+            </Link>
+            <Link
+              href="/oqituvchi/statistika"
+              className={pathname === "/oqituvchi/statistika" ? "text-zar-bright" : "text-dust hover:text-marble"}
+            >
+              Statistika
             </Link>
             <span className="hidden text-dust/70 sm:inline">{name}</span>
             <button onClick={signOut} className="text-dust hover:text-marble">Chiqish</button>

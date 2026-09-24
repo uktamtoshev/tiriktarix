@@ -36,6 +36,12 @@ public class TeacherController {
         return service.create(teacher, request.nameUz());
     }
 
+    /** Umumiy statistika — barcha sinflar bo'yicha. */
+    @GetMapping("/overview")
+    public ClassroomService.Overview overview(@AuthenticationPrincipal AuthPrincipal teacher) {
+        return service.overview(teacher);
+    }
+
     @GetMapping("/classes/{id}")
     public ClassroomService.ClassReport report(@AuthenticationPrincipal AuthPrincipal teacher,
                                                @PathVariable Long id) {

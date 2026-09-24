@@ -5,7 +5,7 @@
 // /api/auth/login orqali, lekin rol TEACHER yoki ADMIN bo'lmasa — qabul
 // qilinmaydi: bu platforma bolalar uchun emas.
 
-import { API_URL, AuthResponse, ClassPupil, ClassReport, TeacherClass } from "@/lib/api";
+import { API_URL, AuthResponse, ClassPupil, ClassReport, HeroTalk, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
 
 const TOKEN_KEY = "tirik-tarix-teacher-token";
 const NAME_KEY = "tirik-tarix-teacher-name";
@@ -84,9 +84,7 @@ export async function teacherLogin(username: string, password: string): Promise<
 
 // ============================ Turlar ============================
 
-export type WeekActivity = { weeksAgo: number; quizzes: number; chats: number; xp: number };
 export type QuizRow = { at: string; scopeLabel: string; score: number; total: number; xp: number };
-export type HeroTalk = { slug: string | null; nameUz: string; conversations: number; last: string | null };
 export type FilmRow = { titleUz: string; startedAt: string; completedAt: string | null };
 export type Achievement = {
   code: string; titleUz: string; descriptionUz: string; emoji: string;
@@ -97,6 +95,11 @@ export type PupilDetail = {
   schoolUz: string | null;
   classroomName: string;
   classroomId: number;
+  /** Sinfdagi o'rni jami XP bo'yicha, 1 dan boshlab. */
+  classRank: number;
+  classSize: number;
+  xpIntoLevel: number;
+  xpForNext: number;
   weeks: WeekActivity[];
   quizzes: QuizRow[];
   heroes: HeroTalk[];
@@ -104,7 +107,54 @@ export type PupilDetail = {
   films: FilmRow[];
 };
 
-export type { ClassPupil, ClassReport, TeacherClass };
+export type { ClassPupil, ClassReport, HeroTalk, TeacherClass, TopicStat, WeekActivity };
+
+// ============================ Umumiy statistika ============================
+
+/** Bitta sinfning qisqa ko'rsatkichlari — sinflarni yonma-yon solishtirish uchun. */
+export type ClassSummary = {
+  id: number;
+  code: string;
+  nameUz: string;
+  schoolUz: string | null;
+  pupils: number;
+  activeWeek: number;
+  quizzesWeek: number;
+  chatsWeek: number;
+  xpWeek: number;
+  avgScorePct: number | null;
+};
+
+/** Barcha sinflar ichidagi eng faol bola — qaysi sinfdanligi bilan. */
+export type TopPupil = Pick<ClassPupil, "profileId" | "displayName" | "firstName" | "lastName" | "xp" | "xpWeek" | "level" | "rankUz" | "streakDays" | "avatar"> & {
+  classroomId: number;
+  classroomName: string;
+};
+
+export type TeacherOverview = {
+  classes: number;
+  pupils: number;
+  activeWeek: number;
+  idleWeek: number;
+  quizzesWeek: number;
+  chatsWeek: number;
+  xpWeek: number;
+  avgScorePct: number | null;
+  quizzesTotal: number;
+  chatsTotal: number;
+  perClass: ClassSummary[];
+  weeks: WeekActivity[];
+  topics: TopicStat[];
+  topWeek: TopPupil[];
+  topAll: TopPupil[];
+  heroes: HeroTalk[];
+};
+
+/** Ism (yoki taxallus) — sinf nomisiz; umumiy ro'yxatda sinf alohida ustunda. */
+export function topPupilName(p: TopPupil): string {
+  const real = [p.firstName, p.lastName].filter(Boolean).join(" ");
+  return real || p.displayName?.trim() || `#${p.profileId}`;
+}
 
 /** «2026-09-19T10:12:00+05:00» → «19.09.2026». */
 export function fmtDate(iso: string | null | undefined): string {
@@ -117,5 +167,58 @@ export function fmtDate(iso: string | null | undefined): string {
 /** To'liq ism (taxallus) — o'qituvchi bolani haqiqiy ismidan taniydi. */
 export function pupilName(p: ClassPupil): string {
   const real = [p.firstName, p.lastName].filter(Boolean).join(" ");
-  return real ? `${real} (${p.displayName})` : p.displayName;
+  const nick = p.displayName?.trim();
+  if (real && nick) return `${real} (${nick})`;
+  return real || nick || `#${p.profileId}`;
+}
+
+// ============================ Sinf reytingi ============================
+
+/** Reyting davri: hafta va oy — sinovlardan olingan XP, «hammasi» — jami XP. */
+export type Period = "WEEK" | "MONTH" | "ALL";
+
+export const PERIOD_LABEL: Record<Period, string> = { WEEK: "Hafta", MONTH: "Oy", ALL: "Hammasi" };
+
+export function xpFor(p: ClassPupil, period: Period): number {
+  if (period === "WEEK") return p.xpWeek;
+  if (period === "MONTH") return p.xpMonth;
+  return p.xp;
+}
+
+/**
+ * Sinf reytingi: davr XP si bo'yicha kamayish tartibida, teng bo'lsa jami XP,
+ * so'ng ism. Hafta/oy kesimida XP olmaganlar chiqarilmaydi — bo'sh qatorlar
+ * ro'yxatni cho'zib, yutganlarni ko'mib yuboradi. «Hammasi»da hamma bor:
+ * o'qituvchi 0 XP li bolani ham ko'rishi kerak.
+ */
+export function rankPupils(pupils: ClassPupil[], period: Period): ClassPupil[] {
+  return pupils
+    .filter((p) => period === "ALL" || xpFor(p, period) > 0)
+    .sort((a, b) => xpFor(b, period) - xpFor(a, period) || b.xp - a.xp || pupilName(a).localeCompare(pupilName(b)));
+}
+
+/** Sinf o'rtacha natijasi — test yechgan bolalar bo'yicha; hech kim yechmagan bo'lsa null. */
+export function classAverage(pupils: ClassPupil[]): number | null {
+  const scored = pupils.map((p) => p.avgScorePct).filter((v): v is number => v !== null);
+  if (scored.length === 0) return null;
+  return Math.round(scored.reduce((s, v) => s + v, 0) / scored.length);
+}
+
+/** Oxirgi 7 kunda hech narsa qilmagan bola. */
+export function isIdle(p: ClassPupil): boolean {
+  return p.quizzesWeek + p.chatsWeek === 0;
+}
+
+/**
+ * Jadvalni CSV ga (Excel uchun BOM va «;» ajratuvchi — o'zbek/rus lokalida
+ * Excel vergulni ustun ajratuvchi deb tushunmaydi). Matnlar qo'shtirnoqda.
+ */
+export function pupilsCsv(pupils: ClassPupil[]): string {
+  const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = ["Ism", "Familiya", "Taxallus", "Daraja", "Unvon", "XP", "XP (hafta)", "XP (oy)", "Seriya (kun)",
+    "Testlar", "Testlar (hafta)", "O'rtacha %", "Xatosiz testlar", "Suhbatlar", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik"];
+  const rows = pupils.map((p) => [p.firstName, p.lastName, p.displayName, p.level, p.rankUz, p.xp, p.xpWeek, p.xpMonth,
+    p.streakDays, p.quizzesTotal, p.quizzesWeek, p.avgScorePct ?? "", p.perfectQuizzes, p.chatsTotal, p.heroesTalked,
+    p.filmsCompleted, `${p.achievementsEarned}/${p.achievementsTotal}`, p.lastActiveDate ?? ""].map(q).join(";"));
+  return "\ufeff" + [head.map(q).join(";"), ...rows].join("\r\n");
 }

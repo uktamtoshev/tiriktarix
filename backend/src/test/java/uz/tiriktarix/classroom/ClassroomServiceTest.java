@@ -23,6 +23,7 @@ import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.profile.AchievementService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
+import uz.tiriktarix.quiz.QuizResult;
 import uz.tiriktarix.quiz.QuizResultRepository;
 
 /**
@@ -33,10 +34,12 @@ class ClassroomServiceTest {
 
     private final ClassroomRepository classrooms = mock(ClassroomRepository.class);
     private final LearnerProfileRepository profiles = mock(LearnerProfileRepository.class);
+    private final QuizResultRepository quizResults = mock(QuizResultRepository.class);
     private final ClassroomService service = new ClassroomService(classrooms, profiles,
-            mock(QuizResultRepository.class), mock(ConversationRepository.class),
+            quizResults, mock(ConversationRepository.class),
             mock(HeroRepository.class), mock(EraRepository.class), mock(FilmRepository.class),
-            mock(FilmWatchRepository.class), mock(AchievementService.class));
+            mock(FilmWatchRepository.class), mock(AchievementService.class),
+            mock(uz.tiriktarix.avatar.AvatarService.class));
 
     private static AuthPrincipal teacher(long userId) {
         return new AuthPrincipal(userId, "client-" + userId, "TEACHER");
@@ -140,6 +143,136 @@ class ClassroomServiceTest {
         when(profiles.findById(9L)).thenReturn(Optional.of(new LearnerProfile("client-7")));
 
         assertThrows(ResponseStatusException.class, () -> service.pupilDetail(teacher(100L), 9L));
+    }
+
+    // ============================ Hisobot ============================
+
+    /**
+     * O'quvchi qatori va sinf mavzulari bir manbadan: 3/5, 1/5 va 5/5 —
+     * o'rtacha 60 %, bitta xatosiz test, haftalik XP hammasi (testlar hozir
+     * yechilgan). Davr sinovlarida qiyinlik birlashtiriladi: «temuriylar»
+     * ikki urinish bilan 40 % — eng zaif mavzu, ro'yxatda birinchi.
+     */
+    @Test
+    void reportAggregatesScoresXpAndWeakTopics() {
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        pupil.setXp(120);
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(java.util.List.of(pupil));
+        when(quizResults.findByProfileIdOrderByCreatedAtDesc(any())).thenReturn(java.util.List.of(
+                new QuizResult(null, "era:temuriylar:easy", 3, 5, 30),
+                new QuizResult(null, "era:temuriylar:hard", 1, 5, 10),
+                new QuizResult(null, "hero:amir-temur", 5, 5, 50)));
+
+        ClassroomService.ClassReport report = service.report(teacher(100L), 5L);
+
+        ClassroomService.PupilRow row = report.pupils().get(0);
+        assertEquals(60, row.avgScorePct());
+        assertEquals(1, row.perfectQuizzes());
+        assertEquals(90, row.xpWeek());
+        assertEquals(90, row.xpMonth());
+        assertEquals(3, row.quizzesWeek());
+
+        assertEquals(2, report.topics().size());
+        assertEquals("era:temuriylar", report.topics().get(0).scope());
+        assertEquals(40, report.topics().get(0).avgScorePct());
+        assertEquals(2, report.topics().get(0).attempts());
+        assertEquals(100, report.topics().get(1).avgScorePct());
+
+        // Shu hafta: 3 test, 90 XP; qolgan haftalar bo'sh
+        assertEquals(4, report.weeks().size());
+        assertEquals(3, report.weeks().get(0).quizzes());
+        assertEquals(90, report.weeks().get(0).xp());
+        assertEquals(0, report.weeks().get(1).quizzes());
+    }
+
+    /** Test yechmagan bolada o'rtacha natija yo'q — 0 % emas, «hali yo'q». */
+    @Test
+    void averageIsAbsentWithoutQuizzes() {
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(java.util.List.of(new LearnerProfile("c")));
+
+        ClassroomService.ClassReport report = service.report(teacher(100L), 5L);
+
+        assertEquals(null, report.pupils().get(0).avgScorePct());
+        assertTrue(report.topics().isEmpty());
+    }
+
+    /** Sinfdagi o'rin — jami XP bo'yicha: 300 dan keyin, 50 dan oldin → 2/3. */
+    @Test
+    void pupilDetailRanksWithinClass() {
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        pupil.setXp(100);
+        pupil.setClassroomId(5L);
+        LearnerProfile stronger = new LearnerProfile("client-8");
+        stronger.setXp(300);
+        LearnerProfile weaker = new LearnerProfile("client-9");
+        weaker.setXp(50);
+        when(profiles.findById(9L)).thenReturn(Optional.of(pupil));
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(java.util.List.of(stronger, pupil, weaker));
+
+        ClassroomService.PupilDetail detail = service.pupilDetail(teacher(100L), 9L);
+
+        assertEquals(2, detail.classRank());
+        assertEquals(3, detail.classSize());
+        assertEquals(0, detail.pupil().xpWeek());
+    }
+
+    @Test
+    void eraDifficultyIsMergedIntoOneTopic() {
+        assertEquals("era:temuriylar", ClassroomService.baseScope("era:temuriylar:hard"));
+        assertEquals("era:temuriylar", ClassroomService.baseScope("era:temuriylar"));
+        assertEquals("hero:amir-temur", ClassroomService.baseScope("hero:amir-temur"));
+        assertEquals("riddle", ClassroomService.baseScope("riddle"));
+    }
+
+    // ============================ Umumiy statistika ============================
+
+    /**
+     * Ikki sinf, har birida bittadan bola (mock bir xil ro'yxatni qaytaradi):
+     * jami 2 o'quvchi, haftalik XP yig'iladi, eng faol ro'yxatida sinf nomi bor,
+     * XP olmagan bola haftalik ro'yxatga tushmaydi, «hammasi» ro'yxatiga tushadi.
+     */
+    @Test
+    void overviewAggregatesAcrossClasses() {
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        pupil.setXp(120);
+        when(classrooms.findByTeacherUserIdOrderByCreatedAtAsc(100L)).thenReturn(java.util.List.of(
+                new Classroom("AAAAAA", "7-A", 100L, null), new Classroom("BBBBBB", "7-B", 100L, null)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(java.util.List.of(pupil));
+        when(quizResults.findByProfileIdOrderByCreatedAtDesc(any())).thenReturn(java.util.List.of(
+                new QuizResult(null, "era:temuriylar:easy", 4, 5, 40)));
+
+        ClassroomService.Overview o = service.overview(teacher(100L));
+
+        assertEquals(2, o.classes());
+        assertEquals(2, o.pupils());
+        assertEquals(2, o.activeWeek());
+        assertEquals(0, o.idleWeek());
+        assertEquals(80, o.xpWeek());
+        assertEquals(2, o.quizzesWeek());
+        assertEquals(80, o.avgScorePct());
+        assertEquals(4, o.weeks().size());
+        assertEquals(2, o.weeks().get(0).quizzes());
+        assertEquals("7-A", o.perClass().get(0).nameUz());
+        assertEquals(40, o.perClass().get(1).xpWeek());
+        assertEquals(2, o.topWeek().size());
+        assertEquals("7-A", o.topWeek().get(0).classroomName());
+        assertEquals(1, o.topics().size());
+    }
+
+    /** Sinfsiz o'qituvchi — bo'sh, lekin yiqilmaydigan manzara. */
+    @Test
+    void overviewIsEmptyWithoutClasses() {
+        when(classrooms.findByTeacherUserIdOrderByCreatedAtAsc(100L)).thenReturn(java.util.List.of());
+
+        ClassroomService.Overview o = service.overview(teacher(100L));
+
+        assertEquals(0, o.classes());
+        assertEquals(null, o.avgScorePct());
+        assertTrue(o.topWeek().isEmpty());
+        assertEquals(4, o.weeks().size());
     }
 
     // ============================ Yaratish ============================

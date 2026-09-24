@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import uz.tiriktarix.auth.AuthPrincipal;
+import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.chat.Conversation;
 import uz.tiriktarix.chat.ConversationRepository;
 import uz.tiriktarix.era.EraRepository;
@@ -36,6 +37,12 @@ import uz.tiriktarix.quiz.QuizResultRepository;
  * egasi tekshiriladi ({@link #owned}). Bolaning haqiqiy ismi shu yerda
  * ko'rinadi (reytingda ko'rinmaydi): sinf o'qituvchisi bolani baribir
  * biladi, taxallus bo'yicha topish esa ish emas.
+ *
+ * <p>HISOBOT HAJMI. Sinf — o'ttizta bola. Har biri uchun testlar, suhbatlar
+ * va filmlar ro'yxati alohida so'rov bilan olinadi va xotirada hisoblanadi:
+ * bu maktab miqyosida arzon va yagona manbadan (o'sha ro'yxatlardan) ham
+ * o'quvchi qatori, ham sinf bo'yicha jamlanma chiqadi — ikkita hisob bir-biriga
+ * zid bo'lib qolmaydi.
  */
 @Service
 public class ClassroomService {
@@ -44,16 +51,45 @@ public class ClassroomService {
     static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     static final int CODE_LENGTH = 6;
 
-    /** Hisobotdagi bitta o'quvchi. */
+    /** Sinf hisobotidagi «eng ko'p suhbatlashilgan ajdodlar» ro'yxati uzunligi. */
+    static final int CLASS_TOP_HEROES = 6;
+
+    /**
+     * Hisobotdagi bitta o'quvchi.
+     *
+     * <p>{@code xpWeek}/{@code xpMonth} — shu davrda SINOVLARDAN olingan XP:
+     * profilda tarix yo'q, yagona manba {@code quiz_results} (ochiq reyting
+     * jadvali ham shunday hisoblaydi). {@code avgScorePct} — barcha testlardagi
+     * to'g'ri javoblar ulushi, test yechmagan bolada {@code null}.
+     */
     public record PupilRow(Long profileId, String displayName, String firstName, String lastName,
                            int xp, int level, String rankUz, int streakDays, LocalDate lastActiveDate,
-                           long quizzesTotal, long quizzesWeek, long heroesTalked, long chatsWeek) {
+                           long quizzesTotal, long quizzesWeek, long heroesTalked, long chatsWeek,
+                           long chatsTotal, int xpWeek, int xpMonth, Integer avgScorePct,
+                           long perfectQuizzes, long filmsCompleted,
+                           long achievementsEarned, long achievementsTotal,
+                           /** Bolaning qahramoni — o'qituvchi sinfni kartochkalarda ko'radi (ClassDojo uslubi). */
+                           AvatarService.AvatarLook avatar) {
     }
 
-    public record ClassView(Long id, String code, String nameUz, String schoolUz, long pupils) {
+    /** Sinf ro'yxatidagi sinf. {@code activeWeek} — oxirgi 7 kunda faol bolalar. */
+    public record ClassView(Long id, String code, String nameUz, String schoolUz, long pupils, long activeWeek) {
     }
 
-    public record ClassReport(ClassView classroom, List<PupilRow> pupils) {
+    /**
+     * Mavzu bo'yicha sinf natijasi. Davr sinovlarida qiyinlik darajasi
+     * ({@code era:temuriylar:hard}) birlashtiriladi — o'qituvchiga «Temuriylar
+     * davri qiyin kelyapti» muhim, «qiyin variant qiyin kelyapti» emas.
+     */
+    public record TopicStat(String scope, String label, long attempts, long pupils, int avgScorePct) {
+    }
+
+    /**
+     * Sinf hisoboti: o'quvchilar, to'rt haftalik jamlanma, mavzular
+     * (eng zaifi birinchi) va sinf eng ko'p gaplashgan ajdodlar.
+     */
+    public record ClassReport(ClassView classroom, List<PupilRow> pupils, List<WeekActivity> weeks,
+                              List<TopicStat> topics, List<HeroTalk> heroes) {
     }
 
     // ===== Bitta o'quvchi haqida batafsil (o'qituvchi platformasi) =====
@@ -72,10 +108,45 @@ public class ClassroomService {
     public record FilmRow(String titleUz, OffsetDateTime startedAt, OffsetDateTime completedAt) {
     }
 
+    /**
+     * @param classRank sinfdagi o'rni jami XP bo'yicha (1 — birinchi)
+     * @param xpIntoLevel joriy darajada yig'ilgan XP, {@code xpForNext} — keyingi darajagacha kerak bo'lgan jami
+     */
     public record PupilDetail(PupilRow pupil, String schoolUz, String classroomName, Long classroomId,
+                              int classRank, long classSize, int xpIntoLevel, int xpForNext,
                               List<WeekActivity> weeks, List<QuizRow> quizzes, List<HeroTalk> heroes,
                               List<AchievementService.Achievement> achievements, List<FilmRow> films) {
     }
+
+    // ===== Umumiy statistika — o'qituvchining barcha sinflari bo'yicha =====
+
+    /** Bitta sinfning qisqa ko'rsatkichlari — sinflarni yonma-yon solishtirish uchun. */
+    public record ClassSummary(Long id, String code, String nameUz, String schoolUz, long pupils, long activeWeek,
+                               long quizzesWeek, long chatsWeek, int xpWeek, Integer avgScorePct) {
+    }
+
+    /** Barcha sinflar ichidagi eng faol bola — qaysi sinfdanligi bilan. */
+    public record TopPupil(Long profileId, String displayName, String firstName, String lastName,
+                           Long classroomId, String classroomName, int xp, int xpWeek, int level,
+                           String rankUz, int streakDays, AvatarService.AvatarLook avatar) {
+    }
+
+    /**
+     * Umumiy manzara: jami raqamlar, sinflar solishtiruvi, to'rt haftalik
+     * faollik, eng zaif mavzular, haftaning va butun davrning eng faol
+     * bolalari, eng ko'p suhbatlashilgan ajdodlar. Hammasi sinf hisobotlari
+     * bilan bir xil ro'yxatlardan hisoblanadi.
+     */
+    public record Overview(long classes, long pupils, long activeWeek, long idleWeek,
+                           long quizzesWeek, long chatsWeek, int xpWeek, Integer avgScorePct,
+                           long quizzesTotal, long chatsTotal,
+                           List<ClassSummary> perClass, List<WeekActivity> weeks, List<TopicStat> topics,
+                           List<TopPupil> topWeek, List<TopPupil> topAll, List<HeroTalk> heroes) {
+    }
+
+    /** Umumiy statistikadagi ro'yxatlar uzunligi. */
+    static final int OVERVIEW_TOP_PUPILS = 10;
+    static final int OVERVIEW_TOPICS = 8;
 
     /** O'quvchi tomonidan ko'rinadigan sinf. */
     public record MyClass(Long id, String code, String nameUz, String schoolUz) {
@@ -95,12 +166,15 @@ public class ClassroomService {
     private final FilmRepository films;
     private final FilmWatchRepository filmWatches;
     private final AchievementService achievements;
+    private final AvatarService avatars;
     private final SecureRandom random = new SecureRandom();
 
     public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
                             QuizResultRepository quizResults, ConversationRepository conversations,
                             HeroRepository heroes, EraRepository eras, FilmRepository films,
-                            FilmWatchRepository filmWatches, AchievementService achievements) {
+                            FilmWatchRepository filmWatches, AchievementService achievements,
+                            AvatarService avatars) {
+        this.avatars = avatars;
         this.classrooms = classrooms;
         this.profiles = profiles;
         this.quizResults = quizResults;
@@ -135,21 +209,112 @@ public class ClassroomService {
     @Transactional(readOnly = true)
     public ClassReport report(AuthPrincipal teacher, Long classroomId) {
         Classroom c = owned(teacher, classroomId);
-        OffsetDateTime weekAgo = OffsetDateTime.now(TASHKENT).minusDays(7);
-        List<PupilRow> rows = profiles.findByClassroomIdOrderByXpDesc(c.getId()).stream()
-                .map(p -> row(p, weekAgo))
-                .toList();
-        return new ClassReport(view(c), rows);
+        OffsetDateTime now = OffsetDateTime.now(TASHKENT);
+        Gathered g = gather(c, now);
+        return new ClassReport(view(c), g.rows(), weeks(g.results(), g.talks(), now),
+                topics(g.results()), heroTalks(g.talks(), CLASS_TOP_HEROES));
     }
 
-    private PupilRow row(LearnerProfile p, OffsetDateTime weekAgo) {
+    /** Sinf bo'yicha yig'ilgan xom ma'lumot: qatorlar va ular tuzilgan ro'yxatlar. */
+    private record Gathered(List<PupilRow> rows, List<QuizResult> results, List<Conversation> talks) {
+    }
+
+    private Gathered gather(Classroom c, OffsetDateTime now) {
+        List<PupilRow> rows = new ArrayList<>();
+        List<QuizResult> allResults = new ArrayList<>();
+        List<Conversation> allTalks = new ArrayList<>();
+        for (LearnerProfile p : profiles.findByClassroomIdOrderByXpDesc(c.getId())) {
+            List<QuizResult> results = quizResults.findByProfileIdOrderByCreatedAtDesc(p.getId());
+            List<Conversation> talks = conversations.findByClientId(p.getClientId());
+            rows.add(row(p, now, results, talks));
+            allResults.addAll(results);
+            allTalks.addAll(talks);
+        }
+        return new Gathered(rows, allResults, allTalks);
+    }
+
+    /**
+     * Umumiy statistika — o'qituvchining barcha sinflari. Sinf hisobotlari
+     * bilan bir xil qatorlardan yig'iladi: umumiy sahifadagi raqam sinf
+     * sahifasidagidan farq qilmasin.
+     */
+    @Transactional(readOnly = true)
+    public Overview overview(AuthPrincipal teacher) {
+        OffsetDateTime now = OffsetDateTime.now(TASHKENT);
+        List<ClassSummary> perClass = new ArrayList<>();
+        List<TopPupil> everyone = new ArrayList<>();
+        List<QuizResult> allResults = new ArrayList<>();
+        List<Conversation> allTalks = new ArrayList<>();
+        for (Classroom c : classrooms.findByTeacherUserIdOrderByCreatedAtAsc(teacher.userId())) {
+            Gathered g = gather(c, now);
+            long active = g.rows().stream().filter(r -> r.quizzesWeek() + r.chatsWeek() > 0).count();
+            perClass.add(new ClassSummary(c.getId(), c.getCode(), c.getNameUz(), c.getSchoolUz(),
+                    g.rows().size(), active,
+                    g.rows().stream().mapToLong(PupilRow::quizzesWeek).sum(),
+                    g.rows().stream().mapToLong(PupilRow::chatsWeek).sum(),
+                    g.rows().stream().mapToInt(PupilRow::xpWeek).sum(),
+                    average(g.rows())));
+            for (PupilRow r : g.rows()) {
+                everyone.add(new TopPupil(r.profileId(), r.displayName(), r.firstName(), r.lastName(),
+                        c.getId(), c.getNameUz(), r.xp(), r.xpWeek(), r.level(), r.rankUz(), r.streakDays(), r.avatar()));
+            }
+            allResults.addAll(g.results());
+            allTalks.addAll(g.talks());
+        }
+        long pupils = everyone.size();
+        long active = perClass.stream().mapToLong(ClassSummary::activeWeek).sum();
+        List<Integer> avgs = perClass.stream().map(ClassSummary::avgScorePct).filter(a -> a != null).toList();
+        Integer avg = avgs.isEmpty() ? null : (int) Math.round(avgs.stream().mapToInt(Integer::intValue).average().orElse(0));
+        List<TopPupil> topWeek = everyone.stream()
+                .filter(p -> p.xpWeek() > 0)
+                .sorted((a, b) -> b.xpWeek() != a.xpWeek() ? Integer.compare(b.xpWeek(), a.xpWeek()) : Integer.compare(b.xp(), a.xp()))
+                .limit(OVERVIEW_TOP_PUPILS).toList();
+        List<TopPupil> topAll = everyone.stream()
+                .filter(p -> p.xp() > 0)
+                .sorted((a, b) -> Integer.compare(b.xp(), a.xp()))
+                .limit(OVERVIEW_TOP_PUPILS).toList();
+        return new Overview(perClass.size(), pupils, active, pupils - active,
+                perClass.stream().mapToLong(ClassSummary::quizzesWeek).sum(),
+                perClass.stream().mapToLong(ClassSummary::chatsWeek).sum(),
+                perClass.stream().mapToInt(ClassSummary::xpWeek).sum(), avg,
+                allResults.size(), allTalks.size(),
+                perClass, weeks(allResults, allTalks, now),
+                topics(allResults).stream().limit(OVERVIEW_TOPICS).toList(),
+                topWeek, topAll, heroTalks(allTalks, CLASS_TOP_HEROES));
+    }
+
+    /** Sinf o'rtachasi — test yechgan bolalar o'rtachalarining o'rtachasi (sinf sahifasi bilan bir xil). */
+    static Integer average(List<PupilRow> rows) {
+        List<Integer> scored = rows.stream().map(PupilRow::avgScorePct).filter(a -> a != null).toList();
+        if (scored.isEmpty()) return null;
+        return (int) Math.round(scored.stream().mapToInt(Integer::intValue).average().orElse(0));
+    }
+
+    private PupilRow row(LearnerProfile p, OffsetDateTime now,
+                         List<QuizResult> results, List<Conversation> talks) {
+        OffsetDateTime weekAgo = now.minusDays(7);
+        OffsetDateTime monthAgo = now.minusDays(30);
         Levels.LevelInfo lvl = Levels.of(p.getXp());
+
+        int asked = results.stream().mapToInt(QuizResult::getTotal).sum();
+        int correct = results.stream().mapToInt(QuizResult::getScore).sum();
+        Integer avg = asked == 0 ? null : (int) Math.round(100.0 * correct / asked);
+        long perfect = results.stream().filter(r -> r.getTotal() > 0 && r.getScore() == r.getTotal()).count();
+        long heroesTalked = talks.stream().map(Conversation::getHeroId).distinct().count();
+        long filmsDone = filmWatches.findByProfileId(p.getId()).stream()
+                .filter(fw -> fw.getCompletedAt() != null).count();
+        List<AchievementService.Achievement> earned = achievements.compute(achievements.inputsFor(p, results, talks));
+
         return new PupilRow(p.getId(), p.getDisplayName(), p.getFirstName(), p.getLastName(),
                 p.getXp(), lvl.level(), lvl.rankUz(), p.getStreakDays(), p.getLastActiveDate(),
-                quizResults.countByProfileId(p.getId()),
-                quizResults.countByProfileIdAndCreatedAtAfter(p.getId(), weekAgo),
-                conversations.countDistinctHeroesByClientId(p.getClientId()),
-                conversations.countByClientIdAndStartedAtAfter(p.getClientId(), weekAgo));
+                results.size(),
+                results.stream().filter(r -> after(r.getCreatedAt(), weekAgo)).count(),
+                heroesTalked,
+                talks.stream().filter(t -> after(t.getStartedAt(), weekAgo)).count(),
+                talks.size(),
+                xpSince(results, weekAgo), xpSince(results, monthAgo), avg, perfect, filmsDone,
+                earned.stream().filter(AchievementService.Achievement::earned).count(), earned.size(),
+                avatars.lookOf(p.getClientId()));
     }
 
     /**
@@ -169,7 +334,30 @@ public class ClassroomService {
         List<QuizResult> results = quizResults.findByProfileIdOrderByCreatedAtDesc(p.getId());
         List<Conversation> talks = conversations.findByClientId(p.getClientId());
 
-        // Haftalar: 0 — joriy, 3 — uch hafta oldin
+        List<QuizRow> quizzes = results.stream().limit(50)
+                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope()), r.getScore(), r.getTotal(), r.getXpEarned()))
+                .toList();
+
+        List<FilmRow> filmRows = filmWatches.findByProfileId(p.getId()).stream()
+                .map(fw -> new FilmRow(films.findById(fw.getFilmId()).map(f -> f.getTitleUz()).orElse("?"),
+                        fw.getStartedAt(), fw.getCompletedAt()))
+                .toList();
+
+        // Sinfdagi o'rni — jami XP bo'yicha; teng XP da bir xil o'rin.
+        List<LearnerProfile> classmates = profiles.findByClassroomIdOrderByXpDesc(c.getId());
+        int rank = 1 + (int) classmates.stream().filter(m -> m.getXp() > p.getXp()).count();
+        Levels.LevelInfo lvl = Levels.of(p.getXp());
+
+        return new PupilDetail(row(p, now, results, talks), p.getSchoolUz(), c.getNameUz(), c.getId(),
+                rank, Math.max(classmates.size(), 1), lvl.xpIntoLevel(), lvl.xpForNext(),
+                weeks(results, talks, now), quizzes, heroTalks(talks, Integer.MAX_VALUE),
+                achievements.compute(achievements.inputsFor(p, results, talks)), filmRows);
+    }
+
+    // ============================ Jamlanmalar ============================
+
+    /** Haftalar: 0 — joriy, 3 — uch hafta oldin. Bir o'quvchi uchun ham, butun sinf uchun ham. */
+    private static List<WeekActivity> weeks(List<QuizResult> results, List<Conversation> talks, OffsetDateTime now) {
         List<WeekActivity> weeks = new ArrayList<>();
         for (int w = 0; w < 4; w++) {
             OffsetDateTime from = now.minusDays(7L * (w + 1));
@@ -179,17 +367,16 @@ public class ClassroomService {
             long ch = talks.stream().filter(t -> inRange(t.getStartedAt(), from, to)).count();
             weeks.add(new WeekActivity(w, q, ch, xp));
         }
+        return weeks;
+    }
 
-        List<QuizRow> quizzes = results.stream().limit(50)
-                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope()), r.getScore(), r.getTotal(), r.getXpEarned()))
-                .toList();
-
-        // Ajdodlar bo'yicha guruhlab: nechta suhbat, oxirgisi qachon
+    /** Ajdodlar bo'yicha guruhlab: nechta suhbat, oxirgisi qachon; ko'pidan kamiga. */
+    private List<HeroTalk> heroTalks(List<Conversation> talks, int limit) {
         Map<Long, List<Conversation>> byHero = new LinkedHashMap<>();
         for (Conversation t : talks) {
             byHero.computeIfAbsent(t.getHeroId(), k -> new ArrayList<>()).add(t);
         }
-        List<HeroTalk> heroTalks = byHero.entrySet().stream()
+        return byHero.entrySet().stream()
                 .map(e -> {
                     Hero h = heroes.findById(e.getKey()).orElse(null);
                     OffsetDateTime last = e.getValue().stream().map(Conversation::getStartedAt)
@@ -198,22 +385,47 @@ public class ClassroomService {
                             e.getValue().size(), last);
                 })
                 .sorted((a, b) -> Long.compare(b.conversations(), a.conversations()))
+                .limit(limit)
                 .toList();
+    }
 
-        int perfect = (int) results.stream().filter(r -> r.getTotal() > 0 && r.getScore() == r.getTotal()).count();
-        int totalQuestions = results.stream().mapToInt(QuizResult::getTotal).sum();
-        boolean riddle = results.stream().anyMatch(r -> "riddle".equals(r.getScope()) && r.getScore() > 0);
-        List<AchievementService.Achievement> earned = achievements.compute(new AchievementService.Inputs(
-                p.getXp(), p.getStreakDays(), results.size(), perfect, totalQuestions,
-                talks.size(), byHero.size(), riddle));
-
-        List<FilmRow> filmRows = filmWatches.findByProfileId(p.getId()).stream()
-                .map(fw -> new FilmRow(films.findById(fw.getFilmId()).map(f -> f.getTitleUz()).orElse("?"),
-                        fw.getStartedAt(), fw.getCompletedAt()))
+    /** Mavzular bo'yicha sinf natijasi — eng zaifi birinchi, teng bo'lsa ko'p yechilgani. */
+    List<TopicStat> topics(List<QuizResult> results) {
+        Map<String, List<QuizResult>> byScope = new LinkedHashMap<>();
+        for (QuizResult r : results) {
+            byScope.computeIfAbsent(baseScope(r.getScope()), k -> new ArrayList<>()).add(r);
+        }
+        return byScope.entrySet().stream()
+                .filter(e -> e.getValue().stream().mapToInt(QuizResult::getTotal).sum() > 0)
+                .map(e -> {
+                    int asked = e.getValue().stream().mapToInt(QuizResult::getTotal).sum();
+                    int correct = e.getValue().stream().mapToInt(QuizResult::getScore).sum();
+                    long pupils = e.getValue().stream().map(QuizResult::getProfileId).distinct().count();
+                    return new TopicStat(e.getKey(), scopeLabel(e.getKey()), e.getValue().size(), pupils,
+                            (int) Math.round(100.0 * correct / asked));
+                })
+                .sorted((a, b) -> a.avgScorePct() != b.avgScorePct()
+                        ? Integer.compare(a.avgScorePct(), b.avgScorePct())
+                        : Long.compare(b.attempts(), a.attempts()))
                 .toList();
+    }
 
-        return new PupilDetail(row(p, now.minusDays(7)), p.getSchoolUz(), c.getNameUz(), c.getId(),
-                weeks, quizzes, heroTalks, earned, filmRows);
+    /** «era:temuriylar:hard» → «era:temuriylar»; qolganlari o'zgarmaydi. */
+    static String baseScope(String scope) {
+        if (scope == null) return "?";
+        if (scope.startsWith("era:")) {
+            String[] parts = scope.split(":");
+            return parts.length > 2 ? parts[0] + ":" + parts[1] : scope;
+        }
+        return scope;
+    }
+
+    private static int xpSince(List<QuizResult> results, OffsetDateTime since) {
+        return results.stream().filter(r -> after(r.getCreatedAt(), since)).mapToInt(QuizResult::getXpEarned).sum();
+    }
+
+    private static boolean after(OffsetDateTime t, OffsetDateTime since) {
+        return t != null && !t.isBefore(since);
     }
 
     private static boolean inRange(OffsetDateTime t, OffsetDateTime from, OffsetDateTime to) {
@@ -302,8 +514,10 @@ public class ClassroomService {
     }
 
     private ClassView view(Classroom c) {
+        LocalDate weekAgo = LocalDate.now(TASHKENT).minusDays(7);
         return new ClassView(c.getId(), c.getCode(), c.getNameUz(), c.getSchoolUz(),
-                profiles.countByClassroomId(c.getId()));
+                profiles.countByClassroomId(c.getId()),
+                profiles.countByClassroomIdAndLastActiveDateAfter(c.getId(), weekAgo));
     }
 
     private String freshCode() {
