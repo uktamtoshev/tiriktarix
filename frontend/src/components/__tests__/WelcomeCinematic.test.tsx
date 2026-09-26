@@ -37,11 +37,12 @@ describe("WelcomeCinematic", () => {
     expect(screen.getByRole("heading", { name: "TIRIK TARIX" })).toBeInTheDocument();
     // Harfma-harf: har bir harf alohida, kechikish bilan
     expect(document.querySelectorAll(".tt-intro-letter")).toHaveLength("TIRIK TARIX".length);
-    // 11 kadr, har birida ikki rasm: xira fon va asl
-    expect(document.querySelectorAll("figure")).toHaveLength(11);
-    expect(document.querySelectorAll("figure img")).toHaveLength(22);
-    // CC BY-SA kadr — muallif izohda bo'lishi shart
-    expect(document.body.textContent).toContain("CC BY-SA 4.0");
+    // 10 kadr, har birida ikki rasm: xira fon va asl
+    expect(document.querySelectorAll("figure")).toHaveLength(10);
+    expect(document.querySelectorAll("figure img")).toHaveLength(20);
+    // Fotosuratlarda muallif izohda (CC0 bo'lsa ham)
+    expect(document.body.textContent).toContain("foto: Bgag");
+    expect(document.body.textContent).toContain("Zafarnoma");
     expect(document.querySelector("canvas")).not.toBeNull();
     // Bayroq bir martalik — qayta chizilganda takrorlanmaydi
     expect(sessionStorage.getItem("tirik-welcome")).toBeNull();
@@ -49,7 +50,7 @@ describe("WelcomeCinematic", () => {
     // Avval muddat tugaydi (so'nish boshlanadi), so'ng so'nish tugaydi —
     // ikkinchi taymer birinchisi ishlagach yaratiladi, shuning uchun ikki qadam
     act(() => {
-      vi.advanceTimersByTime(11 * 1500 + 900 + 10);
+      vi.advanceTimersByTime(10 * 2300 + 1400 + 10);
     });
     expect(screen.getByRole("dialog").className).toContain("tt-intro-out");
     act(() => {

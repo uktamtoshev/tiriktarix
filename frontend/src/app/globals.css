@@ -618,17 +618,18 @@ summary:focus-visible,
   transition: transform 0.9s cubic-bezier(0.16, 0.6, 0.3, 1);
   will-change: transform;
 }
-/* Kadr umri = SLIDE_MS + XFADE_MS (2400 ms). So'nish va paydo bo'lish 900 ms —
-   ya'ni 37,5 % dan. Keyingi kadr SLIDE_MS dan keyin boshlanadi, shuning uchun
-   ikki kadr 900 ms davomida bir-birining ustida turadi — yumshoq o'tish. */
+/* Kadr umri = SLIDE_MS + XFADE_MS (3700 ms). Paydo bo'lish va so'nish 1400 ms
+   — ya'ni 37,8 % dan. Keyingi kadr SLIDE_MS dan keyin boshlanadi, shuning uchun
+   ikki kadr 1,4 s davomida bir-birining ustida turadi (naplyv). Har segmentga
+   ease-in-out — o'tish boshida va oxirida sekinlashadi, «sakrash» yo'q. */
 @keyframes tt-intro-slide-kf {
   0%     { opacity: 0; }
-  37.5%  { opacity: 1; }
-  62.5%  { opacity: 1; }
+  37.8%  { opacity: 1; }
+  62.2%  { opacity: 1; }
   100%   { opacity: 0; }
 }
 .tt-intro-slide {
-  animation: tt-intro-slide-kf var(--tt-intro-slide-ms, 2400ms) cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: tt-intro-slide-kf var(--tt-intro-slide-ms, 3700ms) ease-in-out both;
   will-change: opacity;
 }
 /* Orqa fon: xira, qoraytirilgan, kattalashtirilgan nusxa — ekranni to'ldiradi */
@@ -639,7 +640,7 @@ summary:focus-visible,
 /* Asl rasm: iliq «arxiv» rang berish va sekin Ken Burns suzishi */
 .tt-intro-photo {
   filter: sepia(0.28) contrast(1.06) saturate(0.95) brightness(0.92);
-  animation: tt-intro-kb-c var(--tt-intro-slide-ms, 2400ms) linear both;
+  animation: tt-intro-kb-c var(--tt-intro-slide-ms, 3700ms) linear both;
   animation-delay: inherit;
   will-change: transform;
 }
@@ -647,11 +648,11 @@ summary:focus-visible,
 .tt-intro-slide[data-focus="tr"] .tt-intro-photo { animation-name: tt-intro-kb-tr; }
 .tt-intro-slide[data-focus="bl"] .tt-intro-photo { animation-name: tt-intro-kb-bl; }
 .tt-intro-slide[data-focus="br"] .tt-intro-photo { animation-name: tt-intro-kb-br; }
-@keyframes tt-intro-kb-c  { from { transform: scale(1.04); } to { transform: scale(1.16); } }
-@keyframes tt-intro-kb-tl { from { transform: scale(1.06) translate(2%, 2%); } to { transform: scale(1.2) translate(-2%, -2%); } }
-@keyframes tt-intro-kb-tr { from { transform: scale(1.06) translate(-2%, 2%); } to { transform: scale(1.2) translate(2%, -2%); } }
-@keyframes tt-intro-kb-bl { from { transform: scale(1.06) translate(2%, -2%); } to { transform: scale(1.2) translate(-2%, 2%); } }
-@keyframes tt-intro-kb-br { from { transform: scale(1.06) translate(-2%, -2%); } to { transform: scale(1.2) translate(2%, 2%); } }
+@keyframes tt-intro-kb-c  { from { transform: scale(1.03); } to { transform: scale(1.12); } }
+@keyframes tt-intro-kb-tl { from { transform: scale(1.05) translate(1.5%, 1.5%); } to { transform: scale(1.14) translate(-1.5%, -1.5%); } }
+@keyframes tt-intro-kb-tr { from { transform: scale(1.05) translate(-1.5%, 1.5%); } to { transform: scale(1.14) translate(1.5%, -1.5%); } }
+@keyframes tt-intro-kb-bl { from { transform: scale(1.05) translate(1.5%, -1.5%); } to { transform: scale(1.14) translate(-1.5%, 1.5%); } }
+@keyframes tt-intro-kb-br { from { transform: scale(1.05) translate(-1.5%, -1.5%); } to { transform: scale(1.14) translate(1.5%, 1.5%); } }
 /* Butun yozuv: kichikdan kattaga, harflar orasi kengayadi — sekin «push-in» */
 .tt-intro-heading {
   position: relative;

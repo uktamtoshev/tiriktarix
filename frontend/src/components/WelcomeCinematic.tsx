@@ -51,45 +51,49 @@ function takeFlag(): boolean {
 }
 
 /**
- * Fon kadrlari — faqat HAQIQIY tarixiy tasvirlar: davr miniaturalari, jang
- * sahnalari, qo'lyozma sahifalari, fotosuratlar va xarita. AI yordamida
- * chizilgan «uslubiy byust»lar filmga olinmadi: katta ekranda ular tasvir
- * emas, plastmassa haykalga o'xshaydi (V327 dan keyin ular ajdod
- * sahifalaridan ham deyarli ketdi — 24 tasi haqiqiy tasvirga almashdi). Portretlar `public/portretlar/` dan (litsenziya bazada,
- * heroes.portrait_source), jang sahnalari va yuzlar `public/film/` dan
- * (litsenziya `public/film/MANBALAR.md` da; Amir Temur yuzi CC BY-SA —
- * muallif izohda ko'rsatilgan, bu shart).
+ * Fon kadrlari — faqat HAQIQIY tarixiy tasvirlar: davr miniaturalari, davr
+ * portreti, jang sahnalari va Samarqand fotosuratlari. AI yordamida
+ * chizilgan «uslubiy byust»lar, Gerasimov rekonstruksiyasi (rangli
+ * plastmassaga o'xshaydi), oq-qora skan (Anqara 1436) va 500 px li kichik
+ * portretlar filmga olinmadi — katta ekranda ular bulanadi. Hamma kadr
+ * Commons'dan, ≥1000 px asl nusxadan, litsenziya API orqali tekshirilgan
+ * (`public/film/MANBALAR.md`): public domain yoki CC0, ya'ni muallif
+ * ko'rsatish shart emas, lekin fotosuratlarda baribir yozilgan.
  *
- * Hikoya tartibi: xarita → Jaloliddin (Sind) → Amir Temur yuzi → uning
- * janglari (Anqara, Bag'dod, Muzaffariylar) → Ulug'bek → Navoiy yuzi →
- * Bobur → Panipat → Qodiriy. `focus` — Ken Burns yo'nalishi, `fit` — kadr
- * ekranni to'ldiradimi (keng miniatura) yoki butunligicha ko'rinadimi (tik
- * portret).
+ * Hikoya tartibi: Registon → Jaloliddin (Sind) → Amir Temur portreti
+ * (1436) → Anqara oldidan ko'rik → Boyazid Temur huzurida → Ulug'bek →
+ * Navoiy → Bobur qabulda → Bobur va Shayboniyxon jangi → Shohi Zinda.
+ * `focus` — Ken Burns yo'nalishi, `fit` — kadr ekranni to'ldiradimi (keng
+ * foto) yoki butunligicha ko'rinadimi (tik miniatura).
  */
 type Slide = { src: string; caption: string; focus: "tl" | "tr" | "bl" | "br" | "c"; fit: "cover" | "contain" };
 const SLIDES: Slide[] = [
-  { src: "/map3d/base.webp", caption: "O'zbekiston — ming yillik tarix", focus: "c", fit: "cover" },
-  { src: "/portretlar/jaloliddin-manguberdi.webp", caption: "Jaloliddin Manguberdi · Sind daryosidan o'tish, qo'lyozma miniaturasi, 1596–1600", focus: "tl", fit: "contain" },
-  { src: "/film/amir-temur-yuz.jpg", caption: "Amir Temur · M. Gerasimov rekonstruksiyasi (1941), rang: T. Fominykh, CC BY-SA 4.0", focus: "c", fit: "contain" },
-  { src: "/film/ankara-1402.jpg", caption: "Anqara jangi, 1402 · Temur va Boyazid qo'shinlari, «Zafarnoma», 1436", focus: "tr", fit: "cover" },
-  { src: "/film/bagdod-qamali-1401.jpg", caption: "Bag'dod qamali, 1401 · Temur qo'shin boshida, «Zafarnoma», 1435–36", focus: "bl", fit: "contain" },
-  { src: "/film/temur-muzaffariylar-1573.jpg", caption: "Temur va Muzaffariylar jangi · «Nigoriston», Sheroz, 1573–74", focus: "br", fit: "contain" },
-  { src: "/portretlar/mirzo-ulugbek.webp", caption: "Mirzo Ulug'bek · davr miniaturasi, 1425–1450", focus: "tl", fit: "contain" },
+  { src: "/film/registon.jpg", caption: "Samarqand, Registon maydoni · foto: Bgag, 2023", focus: "c", fit: "cover" },
+  { src: "/film/jaloliddin-sind.jpg", caption: "Jaloliddin Manguberdi · Sind daryosidan o'tish, «Chingiznoma», 1596–1600", focus: "tl", fit: "contain" },
+  { src: "/film/temur-portret-1436.jpg", caption: "Amir Temur · Ibrohim Sulton «Zafarnoma»sidagi portret, 1436", focus: "c", fit: "contain" },
+  { src: "/film/temur-anqara-korik.jpg", caption: "Anqara jangi oldidan Temur qo'shinni ko'zdan kechirmoqda · «Zafarnoma», 1436", focus: "br", fit: "contain" },
+  { src: "/film/boyazid-temur-huzurida.jpg", caption: "Anqara jangidan so'ng Boyazid Temur huzurida, 1402 · «Zafarnoma», 1533", focus: "bl", fit: "contain" },
+  { src: "/film/ulugbek-miniatura.jpg", caption: "Mirzo Ulug'bek · davr miniaturasi, 1425–1450", focus: "tr", fit: "contain" },
   { src: "/film/navoiy-portret-xv.jpg", caption: "Alisher Navoiy · XV asr portreti", focus: "c", fit: "contain" },
-  { src: "/portretlar/bobur-qunduz-1598.jpg", caption: "Bobur · «Boburnoma» miniaturasi, 1598", focus: "tr", fit: "contain" },
-  { src: "/film/panipat-1526.jpg", caption: "Panipat jangi, 1526 · Bobur to'plari, «Boburnoma», 1598", focus: "bl", fit: "cover" },
-  { src: "/portretlar/abdulla-qodiriy.webp", caption: "Abdulla Qodiriy · fotosurat, 1938-yilgacha", focus: "c", fit: "contain" },
+  { src: "/film/bobur-qabul-met.jpg", caption: "Bobur qabulda · «Boburnoma», taxminan 1590, Metropolitan muzeyi", focus: "tl", fit: "contain" },
+  { src: "/film/bobur-shayboniy-jangi.jpg", caption: "Bobur va Shayboniyxon jangi, 1509 · ilk «Boburnoma», 1589", focus: "br", fit: "cover" },
+  { src: "/film/shohizinda.jpg", caption: "Samarqand, Shohi Zinda · foto: Bgag, 2023", focus: "c", fit: "cover" },
 ];
 
 const TITLE = "TIRIK TARIX";
-/** Bir kadr necha soniya turadi (keyingisi shu vaqtdan keyin boshlanadi). */
-const SLIDE_MS = 1500;
+/**
+ * Bir kadr necha soniya turadi (keyingisi shu vaqtdan keyin boshlanadi).
+ * Ilgari 1500 ms edi — 900 ms so'nish bilan kadr atigi 600 ms tinch turar,
+ * ko'z «miltillash» deb qabul qilardi. Endi kadr ~1 s to'liq ko'rinadi,
+ * o'tish esa 1,4 s cho'ziladi — kino naplyvi.
+ */
+const SLIDE_MS = 2300;
 /**
  * Kadrlar bir-biriga QO'SHILIB o'tadi (cross-dissolve): keyingi kadr
  * oldingisi so'nib bo'lguncha paydo bo'ladi. Ilgari ikkalasi bir nuqtada
  * nolga tushardi — har o'tishda qorong'i «chuqurcha» bo'lardi.
  */
-const XFADE_MS = 900;
+const XFADE_MS = 1400;
 const TOTAL_MS = SLIDES.length * SLIDE_MS + XFADE_MS;
 /** Harflar orasidagi kechikish — harfma-harf ochilish. */
 const LETTER_STAGGER_MS = 90;

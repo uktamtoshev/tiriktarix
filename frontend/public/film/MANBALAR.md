@@ -2,16 +2,26 @@
 
 Hammasi Wikimedia Commons'dan, litsenziya Commons API (`extmetadata`) orqali
 tekshirilgan. Fayllar `sips` bilan kichraytirilgan (JPEG, eng uzun tomon
-1100–1400 px), tasvirga boshqa ishlov berilmagan.
+1100–1400 px), Ulug'bek va Bobur (MET) varaqlari rasmga qirqilgan, boshqa
+ishlov berilmagan. Hozirgi 10 kadr (ikkinchi tahrir — Gerasimov
+rekonstruksiyasi, oq-qora Anqara skani va 500 px li portretlar chiqarildi):
 
 | Fayl | Commons sahifasi | Sana / muallif | Litsenziya |
 |---|---|---|---|
-| `ankara-1402.jpg` | File:Battle of Ankara (1402). The forces of Timur and Yildirim Beyazit arm for battle, early on 20 July 1402. Zafarnama of 1436, facing folios 360r (left), 359v (right).jpg | Ibrohim Sulton «Zafarnoma»si, 1436 | Public domain |
-| `bagdod-qamali-1401.jpg` | File:Timur leading his troops at the 1401 Siege of Baghdad. Near-contemporary manuscript commissioned by his grandson Ibrahim Sultan in 1424–28. Published in 1435-36.jpg | «Zafarnoma», 1435–36 | Public domain |
-| `temur-muzaffariylar-1573.jpg` | File:A battle between Timur and Muzaffaradins, folio from a manuscript of Nigaristan, Iran, probably Shiraz, dated 1573-74.jpg | «Nigoriston», Sheroz, 1573–74; Og'axon muzeyi | Public domain |
-| `panipat-1526.jpg` | File:Battle of Panipat (20 April 1526). Baburnama of 1598.jpg | «Boburnoma», 1598 | Public domain |
-| `amir-temur-yuz.jpg` | File:Timur, forensic reconstruction by Gerasimov (1941), with natural colorization (portrait).png | M. Gerasimov rekonstruksiyasi (1941); rang berish va surat: Tatyana Fominykh, V. I. Vernadskiy nomidagi Qrim federal universiteti | **CC BY-SA 4.0** — muallif ko'rsatilishi SHART (kadr izohida yozilgan) |
+| `registon.jpg` | File:Registan 01.jpg | foto: Bgag, 2023 | CC0 |
+| `jaloliddin-sind.jpg` | File:Jalal al-Din Khwarazm-Shah crossing the rapid Indus river, escaping Chinggis Khan and his army.jpg | «Chingiznoma», Banvari Xurd va Dharm Das, 1596–1600 | Public domain |
+| `temur-portret-1436.jpg` | File:Portrait of Timur (d.1405), as commissioned by his grandson Ibrahim Sultan in the 1436 Zafarnama.jpg | «Zafarnoma», 1436 | Public domain |
+| `temur-anqara-korik.jpg` | File:Timur Review His Troops Before the Battle of Ankara, Zafarnama 1436.jpg | «Zafarnoma», 1436 | Public domain |
+| `boyazid-temur-huzurida.jpg` | File:Folio 413. Bayazid I brought before Timur after the battle of Ankara (1402). Zafarnama, 1552 (British Library, I.O. Islamic 137).jpg | «Zafarnoma», 1533, Britaniya kutubxonasi | Public domain |
+| `ulugbek-miniatura.jpg` | File:Name and title of Ulugh Beg on the canopy.jpg (rasm qismi qirqib olingan) | 1425–1450 | Public domain |
 | `navoiy-portret-xv.jpg` | File:File-0111Navoii.jpeg | XV asr, muallifi noma'lum | Public domain |
+| `bobur-qabul-met.jpg` | File:"Emperor Babur Receiving a Visitor", Folio from a Baburnama (The Book of Babur) MET DP-12601-001.jpg (rasm qismi qirqib olingan) | «Boburnoma», taxm. 1590, Metropolitan muzeyi | CC0 |
+| `bobur-shayboniy-jangi.jpg` | File:Battle of Babur with Shaibaq Khan in May 1509. Artist Haydar Kashmiri, Mughal period. First Baburnama, circa 1589.jpg | Haydar Kashmiriy, taxm. 1589 | Public domain |
+| `shohizinda.jpg` | File:Main Street of Shah-i-Zinda 02.jpg | foto: Bgag, 2023 | CC0 |
+
+Birinchi tahrirdagi fayllar (`amir-temur-yuz.jpg` — CC BY-SA 4.0,
+`ankara-1402.jpg`, `bagdod-qamali-1401.jpg`, `temur-muzaffariylar-1573.jpg`,
+`panipat-1526.jpg`) papkadan olib tashlandi, ularga havola qolmadi.
 
 Portretlar papkasidagi yangi fayllar (V326 migratsiyasi, ajdod sahifasi va film):
 
