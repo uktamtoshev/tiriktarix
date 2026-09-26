@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidUsername, suggestUsername, usernameProblem } from "../username";
+import { isPersonName, isValidUsername, suggestUsername, usernameProblem } from "../username";
 
 /** Qoida serverdagi `^[a-zA-Z0-9_]{3,20}$` bilan bir xil bo'lishi shart. */
 describe("usernameProblem", () => {
@@ -38,5 +38,26 @@ describe("suggestUsername", () => {
 
   it("20 belgidan uzun bo'lmaydi", () => {
     expect(suggestUsername("a".repeat(30))).toHaveLength(20);
+  });
+});
+
+/** Serverdagi `^[\p{L}][\p{L}'’`\- ]{1,59}$` bilan bir xil bo'lishi shart. */
+describe("isPersonName", () => {
+  it("harflar, apostrof, chiziqcha va bo'sh joy — joyida, kirill ham", () => {
+    expect(isPersonName("Uktam")).toBe(true);
+    expect(isPersonName("G'ozal")).toBe(true);
+    expect(isPersonName("Abdul-Aziz")).toBe(true);
+    expect(isPersonName("Mirzo Ulug'bek")).toBe(true);
+    expect(isPersonName("Уктам")).toBe(true);
+    expect(isPersonName("  Ali  ")).toBe(true);
+  });
+
+  it("raqam, nuqta, bitta harf, bo'sh — rad etiladi", () => {
+    expect(isPersonName("Uktam1")).toBe(false);
+    expect(isPersonName("Uktam.")).toBe(false);
+    expect(isPersonName("A")).toBe(false);
+    expect(isPersonName("")).toBe(false);
+    expect(isPersonName("-Ali")).toBe(false);
+    expect(isPersonName("a".repeat(61))).toBe(false);
   });
 });

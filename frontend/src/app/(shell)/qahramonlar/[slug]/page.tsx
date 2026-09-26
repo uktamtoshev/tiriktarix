@@ -25,6 +25,9 @@ import { heroSummary } from "@/lib/biographies.ru";
   chaqiruvlari til tanlagichga bog'liq emas. Ajdodning javobi ham bazadagi
   o'zbekcha kartochkadan keladi — uni rus ovozi bilan o'qish yolg'on bo'lardi.
 */
+/** Takliflar yig'ilgan holda nechta ko'rinadi. */
+const SUGGESTIONS_FOLDED = 8;
+
 const TXT = {
   ru: {
     browserVoice:
@@ -36,6 +39,8 @@ const TXT = {
     microQuizTitle: "Мини-тест — что ты запомнил из беседы?",
     microQuizHint: "У тебя есть одна минута.",
     suggestionsTitle: "О чём можно спросить",
+    moreTopics: (n: number) => `Ещё ${n} тем…`,
+    fewerTopics: "Свернуть",
     transcribing: "Голос превращается в текст…",
     askPlaceholder: (name: string) => `Напиши вопрос для «${name}»…`,
     stopRecording: "Остановить запись",
@@ -62,6 +67,8 @@ const TXT = {
     microQuizTitle: "Mikro-sinov — suhbatdan nimani esladingiz?",
     microQuizHint: "Bir daqiqa vaqting bor.",
     suggestionsTitle: "Nima haqida so'rash mumkin",
+    moreTopics: (n: number) => `Yana ${n} ta mavzu…`,
+    fewerTopics: "Yig'ish",
     transcribing: "Ovoz matnga aylantirilmoqda…",
     askPlaceholder: (name: string) => `${name}ga savol yozing…`,
     stopRecording: "Yozishni to'xtatish",
@@ -88,6 +95,8 @@ const TXT = {
     microQuizTitle: "Міні-тест — що ти запам'ятав із бесіди?",
     microQuizHint: "У тебе є одна хвилина.",
     suggestionsTitle: "Про що можна запитати",
+    moreTopics: (n: number) => `Ще ${n} тем…`,
+    fewerTopics: "Згорнути",
     transcribing: "Голос перетворюється на текст…",
     askPlaceholder: (name: string) => `Напиши питання для «${name}»…`,
     stopRecording: "Зупинити запис",
@@ -164,6 +173,11 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   /** Tarjimai hol bo'limi shu kartochkalardan yig'iladi — boshqa manba yo'q. */
   const [facts, setFacts] = useState<FactCard[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  /*
+    Takliflar: avval 8 tasi, «yana» bosilsa — hammasi. Ilgari faqat 6 tasi
+    ko'rinardi va bola qolgan 10–20 mavzu borligini bilmasdi.
+  */
+  const [allSuggestions, setAllSuggestions] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -600,7 +614,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 {t.suggestionsTitle}
               </p>
               <div className="flex flex-wrap gap-2">
-                {suggestions.slice(0, 6).map((s, i) => (
+                {(allSuggestions ? suggestions : suggestions.slice(0, SUGGESTIONS_FOLDED)).map((s, i) => (
                   <motion.button
                     key={s}
                     whileHover={{ y: -2 }}
@@ -612,6 +626,16 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                     {s}
                   </motion.button>
                 ))}
+                {suggestions.length > SUGGESTIONS_FOLDED && (
+                  <button
+                    type="button"
+                    onClick={() => setAllSuggestions((v) => !v)}
+                    aria-expanded={allSuggestions}
+                    className="rounded-sm border border-dashed border-zar/40 px-3.5 py-2 text-xs font-medium text-zar/90 transition-colors hover:border-zar/70 hover:text-zar-bright"
+                  >
+                    {allSuggestions ? t.fewerTopics : t.moreTopics(suggestions.length - SUGGESTIONS_FOLDED)}
+                  </button>
+                )}
               </div>
             </div>
           )}

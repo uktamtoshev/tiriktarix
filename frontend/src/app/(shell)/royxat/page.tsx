@@ -14,9 +14,10 @@ import {
   fetchArchetypes,
 } from "@/lib/archetypes";
 import { fetchRegions, OTHER_DISTRICT, Region, districtsOf } from "@/lib/regions";
-import { suggestUsername, usernameProblem } from "@/lib/username";
+import { isPersonName, suggestUsername, usernameProblem } from "@/lib/username";
 import { randomMascot } from "@/lib/mascots";
 import MascotPicker from "@/components/mascots/MascotPicker";
+import { armWelcome } from "@/components/WelcomeCinematic";
 import Character from "@/components/art/Character";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -82,6 +83,7 @@ const TXT = {
     next: "Продолжить →",
     whoAreYou: "Кто ты",
     firstName: "Имя",
+    nameLetters: "Только буквы, дефис и апостроф — без цифр и точек.",
     lastName: "Фамилия",
     birthDate: "Дата рождения",
     tooYoung: "Регистрация — с 5 лет.",
@@ -169,6 +171,7 @@ const TXT = {
     next: "Davom etish →",
     whoAreYou: "Sen kimsan",
     firstName: "Ism",
+    nameLetters: "Faqat harflar, chiziqcha va apostrof — raqam va nuqtasiz.",
     lastName: "Familiya",
     birthDate: "Tug'ilgan sana",
     tooYoung: "Ro'yxatdan o'tish 5 yoshdan boshlanadi.",
@@ -256,6 +259,7 @@ const TXT = {
     next: "Продовжити →",
     whoAreYou: "Хто ти",
     firstName: "Ім'я",
+    nameLetters: "Лише літери, дефіс і апостроф — без цифр і крапок.",
     lastName: "Прізвище",
     birthDate: "Дата народження",
     tooYoung: "Реєстрація — з 5 років.",
@@ -499,6 +503,14 @@ export default function RegisterPage() {
   const age = ageOf(birthDate);
   /* Nima to'ldirilmagani ochiq yoziladi: o'chirilgan tugma sababini
      aytmasa, bola qaysi maydonni o'tkazib yuborganini topa olmaydi. */
+  /*
+    Ism formati serverdagi qoida bilan (harflar, apostrof, chiziqcha) shu
+    yerda tekshiriladi. Ilgari faqat uzunlik qaralardi: «Uktam1» ikkinchi
+    qadamdan o'tib, beshinchi qadamda «Ism faqat harflardan iborat bo'lsin»
+    xatosi bilan qaytardi — bola maskot tanlayotganda ism haqida eshitardi.
+  */
+  const firstNameBad = firstName.trim().length >= 2 && !isPersonName(firstName);
+  const lastNameBad = lastName.trim().length >= 2 && !isPersonName(lastName);
   const missing = [
     firstName.trim().length < 2 && "firstName",
     lastName.trim().length < 2 && "lastName",
@@ -511,7 +523,7 @@ export default function RegisterPage() {
     .map((key) => t.missingFields[key]);
   // Yosh chegarasi serverda ham tekshiriladi — bu yerda oldindan aytiladi
   const tooYoung = age !== null && age < 5;
-  const canContinueDetails = missing.length === 0 && !tooYoung;
+  const canContinueDetails = missing.length === 0 && !tooYoung && !firstNameBad && !lastNameBad;
   const options = archetypesOf(archetypes, gender);
 
   /** Jins almashsa, tip ham yangi jinsning oddiy tipiga qaytadi. */
@@ -549,6 +561,8 @@ export default function RegisterPage() {
       }
       const auth = body as AuthResponse;
       saveSession(auth.token!, auth.clientId, auth.role);
+      // Ro'yxatdan o'tgach bir martalik kinematik kirish (WelcomeCinematic)
+      armWelcome();
       router.push("/profil");
     } catch (e) {
       setError(e instanceof Error ? e.message : t.error);
@@ -650,7 +664,7 @@ export default function RegisterPage() {
         <Panel corners girih className="tt-reveal mx-auto max-w-3xl space-y-6 p-7 sm:p-9">
           <GroupTitle>{t.whoAreYou}</GroupTitle>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="firstName" label={t.firstName}>
+            <Field id="firstName" label={t.firstName} hint={firstNameBad ? t.nameLetters : undefined} tone={firstNameBad ? "warn" : "dust"}>
               <input
                 id="firstName"
                 value={firstName}
@@ -658,11 +672,12 @@ export default function RegisterPage() {
                 maxLength={60}
                 autoComplete="given-name"
                 placeholder={t.firstNamePlaceholder}
+                aria-invalid={firstNameBad}
                 className={FIELD_CLASS}
               />
             </Field>
 
-            <Field id="lastName" label={t.lastName}>
+            <Field id="lastName" label={t.lastName} hint={lastNameBad ? t.nameLetters : undefined} tone={lastNameBad ? "warn" : "dust"}>
               <input
                 id="lastName"
                 value={lastName}
@@ -670,6 +685,7 @@ export default function RegisterPage() {
                 maxLength={60}
                 autoComplete="family-name"
                 placeholder={t.lastNamePlaceholder}
+                aria-invalid={lastNameBad}
                 className={FIELD_CLASS}
               />
             </Field>

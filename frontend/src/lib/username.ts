@@ -40,3 +40,16 @@ export function suggestUsername(raw: string): string {
     .replace(/[^a-z0-9_]/g, "");
   return out.slice(0, 20);
 }
+
+/**
+ * Ism va familiya qoidasi — serverdagi `AuthService.NAME` bilan BIR XIL:
+ * birinchi belgi harf, keyin harflar (kirill ham bo'ladi), o'zbek apostrofi,
+ * chiziqcha va bo'sh joy; jami 2–60 belgi. Raqam, nuqta, qavs — yo'q.
+ * Server buni faqat oxirgi qadamda tekshiradi, bola esa ismni ikkinchi
+ * qadamda yozadi — xatoni o'sha yerda aytamiz.
+ */
+export const PERSON_NAME_PATTERN = /^\p{L}[\p{L}'’`\- ]{1,59}$/u;
+
+export function isPersonName(raw: string): boolean {
+  return PERSON_NAME_PATTERN.test(raw.trim().replace(/\s+/g, " "));
+}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authApi, AvatarItem, AvatarState, EquipSlot, getToken } from "@/lib/api";
 import { ItemPreview } from "@/components/art/Character";
-import Avatar3D from "@/components/art/Avatar3D";
+import Character from "@/components/art/Character";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -196,7 +196,7 @@ export default function QurolxonaPage() {
           subtitle={t.guestSubtitle}
         />
         <Panel corners girih className="p-8 text-center sm:p-12">
-          <Avatar3D
+          <Character
             equipped={{ BODY: "oddiy-chopon", HEAD: "doppi" }}
             size={160}
             className="mx-auto"
@@ -243,11 +243,12 @@ export default function QurolxonaPage() {
       <div className="grid gap-6 lg:grid-cols-[19rem_1fr] lg:items-start">
         {/* Jonli ko'rinish — to'liq bo'yda, equip bosilishi bilan yangilanadi */}
         <Panel corners girih className="p-6 text-center lg:sticky lg:top-24">
-          <Avatar3D
+          {/* Jihoz kiyilishi SVG qahramonda ko'rinadi — Blender renderi (Avatar3D) endi ishlatilmaydi */}
+          <Character
             gender={state.gender}
             archetype={state.archetype}
             equipped={state.equipped}
-            size={200}
+            size={220}
             className="mx-auto"
           />
           <p className="mt-4 font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">

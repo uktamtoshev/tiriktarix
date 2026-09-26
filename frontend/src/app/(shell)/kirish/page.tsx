@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { API_URL, AuthResponse, saveSession } from "@/lib/api";
+import { armWelcome } from "@/components/WelcomeCinematic";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
@@ -88,6 +89,8 @@ export default function LoginPage() {
       const auth = body as AuthResponse;
       // clientId ham saqlanadi — shu sabab boshqa qurilmada progress tiklanadi
       saveSession(auth.token!, auth.clientId, auth.role);
+      // Kirishdan keyin bir martalik kinematik kirish (WelcomeCinematic)
+      armWelcome();
       router.push("/profil");
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);

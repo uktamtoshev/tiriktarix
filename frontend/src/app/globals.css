@@ -606,6 +606,144 @@ summary:focus-visible,
    Harakatni kamaytirish talabi — hammasini oʻchiramiz
    ===================================================================== */
 
+/* ===================== Kinematik kirish (WelcomeCinematic) =====================
+   Kirish/ro'yxatdan keyin bir marta, Active Theory uslubida: kadrlar Ken
+   Burns usulida sekin kattalashib almashadi va sichqonchaga qarab chuqurlikda
+   siljiydi (parallaks), «TIRIK TARIX» harfma-harf xiralikdan chiqib, so'ng
+   butun yozuv kichikdan kattaga o'sadi, ustidan yorug'lik o'tadi; kino
+   chiziqlari ochiladi, markazdagi orb nafas oladi. Davomiylik komponentdan
+   CSS o'zgaruvchilar bilan keladi. */
+.tt-intro-parallax {
+  transform: translate3d(calc(var(--tt-px, 0) * -1.2%), calc(var(--tt-py, 0) * -1.2%), 0);
+  transition: transform 0.9s cubic-bezier(0.16, 0.6, 0.3, 1);
+  will-change: transform;
+}
+/* Kadr umri = SLIDE_MS + XFADE_MS (2400 ms). So'nish va paydo bo'lish 900 ms —
+   ya'ni 37,5 % dan. Keyingi kadr SLIDE_MS dan keyin boshlanadi, shuning uchun
+   ikki kadr 900 ms davomida bir-birining ustida turadi — yumshoq o'tish. */
+@keyframes tt-intro-slide-kf {
+  0%     { opacity: 0; }
+  37.5%  { opacity: 1; }
+  62.5%  { opacity: 1; }
+  100%   { opacity: 0; }
+}
+.tt-intro-slide {
+  animation: tt-intro-slide-kf var(--tt-intro-slide-ms, 2400ms) cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: opacity;
+}
+/* Orqa fon: xira, qoraytirilgan, kattalashtirilgan nusxa — ekranni to'ldiradi */
+.tt-intro-backdrop {
+  filter: blur(26px) saturate(0.8) brightness(0.45);
+  transform: scale(1.18);
+}
+/* Asl rasm: iliq «arxiv» rang berish va sekin Ken Burns suzishi */
+.tt-intro-photo {
+  filter: sepia(0.28) contrast(1.06) saturate(0.95) brightness(0.92);
+  animation: tt-intro-kb-c var(--tt-intro-slide-ms, 2400ms) linear both;
+  animation-delay: inherit;
+  will-change: transform;
+}
+.tt-intro-slide[data-focus="tl"] .tt-intro-photo { animation-name: tt-intro-kb-tl; }
+.tt-intro-slide[data-focus="tr"] .tt-intro-photo { animation-name: tt-intro-kb-tr; }
+.tt-intro-slide[data-focus="bl"] .tt-intro-photo { animation-name: tt-intro-kb-bl; }
+.tt-intro-slide[data-focus="br"] .tt-intro-photo { animation-name: tt-intro-kb-br; }
+@keyframes tt-intro-kb-c  { from { transform: scale(1.04); } to { transform: scale(1.16); } }
+@keyframes tt-intro-kb-tl { from { transform: scale(1.06) translate(2%, 2%); } to { transform: scale(1.2) translate(-2%, -2%); } }
+@keyframes tt-intro-kb-tr { from { transform: scale(1.06) translate(-2%, 2%); } to { transform: scale(1.2) translate(2%, -2%); } }
+@keyframes tt-intro-kb-bl { from { transform: scale(1.06) translate(2%, -2%); } to { transform: scale(1.2) translate(-2%, 2%); } }
+@keyframes tt-intro-kb-br { from { transform: scale(1.06) translate(-2%, -2%); } to { transform: scale(1.2) translate(2%, 2%); } }
+/* Butun yozuv: kichikdan kattaga, harflar orasi kengayadi — sekin «push-in» */
+.tt-intro-heading {
+  position: relative;
+  filter: drop-shadow(0 0 28px rgba(200, 162, 71, 0.28));
+}
+/* Zar gradient HAR BIR HARFDA: harflar alohida qatlamda animatsiya qilinadi
+   (transform/filter), ota elementdagi background-clip: text ularga o'tmaydi —
+   matn shaffof bo'lib, ko'rinmay qolardi. */
+.tt-intro-glyph {
+  color: transparent;
+  background-image: linear-gradient(180deg, #f8e6a8 0%, #c8a247 52%, #7a5f1c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* Chegara: 11 harf × (1em + 0.3em oraliq) × 1.12 ≈ 16em — 6.4vw da ≈ 100vw dan kichik */
+@keyframes tt-intro-title-kf {
+  0%   { transform: scale(0.8); letter-spacing: 0.1em; }
+  100% { transform: scale(1.12); letter-spacing: 0.3em; }
+}
+.tt-intro-title {
+  animation: tt-intro-title-kf var(--tt-intro-total-ms, 9000ms) cubic-bezier(0.16, 0.6, 0.3, 1) both;
+  will-change: transform, letter-spacing;
+}
+/* Har bir harf: xiralik va pastdan ko'tarilish, kechikish inline beriladi */
+@keyframes tt-intro-letter-kf {
+  0%   { opacity: 0; filter: blur(14px); transform: translateY(0.35em) scale(1.25); }
+  100% { opacity: 1; filter: blur(0); transform: none; }
+}
+.tt-intro-letter {
+  animation: tt-intro-letter-kf 1.1s cubic-bezier(0.16, 0.6, 0.3, 1) both;
+  will-change: opacity, filter, transform;
+}
+/* Yozuv ustidan o'tadigan yorug'lik chizig'i — harflar ochilgach bir marta */
+@keyframes tt-intro-sweep-kf {
+  0%, 28%  { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  32%      { opacity: 1; }
+  46%, 100% { transform: translateX(140%) skewX(-18deg); opacity: 0; }
+}
+.tt-intro-sweep {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  mix-blend-mode: screen;
+  animation: tt-intro-sweep-kf var(--tt-intro-total-ms, 9000ms) ease-in-out both;
+}
+@keyframes tt-intro-sub-kf {
+  0%, 40%   { opacity: 0; transform: translateY(10px); letter-spacing: 0.08em; }
+  62%, 100% { opacity: 1; transform: none; letter-spacing: 0; }
+}
+.tt-intro-sub {
+  animation: tt-intro-sub-kf var(--tt-intro-total-ms, 9000ms) ease-out both;
+}
+/* Markazdagi orb — nafas oladi */
+@keyframes tt-intro-orb-kf {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  25%  { opacity: 0.9; }
+  100% { opacity: 0.55; transform: translate(-50%, -50%) scale(1.35); }
+}
+.tt-intro-orb {
+  background: radial-gradient(circle, rgba(243, 217, 139, 0.32) 0%, rgba(200, 162, 71, 0.14) 38%, rgba(5, 7, 11, 0) 70%);
+  filter: blur(6px);
+  animation: tt-intro-orb-kf var(--tt-intro-total-ms, 9000ms) ease-in-out both;
+}
+/* Kino chiziqlari: yopiqdan sekin ochiladi */
+@keyframes tt-intro-bar-kf {
+  0%, 12% { transform: scaleY(2.4); }
+  100%    { transform: scaleY(1); }
+}
+.tt-intro-bar {
+  animation: tt-intro-bar-kf 2.4s cubic-bezier(0.16, 0.6, 0.3, 1) both;
+}
+/* Pastdagi jarayon chizig'i */
+@keyframes tt-intro-progress-kf {
+  from { width: 0; }
+  to   { width: 100%; }
+}
+.tt-intro-progress {
+  animation: tt-intro-progress-kf var(--tt-intro-total-ms, 9000ms) linear both;
+}
+@keyframes tt-intro-cue-kf {
+  0%, 55%   { opacity: 0; }
+  75%, 100% { opacity: 1; }
+}
+.tt-intro-cue {
+  animation: tt-intro-cue-kf var(--tt-intro-total-ms, 9000ms) ease-out both;
+}
+@keyframes tt-intro-out-kf {
+  to { opacity: 0; }
+}
+.tt-intro-out {
+  animation: tt-intro-out-kf 0.8s ease-in both;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

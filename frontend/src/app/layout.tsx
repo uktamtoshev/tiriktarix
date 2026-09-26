@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import Mascot from "@/components/Mascot";
 import Footer from "@/components/Footer";
 import SiteChrome from "@/components/SiteChrome";
+import WelcomeCinematic from "@/components/WelcomeCinematic";
 import { LangProvider } from "@/lib/lang";
 import { CountryProvider } from "@/lib/country";
 
@@ -92,6 +93,8 @@ export default function RootLayout({
             <SiteChrome>
               <Mascot />
               <Footer />
+              {/* Kirish/ro'yxatdan keyin bir marta: fon-film va kattalashuvchi «TIRIK TARIX» */}
+              <WelcomeCinematic />
             </SiteChrome>
           </CountryProvider>
         </LangProvider>

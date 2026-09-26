@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import { api, authApi, AvatarState, Gender, getClientId, getToken, logout, ProfileStats, Rank } from "@/lib/api";
 import { Archetype, archetypeName, archetypesOf, fetchArchetypes } from "@/lib/archetypes";
 import Character from "@/components/art/Character";
-import Avatar3D from "@/components/art/Avatar3D";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import ClassroomJoin from "@/components/ClassroomJoin";
@@ -338,11 +337,14 @@ export default function ProfilePage() {
       {avatar ? (
         <Panel corners girih className="p-7 sm:p-9">
           <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-center">
-            <Avatar3D
+            {/* Qahramon — SVG (Character): ro'yxatda, shapkada va o'qituvchi
+                kartochkalarida ham shu. Blender renderi (Avatar3D) profildan
+                olib tashlandi — uslubi qolgan sahifalardan ajralib turardi. */}
+            <Character
               gender={avatar.gender}
               archetype={avatar.archetype}
               equipped={avatar.equipped}
-              size={180}
+              size={200}
             />
             <div className="flex-1 text-center sm:text-left">
               <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">

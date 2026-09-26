@@ -49,9 +49,16 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
                     ChatMessage.RefusalType.NO_FACT, null);
         }
 
+        // Teng ochkoda ESKIROQ kartochka g'olib — tartib aniq bo'lsin: so'rovda
+        // ORDER BY yo'q, jadval qayta yozilganda qatorlar o'rni o'zgarib, bir xil
+        // savolga har safar boshqa javob chiqishi mumkin edi.
+        List<FactCard> cards = factCardRepository.findByHeroIdAndVerifiedTrue(hero.getId()).stream()
+                .sorted(java.util.Comparator.comparing(FactCard::getId,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
         FactCard best = null;
         int bestScore = 0;
-        for (FactCard card : factCardRepository.findByHeroIdAndVerifiedTrue(hero.getId())) {
+        for (FactCard card : cards) {
             int score = matchScore(normalized, card.getKeywords());
             if (score > bestScore) {
                 bestScore = score;
