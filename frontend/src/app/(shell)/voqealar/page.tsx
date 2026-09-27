@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, Era, HistoricalEvent } from "@/lib/api";
 import { eraEmoji, formatRange } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
@@ -81,6 +82,8 @@ export default function EventsPage() {
      tanlovi ustun turadi va manzil uni qaytarib qo'ymaydi. */
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? urlEra;
+  // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(selected === "all" ? null : selected);
   const setSelected = setPicked;
   const [error, setError] = useState(false);
 

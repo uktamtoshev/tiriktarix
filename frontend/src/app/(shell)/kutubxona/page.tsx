@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, Era, FactCard, Hero } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import FilterChip from "@/components/ui/FilterChip";
@@ -165,8 +166,26 @@ export default function LibraryPage() {
     return true;
   });
 
+  /*
+    Fon uchun davr: davr filtri — o'zi; ajdod filtri — ajdodning davri
+    (Amir Temurni tanlagan bola orqasida Registon ko'radi); «Barchasi» —
+    null, ya'ni umumiy xazina manzarasi.
+  */
+  const backdropEra = useMemo<string | null>(() => {
+    if (filter.startsWith("era:")) return filter.slice(4);
+    if (filter.startsWith("hero:")) {
+      const hero = heroes.find((h) => h.slug === filter.slice(5));
+      const era = hero?.eraId != null ? eraById.get(hero.eraId) : null;
+      return era?.code ?? null;
+    }
+    return null;
+  }, [filter, heroes, eraById]);
+  useBackdropEra(backdropEra);
+
   return (
-    <div className="space-y-12">
+    <>
+      {/* Kontent torroq (5xl): keng ekranda davr manzarasi ikki chetda ko'rinib turadi */}
+      <div className="mx-auto max-w-5xl space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
       {/* Yodlash rejimiga kirish — sarlavha blokining ostida */}
@@ -294,6 +313,7 @@ export default function LibraryPage() {
           <p className="text-sm text-dust">{t.empty}</p>
         </Panel>
       )}
-    </div>
+      </div>
+    </>
   );
 }

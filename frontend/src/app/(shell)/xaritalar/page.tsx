@@ -8,6 +8,7 @@ import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { Star } from "@/components/ui/Ornament";
 import { formatYear } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, mapFeature } from "@/lib/content.ru";
@@ -90,6 +91,8 @@ export default function XaritalarPage() {
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  // Fon: joriy davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(eraCode);
   const [error, setError] = useState(false);
 
   useEffect(() => {

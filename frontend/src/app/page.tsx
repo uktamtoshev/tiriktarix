@@ -21,13 +21,17 @@ import { eraDescription, eraName } from "@/lib/content.ru";
  * o'zgarmas qismi: manzil, belgi, raqam va rang. Sarlavha bilan matn TXT dan
  * tilga qarab olinadi.
  */
+/* `scene` — kartochka fonidagi davr manzarasi (components/eraScenes.tsx):
+   suhbat — Registon (Temuriylar), voqealar — g'or va gulxan (eng boshi),
+   xaritalar — ipak yo'li karvoni, filmlar — Xiva, sinovlar — kamonchilar,
+   xazina — kutubxona zali. */
 const GATE_SHAPE: Omit<Gate, "title" | "text">[] = [
-  { href: "/qahramonlar", emblem: "suhbat", numeral: "I", accent: "zar" },
-  { href: "/voqealar", emblem: "voqealar", numeral: "II", accent: "feruza" },
-  { href: "/xaritalar", emblem: "xarita", numeral: "III", accent: "nil" },
-  { href: "/filmlar", emblem: "film", numeral: "IV", accent: "zar" },
-  { href: "/testlar", emblem: "sinov", numeral: "V", accent: "qon" },
-  { href: "/kutubxona", emblem: "xazina", numeral: "VI", accent: "feruza" },
+  { href: "/qahramonlar", emblem: "suhbat", numeral: "I", accent: "zar", scene: "temuriylar" },
+  { href: "/voqealar", emblem: "voqealar", numeral: "II", accent: "feruza", scene: "qadimgi" },
+  { href: "/xaritalar", emblem: "xarita", numeral: "III", accent: "nil", scene: "antik" },
+  { href: "/filmlar", emblem: "film", numeral: "IV", accent: "zar", scene: "xonliklar" },
+  { href: "/testlar", emblem: "sinov", numeral: "V", accent: "qon", scene: "xorazmshohlar" },
+  { href: "/kutubxona", emblem: "xazina", numeral: "VI", accent: "feruza", scene: "xazina" },
 ];
 
 /**

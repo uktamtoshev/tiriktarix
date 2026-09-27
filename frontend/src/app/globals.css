@@ -745,6 +745,109 @@ summary:focus-visible,
   pointer-events: none;
 }
 
+/* =====================================================================
+   Xazina foni — davr manzarasi (EraBackdrop)
+   ===================================================================== */
+
+/* Yangi sahna eskisining ustidan sekin yonadi */
+@keyframes tt-era-in-kf {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tt-era-in { animation: tt-era-in-kf var(--tt-epic) var(--tt-ease) both; }
+
+/* Sahna «nafas oladi» — bir daqiqada 4 % kattalashadi va qaytadi.
+   Sekin va ko'zga tashlanmaydi, lekin manzara jonli ko'rinadi. */
+@keyframes tt-era-drift-kf {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+.tt-era-drift {
+  animation: tt-era-drift-kf 60s ease-in-out infinite alternate;
+  transform-origin: 50% 70%;
+  will-change: transform;
+}
+
+/* Parda: tepada sarlavha, pastda kartochka uchun kontrast */
+.tt-era-veil {
+  background:
+    linear-gradient(180deg, rgba(10, 13, 19, 0.55) 0%, rgba(10, 13, 19, 0.18) 28%, rgba(10, 13, 19, 0.2) 65%, rgba(10, 13, 19, 0.45) 100%),
+    radial-gradient(ellipse 70% 60% at 50% 45%, transparent 40%, rgba(5, 7, 11, 0.45) 100%);
+}
+
+/* =====================================================================
+   Engil rejim — <html data-lite> (lib/lite.tsx)
+   Sust telefon: doimiy animatsiyalar, xiralashtirish va ortiqcha
+   kompozitor qatlamlari o'chadi. Mazmun va joylashuv o'zgarmaydi.
+   ===================================================================== */
+
+/* Doimiy (infinite) animatsiyalar — har kadrda qayta chizish. */
+html[data-lite] .tt-sweep-loop::after,
+html[data-lite] .tt-sweep::after,
+html[data-lite] .tt-ember,
+html[data-lite] .tt-spin-slow,
+html[data-lite] .tt-mote,
+html[data-lite] .tt-era-drift,
+html[data-lite] .tt-era-in,
+html[data-lite] .mascot-bounce,
+html[data-lite] .mascot-droop,
+html[data-lite] .mascot-tear,
+html[data-lite] .mascot-spark,
+html[data-lite] .typing-dot {
+  animation: none !important;
+}
+
+/* Kirish animatsiyalari — bir zumda ko'rinadi (blur bilan chizish qimmat). */
+html[data-lite] .tt-reveal,
+html[data-lite] .tt-reveal-blur {
+  animation: none !important;
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* Kompozitor qatlamlari: will-change GPU xotirasini band qiladi. */
+html[data-lite] .tt-era-drift,
+html[data-lite] .tt-mote,
+html[data-lite] .tt-intro-photo,
+html[data-lite] .tt-intro-letter,
+html[data-lite] .tt-intro-title {
+  will-change: auto;
+}
+
+/* Xiralashtirish — eng qimmat effekt: orqadagi hamma narsani qayta chizadi. */
+html[data-lite] .backdrop-blur,
+html[data-lite] .backdrop-blur-sm,
+html[data-lite] .backdrop-blur-xl {
+  /* -webkit- prefiksi qo'lda yozilmaydi: Lightning CSS ikkalasini
+     birlashtirib bo'sh qoida chiqarib qo'yardi; prefiksni o'zi qo'shadi. */
+  backdrop-filter: none !important;
+}
+html[data-lite] header.backdrop-blur-xl {
+  background-color: var(--tt-obsidian);
+}
+/* Sarlavhaning skrolldagi o'tishi (soya, fon, xiralik) — har kadrda qayta chizish */
+html[data-lite] header.sticky {
+  transition: none;
+}
+html[data-lite] .blur-xl,
+html[data-lite] .tt-intro-orb,
+html[data-lite] .tt-intro-letter,
+html[data-lite] .tt-intro-heading {
+  filter: none !important;
+}
+html[data-lite] .tt-intro-backdrop {
+  display: none;
+}
+
+/* Shovqin teksturasi (feTurbulence) va yirik soyalar. */
+html[data-lite] .tt-grain::after {
+  display: none;
+}
+html[data-lite] .tt-ember {
+  box-shadow: 0 0 26px rgba(200, 162, 71, 0.28);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

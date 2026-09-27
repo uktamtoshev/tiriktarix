@@ -14,6 +14,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { api, Era } from "@/lib/api";
 import { eraEmoji, formatRange } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import SectionTitle from "@/components/ui/SectionTitle";
@@ -76,6 +77,8 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   const { country } = useCountry();
   const { code } = use(params);
   const [eras, setEras] = useState<Era[] | null>(null);
+  // Fon: shu davrning manzarasi (lib/backdrop.tsx)
+  useBackdropEra(code);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin

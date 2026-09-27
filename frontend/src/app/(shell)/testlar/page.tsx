@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, Era, QuizDifficulty, QuizQuestion } from "@/lib/api";
 import { eraEmoji, formatYear } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import QuizRunner from "@/components/QuizRunner";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -199,6 +200,8 @@ export default function TestsPage() {
   const [selected, setSelected] = useState<Era | null>(null);
   const [difficulty, setDifficulty] = useState<DifficultyOption | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null);
+  // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(selected?.code ?? null);
   const [error, setError] = useState(false);
 
   useEffect(() => {

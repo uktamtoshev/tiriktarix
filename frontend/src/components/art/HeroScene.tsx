@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import Warriors from "./Warriors";
 import { GirihMandala } from "@/components/ui/Ornament";
+import { useLite } from "@/lib/lite";
 
 /** Havodagi chang zarralari — mash'al yorug'idagi to'zon. */
 const MOTES = [
@@ -32,6 +33,7 @@ const MOTES = [
 export default function HeroScene() {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const lite = useLite();
   const [wide, setWide] = useState(false);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
 
@@ -43,7 +45,7 @@ export default function HeroScene() {
     return () => mq.removeEventListener("change", apply);
   }, []);
 
-  const animate = wide && !reduce;
+  const animate = wide && !reduce && !lite;
 
   const yMandala = useTransform(scrollYProgress, [0, 1], ["0%", animate ? "18%" : "0%"]);
   const yFar = useTransform(scrollYProgress, [0, 1], ["0%", animate ? "10%" : "0%"]);

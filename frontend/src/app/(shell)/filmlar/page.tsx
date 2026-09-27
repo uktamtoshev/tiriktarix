@@ -12,6 +12,7 @@ import {
   tellMascot,
 } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
@@ -193,6 +194,8 @@ export default function FilmlarPage() {
   const [eras, setEras] = useState<Era[]>([]);
   const [films, setFilms] = useState<Film[]>([]);
   const [eraId, setEraId] = useState<number | null>(null);
+  // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(eraId === null ? null : (eras.find((e) => e.id === eraId)?.code ?? null));
   const [selectedId, setSelectedId] = useState<number | null>(null);
   /** Ochilgan video oynasi. null — iframe hali yaratilmagan (fasad). */
   const [playing, setPlaying] = useState<Film | null>(null);

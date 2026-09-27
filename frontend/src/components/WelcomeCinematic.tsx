@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { isLiteMode, useLite } from "@/lib/lite";
 import { useT } from "@/lib/lang";
 
 /**
@@ -183,6 +184,7 @@ function startParticles(canvas: HTMLCanvasElement, pointer: { x: number; y: numb
 export default function WelcomeCinematic() {
   const t = useT(TXT);
   const pathname = usePathname();
+  const lite = useLite();
   const [phase, setPhase] = useState<"hidden" | "playing" | "leaving">("hidden");
   const [reduced, setReduced] = useState(false);
   const timers = useRef<number[]>([]);
@@ -196,7 +198,10 @@ export default function WelcomeCinematic() {
     const play = () => {
       if (playing.current) return;
       playing.current = true;
-      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // Engil rejim ham qisqa variantni beradi: 10 kadr (3,6 MB) va
+      // xiralashtirilgan fon sust telefon uchun og'ir.
+      const prefersReduced =
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLiteMode();
       setReduced(prefersReduced);
       setPhase("playing");
       timers.current.push(window.setTimeout(() => setPhase("leaving"), prefersReduced ? REDUCED_MS : TOTAL_MS));
@@ -287,7 +292,8 @@ export default function WelcomeCinematic() {
     >
       {/* ===== Fon-film: kadrlar chuqurlikda, sichqonchaga qarab siljiydi ===== */}
       <div className="tt-intro-parallax absolute inset-[-4%]" aria-hidden>
-        {(reduced ? SLIDES.slice(0, 1) : SLIDES).map((s, i) => (
+        {/* Engil rejimda kadr umuman yuklanmaydi — faqat yozuv */}
+        {(reduced ? (lite ? [] : SLIDES.slice(0, 1)) : SLIDES).map((s, i) => (
           <figure
             key={s.src}
             data-focus={s.focus}

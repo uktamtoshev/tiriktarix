@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, BotLevel, duelApi, DuelState, Era, Hero, QueueState } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import { shuffled } from "@/lib/quiz";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -244,6 +245,8 @@ export default function DuelPage() {
   const [eras, setEras] = useState<Era[]>([]);
   const [nickname, setNickname] = useState("");
   const [topic, setTopic] = useState<Topic | null>(null);
+  // Fon: davr bo'yicha bellashuvda o'sha davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(topic?.scope.startsWith("era:") ? topic.scope.slice(4) : null);
   const [codeInput, setCodeInput] = useState("");
   const [botLevel, setBotLevel] = useState<BotLevel>("ORTA");
   const [duel, setDuel] = useState<DuelState | null>(null);

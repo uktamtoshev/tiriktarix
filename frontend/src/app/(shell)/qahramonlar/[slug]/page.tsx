@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { heroYears } from "@/lib/eras";
+import { useBackdropEraId } from "@/lib/backdrop";
 import { api, API_URL, ChatAnswer, FactCard, getClientId, Hero, QuizQuestion, tellMascot } from "@/lib/api";
 import QuizRunner from "@/components/QuizRunner";
 import Panel from "@/components/ui/Panel";
@@ -170,6 +171,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const { lang } = useLang();
   const { slug } = use(params);
   const [hero, setHero] = useState<Hero | null>(null);
+  // Fon: ajdodning davri manzarasi (lib/backdrop.tsx)
+  useBackdropEraId(hero?.eraId ?? null);
   /** Tarjimai hol bo'limi shu kartochkalardan yig'iladi — boshqa manba yo'q. */
   const [facts, setFacts] = useState<FactCard[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);

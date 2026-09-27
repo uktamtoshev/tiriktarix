@@ -8,6 +8,7 @@ import SiteChrome from "@/components/SiteChrome";
 import WelcomeCinematic from "@/components/WelcomeCinematic";
 import { LangProvider } from "@/lib/lang";
 import { CountryProvider } from "@/lib/country";
+import { LiteProvider } from "@/lib/lite";
 
 /** Interfeys va matn — Inter (oʻzbek lotini uchun latin-ext). */
 const inter = Inter({
@@ -84,6 +85,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-obsidian font-sans text-parchment">
         <LangProvider>
+          <LiteProvider>
           <CountryProvider>
             {/* Boshqaruv panelida (/admin) sayt qobig'i ko'rsatilmaydi */}
             <SiteChrome>
@@ -97,6 +99,7 @@ export default function RootLayout({
               <WelcomeCinematic />
             </SiteChrome>
           </CountryProvider>
+          </LiteProvider>
         </LangProvider>
       </body>
     </html>

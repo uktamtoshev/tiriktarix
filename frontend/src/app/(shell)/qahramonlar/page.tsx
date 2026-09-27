@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { heroYears } from "@/lib/eras";
+import { useBackdropEra } from "@/lib/backdrop";
 import { api, Era, Hero } from "@/lib/api";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -141,6 +142,8 @@ export default function HeroesPage() {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("fame");
   const [tailCount, setTailCount] = useState(TAIL_PAGE);
+  // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
+  useBackdropEra(eraFilter === null ? null : (eras.find((e) => e.id === eraFilter)?.code ?? null));
 
   // Filtr/tartib almashganda sahifalash boshidan — eski «dum» qolib ketmasin
   useEffect(() => {

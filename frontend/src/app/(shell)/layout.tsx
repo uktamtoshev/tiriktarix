@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import Container from "@/components/ui/Container";
+import ShellBackdrop from "@/components/ShellBackdrop";
 
 /**
  * Ichki sahifalar qobig'i.
@@ -8,8 +9,12 @@ import Container from "@/components/ui/Container";
  */
 export default function ShellLayout({ children }: { children: ReactNode }) {
   return (
-    <Container width="wide" className="py-10 sm:py-14">
-      {children}
-    </Container>
+    <>
+      {/* Davr manzarasi — butun ekran orqasida; sahifa qaysi davrni aytsa, shu (lib/backdrop.tsx) */}
+      <ShellBackdrop />
+      <Container width="wide" className="py-10 sm:py-14">
+        {children}
+      </Container>
+    </>
   );
 }

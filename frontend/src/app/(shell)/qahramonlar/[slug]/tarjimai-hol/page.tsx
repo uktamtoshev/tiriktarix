@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { heroYears } from "@/lib/eras";
+import { useBackdropEraId } from "@/lib/backdrop";
 import { api, Hero } from "@/lib/api";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
@@ -82,6 +83,8 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
   const { lang } = useLang();
   const { slug } = use(params);
   const [hero, setHero] = useState<Hero | null>(null);
+  // Fon: ajdodning davri manzarasi (lib/backdrop.tsx)
+  useBackdropEraId(hero?.eraId ?? null);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {

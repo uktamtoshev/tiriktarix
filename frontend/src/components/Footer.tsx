@@ -4,6 +4,7 @@ import Link from "next/link";
 import Logo from "@/components/ui/Logo";
 import { Divider } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
+import { LiteSetting, useLite, useLiteSetting } from "@/lib/lite";
 
 /** Ustunlar tuzilishi — yozuvlarsiz: ular TXT dan tilga qarab olinadi. */
 const COLUMNS: { key: "gates" | "knowledge"; hrefs: string[] }[] = [
@@ -29,6 +30,10 @@ const TXT = {
       "Каждый ответ, вопрос и событие опирается на карточку факта, проверенную методистом-историком.",
     social: "Социальный проект · Узбекистан 🇺🇿",
     admin: "🔑 Админ-панель",
+    lite: "Лёгкий режим",
+    liteHint: "Без анимаций и размытий — для слабых телефонов. «Авто» включает его сам на слабом устройстве.",
+    liteNow: "сейчас включён",
+    liteOpts: { auto: "Авто", on: "Вкл", off: "Выкл" },
   },
   uz: {
     columns: { gates: "Darvozalar", knowledge: "Bilim" },
@@ -47,6 +52,10 @@ const TXT = {
       "Har bir javob, savol va voqea metodist-tarixchi tasdiqlagan fakt kartochkasiga tayanadi.",
     social: "Ijtimoiy loyiha · O'zbekiston 🇺🇿",
     admin: "🔑 Boshqaruv paneli",
+    lite: "Engil rejim",
+    liteHint: "Animatsiya va xiralashtirishsiz — sust telefonlar uchun. «Avto» sust qurilmada o'zi yonadi.",
+    liteNow: "hozir yoqilgan",
+    liteOpts: { auto: "Avto", on: "Yoq", off: "O'chir" },
   },
   uk: {
     columns: { gates: "Брами", knowledge: "Знання" },
@@ -65,12 +74,19 @@ const TXT = {
       "Кожна відповідь, питання і подія спирається на картку факту, перевірену методистом-істориком.",
     social: "Соціальний проєкт · Узбекистан 🇺🇿",
     admin: "🔑 Адмінпанель",
+    lite: "Легкий режим",
+    liteHint: "Без анімацій і розмиття — для слабких телефонів. «Авто» вмикає його сам на слабкому пристрої.",
+    liteNow: "зараз увімкнено",
+    liteOpts: { auto: "Авто", on: "Увімк", off: "Вимк" },
   },
 };
 
 /** Qal'a poydevori — sahifaning tosh asosi. */
 export default function Footer() {
   const t = useT(TXT);
+  const { setting, setSetting } = useLiteSetting();
+  const lite = useLite();
+  const LITE_OPTIONS: LiteSetting[] = ["auto", "on", "off"];
 
   return (
     <footer className="tt-girih tt-grain relative mt-24 border-t border-zar/25 bg-[linear-gradient(180deg,#0a0d13,#05070b)]">
@@ -123,6 +139,38 @@ export default function Footer() {
           >
             {t.admin}
           </Link>
+
+          {/* Engil rejim — sust telefon uchun bezaklarni o'chirish (lib/lite.tsx).
+              Sozlama sahifa pastida turadi: har sahifadan topiladi, lekin
+              bolaning ko'ziga tashlanib turmaydi. */}
+          <div className="mt-6 flex flex-col items-center gap-2">
+            <div
+              role="group"
+              aria-label={t.lite}
+              className="flex items-center gap-1 rounded-sm border border-zar/25 p-0.5"
+            >
+              <span className="px-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+                {t.lite}
+                {lite && <span className="ml-1 normal-case tracking-normal text-feruza-bright">· {t.liteNow}</span>}
+              </span>
+              {LITE_OPTIONS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={setting === v}
+                  onClick={() => setSetting(v)}
+                  className={`min-h-[36px] rounded-sm px-3 font-display text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors ${
+                    setting === v
+                      ? "bg-zar/20 text-zar-bright"
+                      : "text-dust hover:text-marble"
+                  }`}
+                >
+                  {t.liteOpts[v]}
+                </button>
+              ))}
+            </div>
+            <p className="max-w-sm text-[11px] leading-relaxed text-dust/80">{t.liteHint}</p>
+          </div>
         </div>
       </div>
     </footer>
