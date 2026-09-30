@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
@@ -217,13 +218,39 @@ public class QuizService {
 
     /** Kunlik topishmoq — sana bo'yicha deterministik tanlanadi. */
     public QuestionDto riddleOfDay() {
-        // Barqaror tartib: pul kengayganda ham «bugungi» savol kun davomida o'zgarmaydi
         List<QuizQuestion> all = questionRepository.findAllByOrderByIdAsc();
         if (all.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Savollar yo'q");
         }
-        int index = (int) (LocalDate.now(TASHKENT).toEpochDay() % all.size());
-        return QuestionDto.from(all.get(index));
+        long id = riddleIdForDay(LocalDate.now(TASHKENT).toEpochDay(),
+                all.stream().map(QuizQuestion::getId).toList());
+        QuizQuestion chosen = all.stream().filter(q -> q.getId().equals(id)).findFirst().orElseThrow();
+        return QuestionDto.from(chosen);
+    }
+
+    /**
+     * Kun → savol. Ilgari savol id tartibida olinardi (kun raqami mod bank
+     * hajmi): bankda savollar qahramon bo'yicha guruhlab yozilgani uchun bola
+     * uch hafta ketma-ket bitta qahramon haqidagi topishmoqlarni olardi.
+     *
+     * Endi bank id ning HASHI bo'yicha tartiblanadi — bu barqaror aralashtirish:
+     * qo'shni kunlar bir-biriga aloqasi yo'q savollarni beradi, lekin har bir
+     * savol sikl davomida (bank hajmi kun) aynan bir marta chiqadi, bir kunda
+     * hamma bolaga bir xil savol tushadi va server qayta ishga tushsa ham
+     * «bugungi» savol o'zgarmaydi. Bank kengayganda tartib siljiydi — bu ilgari
+     * ham shunday edi (mod o'zgarardi) va kun ichida sodir bo'lmaydi.
+     */
+    static long riddleIdForDay(long epochDay, List<Long> ids) {
+        List<Long> order = new ArrayList<>(ids);
+        order.sort(Comparator.comparingLong(QuizService::mix).thenComparingLong(Long::longValue));
+        return order.get((int) Math.floorMod(epochDay, (long) order.size()));
+    }
+
+    /** SplitMix64 yakunlovchisi — id ni bir tekis tarqalgan songa aylantiradi (JVM ga bog'liq emas). */
+    static long mix(long x) {
+        x = (x ^ (x >>> 30)) * 0xBF58476D1CE4E5B9L;
+        x = (x ^ (x >>> 27)) * 0x94D049BB133111EBL;
+        return x ^ (x >>> 31);
     }
 
     /**
