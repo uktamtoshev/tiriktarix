@@ -6,6 +6,7 @@ import Mascot from "@/components/Mascot";
 import Footer from "@/components/Footer";
 import SiteChrome from "@/components/SiteChrome";
 import WelcomeCinematic from "@/components/WelcomeCinematic";
+import PageTransition from "@/components/PageTransition";
 import { LangProvider } from "@/lib/lang";
 import { CountryProvider } from "@/lib/country";
 import { LiteProvider } from "@/lib/lite";
@@ -87,6 +88,10 @@ export default function RootLayout({
         <LangProvider>
           <LiteProvider>
           <CountryProvider>
+            {/* Sahifalar orasida qisqa girdob pardasi — bolalar qobig'ida ham,
+                boshqaruv/o'qituvchi konturida ham (SiteChrome'dan tashqarida,
+                shuning uchun ularda ham ishlaydi) */}
+            <PageTransition />
             {/* Boshqaruv panelida (/admin) sayt qobig'i ko'rsatilmaydi */}
             <SiteChrome>
               <Header />

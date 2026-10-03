@@ -254,6 +254,31 @@ summary:focus-visible,
 }
 .tt-ember { animation: tt-ember 3.4s ease-in-out infinite; }
 
+/* =====================================================================
+   Sahifa almashinuvi — girdob pardasi (PageTransition.tsx)
+   ===================================================================== */
+
+@keyframes tt-page-spin-veil-kf {
+  0% { background: rgba(5, 7, 11, 0); }
+  28% { background: rgba(5, 7, 11, 0.96); }
+  72% { background: rgba(5, 7, 11, 0.96); }
+  100% { background: rgba(5, 7, 11, 0); }
+}
+.tt-page-spin {
+  animation: tt-page-spin-veil-kf 620ms var(--tt-ease) both;
+}
+
+@keyframes tt-page-spin-glyph-kf {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0deg) scale(0.55); }
+  28% { opacity: 0.9; transform: translate(-50%, -50%) rotate(140deg) scale(1); }
+  72% { opacity: 0.9; transform: translate(-50%, -50%) rotate(230deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(360deg) scale(0.7); }
+}
+.tt-page-spin-glyph {
+  animation: tt-page-spin-glyph-kf 620ms var(--tt-ease) both;
+  filter: drop-shadow(0 0 40px rgba(200, 162, 71, 0.35));
+}
+
 @keyframes tt-spin-slow {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
