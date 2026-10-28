@@ -29,18 +29,25 @@ public class LibraryController {
      * <p>{@code hasDetail} — matn bor-yo'qligini ro'yxatning o'zi aytadi,
      * shunda tugma bo'sh joyga chizilmaydi.
      *
-     * <p>Ruscha maydonlar olib tashlandi: interfeys faqat o'zbekcha (V315).
+     * <p>Ruscha maydonlar (V108) til tanlagich «RU» uchun qaytdi (V335):
+     * interfeys ularni bo'sh bo'lsa o'zbekcha asl bilan almashtiradi.
+     * {@code detailRu} ham {@code detailUz} kabi og'ir — bir xil qoida bilan
+     * faqat kichik to'plamda yoki bitta kartochka so'rovida keladi.
      */
     public record FactCardDto(Long id, Long heroId, Long eraId, String topicUz,
                               String questionUz, String factUz, String detailUz,
-                              boolean hasDetail, String source) {
+                              boolean hasDetail, String source,
+                              String topicRu, String questionRu, String factRu,
+                              String detailRu) {
 
         static FactCardDto from(FactCard c, boolean includeDetail) {
             boolean hasDetail = c.getDetailUz() != null && !c.getDetailUz().isBlank();
             return new FactCardDto(c.getId(), c.getHeroId(), c.getEraId(),
                     c.getTopicUz(), c.getQuestionUz(), c.getFactUz(),
                     includeDetail ? c.getDetailUz() : null,
-                    hasDetail, c.getSource());
+                    hasDetail, c.getSource(),
+                    c.getTopicRu(), c.getQuestionRu(), c.getFactRu(),
+                    includeDetail ? c.getDetailRu() : null);
         }
     }
 

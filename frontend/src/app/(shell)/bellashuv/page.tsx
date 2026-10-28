@@ -11,7 +11,7 @@ import Button from "@/components/ui/Button";
 import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
-import { eraName } from "@/lib/content.ru";
+import { eraName, quizQuestion } from "@/lib/content.ru";
 import WarriorFigure from "@/components/art/WarriorFigure";
 
 const TXT = {
@@ -812,9 +812,13 @@ export default function DuelPage() {
             {t.yourQuestion}
           </p>
           <h2 className="mt-3 text-lg leading-relaxed text-marble sm:text-xl">
-            {duel.question.questionUz}
+            {quizQuestion(duel.question, lang).question}
           </h2>
-          <Options question={duel.question} picked={picked} onPick={choose} />
+          <Options
+            question={{ id: duel.question.id, options: quizQuestion(duel.question, lang).options }}
+            picked={picked}
+            onPick={choose}
+          />
           <p className="mt-5 text-center text-xs text-dust">{t.wrongHint}</p>
         </Panel>
       )}

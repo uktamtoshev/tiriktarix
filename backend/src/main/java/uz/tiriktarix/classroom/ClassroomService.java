@@ -63,7 +63,7 @@ public class ClassroomService {
      * to'g'ri javoblar ulushi, test yechmagan bolada {@code null}.
      */
     public record PupilRow(Long profileId, String displayName, String firstName, String lastName,
-                           int xp, int level, String rankUz, int streakDays, LocalDate lastActiveDate,
+                           int xp, int level, String rankUz, String rankRu, int streakDays, LocalDate lastActiveDate,
                            long quizzesTotal, long quizzesWeek, long heroesTalked, long chatsWeek,
                            long chatsTotal, int xpWeek, int xpMonth, Integer avgScorePct,
                            long perfectQuizzes, long filmsCompleted,
@@ -81,7 +81,7 @@ public class ClassroomService {
      * ({@code era:temuriylar:hard}) birlashtiriladi — o'qituvchiga «Temuriylar
      * davri qiyin kelyapti» muhim, «qiyin variant qiyin kelyapti» emas.
      */
-    public record TopicStat(String scope, String label, long attempts, long pupils, int avgScorePct) {
+    public record TopicStat(String scope, String label, String labelRu, long attempts, long pupils, int avgScorePct) {
     }
 
     /**
@@ -99,13 +99,13 @@ public class ClassroomService {
     }
 
     /** Test natijasi, mavzu nomi bilan («Temuriylar davri — o'rta», «Amir Temur», «Kunlik topishmoq»). */
-    public record QuizRow(OffsetDateTime at, String scopeLabel, int score, int total, int xp) {
+    public record QuizRow(OffsetDateTime at, String scopeLabel, String scopeLabelRu, int score, int total, int xp) {
     }
 
-    public record HeroTalk(String slug, String nameUz, long conversations, OffsetDateTime last) {
+    public record HeroTalk(String slug, String nameUz, String nameRu, long conversations, OffsetDateTime last) {
     }
 
-    public record FilmRow(String titleUz, OffsetDateTime startedAt, OffsetDateTime completedAt) {
+    public record FilmRow(String titleUz, String titleRu, OffsetDateTime startedAt, OffsetDateTime completedAt) {
     }
 
     /**
@@ -128,7 +128,7 @@ public class ClassroomService {
     /** Barcha sinflar ichidagi eng faol bola — qaysi sinfdanligi bilan. */
     public record TopPupil(Long profileId, String displayName, String firstName, String lastName,
                            Long classroomId, String classroomName, int xp, int xpWeek, int level,
-                           String rankUz, int streakDays, AvatarService.AvatarLook avatar) {
+                           String rankUz, String rankRu, int streakDays, AvatarService.AvatarLook avatar) {
     }
 
     /**
@@ -256,7 +256,7 @@ public class ClassroomService {
                     average(g.rows())));
             for (PupilRow r : g.rows()) {
                 everyone.add(new TopPupil(r.profileId(), r.displayName(), r.firstName(), r.lastName(),
-                        c.getId(), c.getNameUz(), r.xp(), r.xpWeek(), r.level(), r.rankUz(), r.streakDays(), r.avatar()));
+                        c.getId(), c.getNameUz(), r.xp(), r.xpWeek(), r.level(), r.rankUz(), r.rankRu(), r.streakDays(), r.avatar()));
             }
             allResults.addAll(g.results());
             allTalks.addAll(g.talks());
@@ -306,7 +306,7 @@ public class ClassroomService {
         List<AchievementService.Achievement> earned = achievements.compute(achievements.inputsFor(p, results, talks));
 
         return new PupilRow(p.getId(), p.getDisplayName(), p.getFirstName(), p.getLastName(),
-                p.getXp(), lvl.level(), lvl.rankUz(), p.getStreakDays(), p.getLastActiveDate(),
+                p.getXp(), lvl.level(), lvl.rankUz(), lvl.rankRu(), p.getStreakDays(), p.getLastActiveDate(),
                 results.size(),
                 results.stream().filter(r -> after(r.getCreatedAt(), weekAgo)).count(),
                 heroesTalked,
@@ -335,11 +335,13 @@ public class ClassroomService {
         List<Conversation> talks = conversations.findByClientId(p.getClientId());
 
         List<QuizRow> quizzes = results.stream().limit(50)
-                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope()), r.getScore(), r.getTotal(), r.getXpEarned()))
+                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope(), false), scopeLabel(r.getScope(), true),
+                        r.getScore(), r.getTotal(), r.getXpEarned()))
                 .toList();
 
         List<FilmRow> filmRows = filmWatches.findByProfileId(p.getId()).stream()
                 .map(fw -> new FilmRow(films.findById(fw.getFilmId()).map(f -> f.getTitleUz()).orElse("?"),
+                        films.findById(fw.getFilmId()).map(f -> f.getTitleRu()).orElse(null),
                         fw.getStartedAt(), fw.getCompletedAt()))
                 .toList();
 
@@ -382,7 +384,7 @@ public class ClassroomService {
                     OffsetDateTime last = e.getValue().stream().map(Conversation::getStartedAt)
                             .filter(x -> x != null).max(OffsetDateTime::compareTo).orElse(null);
                     return new HeroTalk(h == null ? null : h.getSlug(), h == null ? "?" : h.getNameUz(),
-                            e.getValue().size(), last);
+                            h == null ? null : h.getNameRu(), e.getValue().size(), last);
                 })
                 .sorted((a, b) -> Long.compare(b.conversations(), a.conversations()))
                 .limit(limit)
@@ -401,7 +403,8 @@ public class ClassroomService {
                     int asked = e.getValue().stream().mapToInt(QuizResult::getTotal).sum();
                     int correct = e.getValue().stream().mapToInt(QuizResult::getScore).sum();
                     long pupils = e.getValue().stream().map(QuizResult::getProfileId).distinct().count();
-                    return new TopicStat(e.getKey(), scopeLabel(e.getKey()), e.getValue().size(), pupils,
+                    return new TopicStat(e.getKey(), scopeLabel(e.getKey(), false), scopeLabel(e.getKey(), true),
+                            e.getValue().size(), pupils,
                             (int) Math.round(100.0 * correct / asked));
                 })
                 .sorted((a, b) -> a.avgScorePct() != b.avgScorePct()
@@ -432,28 +435,42 @@ public class ClassroomService {
         return t != null && !t.isBefore(from) && t.isBefore(to);
     }
 
-    /** «era:temuriylar:medium» → «Temuriylar davri · o'rta», «hero:amir-temur» → «Amir Temur». */
-    private String scopeLabel(String scope) {
+    /**
+     * «era:temuriylar:medium» → «Temuriylar davri · o'rta», «hero:amir-temur» → «Amir Temur».
+     * {@code ru} — ruscha yorliq (V335): davr/ajdod/film nomi bazadagi ruscha
+     * ustundan, u bo'sh bo'lsa o'zbekcha nom qoladi.
+     */
+    private String scopeLabel(String scope, boolean ru) {
         if (scope == null) return "?";
-        if ("riddle".equals(scope)) return "Kunlik topishmoq";
+        if ("riddle".equals(scope)) return ru ? "Ежедневная загадка" : "Kunlik topishmoq";
         if (scope.startsWith("hero:")) {
-            return heroes.findBySlug(scope.substring(5)).map(Hero::getNameUz).orElse(scope);
+            return heroes.findBySlug(scope.substring(5))
+                    .map(h -> ru ? firstNonBlank(h.getNameRu(), h.getNameUz()) : h.getNameUz()).orElse(scope);
         }
         if (scope.startsWith("era:")) {
             String[] parts = scope.split(":");
-            String name = eras.findByCode(parts[1]).map(e -> e.getNameUz()).orElse(parts[1]);
+            String name = eras.findByCode(parts[1])
+                    .map(e -> ru ? firstNonBlank(e.getNameRu(), e.getNameUz()) : e.getNameUz()).orElse(parts[1]);
             String level = parts.length > 2 ? switch (parts[2]) {
-                case "easy" -> " · oson"; case "hard" -> " · qiyin"; default -> " · o'rta"; } : "";
+                case "easy" -> ru ? " · лёгкий" : " · oson";
+                case "hard" -> ru ? " · сложный" : " · qiyin";
+                default -> ru ? " · средний" : " · o'rta"; } : "";
             return name + level;
         }
         if (scope.startsWith("film:")) {
             try {
-                return films.findById(Long.valueOf(scope.substring(5))).map(f -> "Film: " + f.getTitleUz()).orElse(scope);
+                return films.findById(Long.valueOf(scope.substring(5)))
+                        .map(f -> ru ? "Фильм: " + firstNonBlank(f.getTitleRu(), f.getTitleUz()) : "Film: " + f.getTitleUz())
+                        .orElse(scope);
             } catch (NumberFormatException e) {
                 return scope;
             }
         }
         return scope;
+    }
+
+    private static String firstNonBlank(String preferred, String fallback) {
+        return preferred == null || preferred.isBlank() ? fallback : preferred;
     }
 
     /** O'quvchini sinfdan chiqarish — progressi saqlanadi, faqat a'zolik ketadi. */

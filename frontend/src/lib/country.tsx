@@ -28,8 +28,8 @@ export const COUNTRIES: Country[] = ["UZ"];
 export const COUNTRY_FLAG: Record<Country, string> = { UZ: "🇺🇿" };
 
 /** Tarixning nomi. */
-export const COUNTRY_NAME: Record<Country, { uz: string }> = {
-  UZ: { uz: "O‘zbekiston tarixi" },
+export const COUNTRY_NAME: Record<Country, { uz: string; ru: string; uk: string }> = {
+  UZ: { uz: "O‘zbekiston tarixi", ru: "История Узбекистана", uk: "Історія Узбекистану" },
 };
 
 const STORAGE_KEY = "tirik-mamlakat";

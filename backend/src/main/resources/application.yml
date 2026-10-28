@@ -45,6 +45,9 @@ tirik-tarix:
     # M1 qat'iy qoidalar: javob faqat tasdiqlangan fakt kartochkasidan
     refusal-no-fact: "Bu haqda tarix sukut saqlaydi."
     refusal-off-topic: "Iltimos, men haqimda savol ber."
+    # Xuddi shu ikki javob ruscha — til tanlagich «RU» uchun
+    refusal-no-fact-ru: "Об этом история умалчивает."
+    refusal-off-topic-ru: "Пожалуйста, спроси меня обо мне."
     # LLM (RAG): ANTHROPIC_API_KEY o'rnatilganda ishlaydi, aks holda kalit so'z rejimi
     llm-model: ${TIRIK_TARIX_LLM_MODEL:claude-opus-4-8}
   auth:

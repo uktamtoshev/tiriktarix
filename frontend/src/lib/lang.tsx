@@ -3,34 +3,37 @@
 import { useEffect, useSyncExternalStore, ReactNode } from "react";
 
 /**
- * Interfeys tili — faqat o'zbekcha (lotin).
+ * Interfeys tili — o'zbekcha (sukut bo'yicha) va ruscha.
  *
- * <p>Ilgari bu yerda rus va ukrain tillari ham bor edi, ruschasi esa standart
- * til edi. Ular Rossiya tarixi katalogi bilan birga olib tashlandi (V315):
- * loyiha O'zbekiston tarixiga va o'zbek tiliga qaytdi.
+ * <p>V315 da rus tili Rossiya tarixi katalogi bilan birga olib tashlangan
+ * edi, lekin tuzilma — `useT`, `Texts`, komponentlardagi `ru: {...}`
+ * jadvallari va bazadagi `*_ru` ustunlar — ataylab saqlanib qolgan edi.
+ * Endi rus tili qaytarildi: tanlagich sarlavhada (LangSwitch), tanlov
+ * localStorage'da. Ukraincha (`uk`) qaytarilmadi — u faqat Rossiya tarixi
+ * auditoriyasi uchun edi.
  *
- * <p>Tuzilma ataylab saqlanib qoldi — `useT` va `Texts` joyida. Komponentlar
- * ichidagi matn jadvallari (`const TXT = { uz: {...} }`) o'zgarmadi, ya'ni
- * ertaga yangi til kerak bo'lsa, uni qaytarish bitta fayldan iborat.
+ * <p>Tanlagich interfeys yozuvlarini VA bazadan keladigan matnlarni
+ * (ajdod nomi, kartochka, savol, voqea — `*_ru` ustunlar) almashtiradi.
+ * Ruscha matn bo'sh bo'lsa, o'zbekcha asli ko'rsatiladi.
  *
  * <p>Ajdod ovozi (TTS) va nutqni tanish (STT) avvalgidek o'zbekcha: ular
  * metodist tasdiqlagan o'zbekcha kartochkalarga bog'langan.
  */
-export type Lang = "uz";
+export type Lang = "uz" | "ru";
 
-export const LANGS: Lang[] = ["uz"];
+export const LANGS: Lang[] = ["uz", "ru"];
 
 /** Что написано на кнопке переключателя. */
-export const LANG_LABEL: Record<Lang, string> = { uz: "UZ" };
+export const LANG_LABEL: Record<Lang, string> = { uz: "UZ", ru: "RU" };
 
 /** Полное название языка — для aria-label и подсказок. */
-export const LANG_NAME: Record<Lang, string> = { uz: "O‘zbekcha" };
+export const LANG_NAME: Record<Lang, string> = { uz: "O‘zbekcha", ru: "Русский" };
 
 const STORAGE_KEY = "tirik-til";
 const DEFAULT_LANG: Lang = "uz";
 
 function isLang(value: unknown): value is Lang {
-  return value === "uz";
+  return value === "uz" || value === "ru";
 }
 
 /* ---------------------------------------------------------------------------
@@ -76,6 +79,14 @@ function getServerSnapshot(): Lang {
   return DEFAULT_LANG;
 }
 
+/**
+ * Hook'siz o'qish — React tashqarisidagi modullar uchun (API xato matnlari,
+ * CSV sarlavhalari). Serverda — standart til.
+ */
+export function currentLang(): Lang {
+  return typeof window === "undefined" ? DEFAULT_LANG : getSnapshot();
+}
+
 function setLang(next: Lang): void {
   cache = next;
   try {
@@ -118,11 +129,10 @@ export function useLang(): LangState {
  * `const TXT = { uz: {...} }`, razmetkada esa `const t = useT(TXT)`.
  * Shunday qilib har bir fayl o'zicha to'liq qoladi.
  *
- * <p>`ru` va `uk` kalitlari ixtiyoriy qilib qoldirildi: eski fayllarda ular
- * hali turibdi va sborkani buzmaydi, lekin hech qachon ko'rsatilmaydi.
- * Ularni tozalash alohida ish.
+ * <p>`uz` va `ru` majburiy — ikkalasi ham saytda ko'rsatiladi; `uk` ixtiyoriy
+ * (eski fayllarda turibdi, ko'rsatilmaydi). Ruscha bo'lmasa — o'zbekcha.
  */
-export type Texts<T> = Record<"uz", T> & Partial<Record<"ru" | "uk", T>>;
+export type Texts<T> = Record<"uz" | "ru", T> & Partial<Record<"uk", T>>;
 
 export function useT<T>(texts: Texts<T>): T {
   const { lang } = useLang();

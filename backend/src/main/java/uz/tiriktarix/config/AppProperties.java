@@ -63,7 +63,13 @@ public record AppProperties(Cors cors, Chat chat, Quiz quiz, Auth auth, Admin ad
     public record Admin(String username, String password, String secretsKey) {
     }
 
-    public record Chat(String refusalNoFact, String refusalOffTopic, String llmModel) {
+    /**
+     * Suhbat. Rad javoblari ikki tilda: o'zbekcha asl va ruscha — til
+     * tanlagich «RU» bo'lsa interfeys ruschasini ko'rsatadi (V335).
+     */
+    public record Chat(String refusalNoFact, String refusalOffTopic,
+                       String refusalNoFactRu, String refusalOffTopicRu,
+                       String llmModel) {
     }
 
     public record Quiz(int microQuizSize, int eraTestSize, int filmQuizSize, int xpPerCorrect) {

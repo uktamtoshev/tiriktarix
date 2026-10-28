@@ -37,9 +37,9 @@ public class LeaderboardService {
 
     public enum Period { ALL, MONTH, WEEK }
 
-    /** Jadvaldagi bir qator. `xp` — tanlangan davr uchun qiymat. */
+    /** Jadvaldagi bir qator. `xp` — tanlangan davr uchun qiymat. `rankRu` — ruscha unvon (V334). */
     public record RowDto(int rank, String clientId, String displayName, String rankEmoji,
-                         String rankUz, int level, int xp, int streakDays, boolean me) {
+                         String rankUz, String rankRu, int level, int xp, int streakDays, boolean me) {
     }
 
     /**
@@ -149,7 +149,7 @@ public class LeaderboardService {
     private RowDto row(int rank, LearnerProfile p, int xp, String clientId) {
         Levels.LevelInfo info = Levels.of(p.getXp());
         return new RowDto(rank, p.getClientId(), nameOf(p), info.rankEmoji(), info.rankUz(),
-                info.level(), xp, p.getStreakDays(), p.getClientId().equals(clientId));
+                info.rankRu(), info.level(), xp, p.getStreakDays(), p.getClientId().equals(clientId));
     }
 
     /**

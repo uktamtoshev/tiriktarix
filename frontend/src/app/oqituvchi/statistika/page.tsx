@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { teacherApi, TeacherOverview, TopPupil, topPupilName } from "@/lib/teacher";
+import { inLang, ruPlural, teacherApi, TeacherOverview, TopPupil, topPupilName } from "@/lib/teacher";
+import { useLang, useT } from "@/lib/lang";
 import { AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import MascotImage from "@/components/mascots/MascotImage";
@@ -10,6 +11,85 @@ import Character from "@/components/art/Character";
 import { isMascot } from "@/lib/mascots";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
+
+const TXT = {
+  uz: {
+    loading: "Yuklanmoqda…",
+    platform: "O'qituvchi platformasi",
+    title: "Umumiy statistika",
+    subtitle: (n: number) => `${n} ta sinf bo'yicha. Hafta — oxirgi 7 kun, XP — sinovlardan olingan.`,
+    noClasses1: "Hali sinf yo'q. ",
+    createFirst: "Birinchisini yarating",
+    noClasses2: " — statistika shu yerda paydo bo'ladi.",
+    classes: "Sinflar",
+    pupils: "O'quvchilar",
+    activeWeek: "Shu hafta faol",
+    allActive: "Hamma shug'ullandi",
+    idle: (n: number) => `${n} ta bola bu hafta jim`,
+    avgScore: "O'rtacha natija",
+    avgHint: "Sinflar o'rtachalarining o'rtachasi",
+    thisWeek: "Shu hafta",
+    weekHint: (q: number, c: number) => `test · suhbat (jami ${q} · ${c})`,
+    xpWeek: "XP, hafta",
+    xpWeekHint: "Barcha sinflar sinovlardan",
+    compare: "Sinflar solishtiruvi",
+    compareHint: "Haftalik XP bo'yicha; nom ustiga bosing — hisobot",
+    compareHead: ["Sinf", "O'quvchilar", "Shu hafta faol", "Testlar", "Suhbatlar", "XP, hafta", "O'rtacha natija", "Kod"],
+    topWeek: "Haftaning eng faollari",
+    topWeekHint: "Oxirgi 7 kunda olingan XP, barcha sinflar",
+    topAll: "Jami XP bo'yicha",
+    topAllHint: "Butun davr, barcha sinflar",
+    noXp: "Hali hech kim XP olmagan.",
+    activity4: "Faollik, 4 hafta",
+    activityHint: "Barcha sinflar bo'yicha testlar va suhbatlar",
+    heroTalks: "Ajdodlar bilan suhbatlar",
+    heroTalksHint: "Eng ko'p gaplashilganlar",
+    noTalks: "Hali hech kim ajdodlar bilan gaplashmagan.",
+    talks: (n: number) => `${n} suhbat`,
+    weakTopics: "Eng zaif mavzular",
+    weakHint: "Barcha sinflar bo'yicha, eng pasti birinchi",
+    noQuizzes: "Hali test yechilmagan.",
+    topicsHead: ["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija"],
+  },
+  ru: {
+    loading: "Загрузка…",
+    platform: "Платформа учителя",
+    title: "Общая статистика",
+    subtitle: (n: number) => `По ${n} ${ruPlural(n, "классу", "классам", "классам")}. Неделя — последние 7 дней, XP — набрано в тестах.`,
+    noClasses1: "Классов пока нет. ",
+    createFirst: "Создайте первый",
+    noClasses2: " — статистика появится здесь.",
+    classes: "Классы",
+    pupils: "Ученики",
+    activeWeek: "Активны на этой неделе",
+    allActive: "Занимались все",
+    idle: (n: number) => `${n} ${ruPlural(n, "ребёнок молчит", "ребёнка молчат", "детей молчат")} на этой неделе`,
+    avgScore: "Средний результат",
+    avgHint: "Среднее по средним классов",
+    thisWeek: "На этой неделе",
+    weekHint: (q: number, c: number) => `тесты · беседы (всего ${q} · ${c})`,
+    xpWeek: "XP, неделя",
+    xpWeekHint: "Все классы, из тестов",
+    compare: "Сравнение классов",
+    compareHint: "По недельному XP; нажмите на название — отчёт",
+    compareHead: ["Класс", "Ученики", "Активны за неделю", "Тесты", "Беседы", "XP, неделя", "Средний результат", "Код"],
+    topWeek: "Самые активные за неделю",
+    topWeekHint: "XP за последние 7 дней, все классы",
+    topAll: "По общему XP",
+    topAllHint: "За всё время, все классы",
+    noXp: "Пока никто не набрал XP.",
+    activity4: "Активность, 4 недели",
+    activityHint: "Тесты и беседы по всем классам",
+    heroTalks: "Беседы с предками",
+    heroTalksHint: "С кем говорили чаще всего",
+    noTalks: "Пока никто не беседовал с предками.",
+    talks: (n: number) => `${n} ${ruPlural(n, "беседа", "беседы", "бесед")}`,
+    weakTopics: "Самые слабые темы",
+    weakHint: "По всем классам, самая низкая первой",
+    noQuizzes: "Тесты пока не решали.",
+    topicsHead: ["Тема", "Попытки", "Ученики", "Средний результат"],
+  },
+};
 
 function scoreTone(pct: number | null): "ok" | "warn" | "dust" {
   if (pct === null) return "dust";
@@ -32,7 +112,8 @@ function Face({ p }: { p: TopPupil }) {
 }
 
 function TopList({ rows, value, unit }: { rows: TopPupil[]; value: (p: TopPupil) => number; unit: string }) {
-  if (rows.length === 0) return <Empty>Hali hech kim XP olmagan.</Empty>;
+  const t = useT(TXT);
+  if (rows.length === 0) return <Empty>{t.noXp}</Empty>;
   const top = value(rows[0]) || 1;
   return (
     <ol className="space-y-1.5">
@@ -65,6 +146,8 @@ function TopList({ rows, value, unit }: { rows: TopPupil[]; value: (p: TopPupil)
  * manbadan — serverdagi bitta yig'uvchi.
  */
 export default function StatistikaPage() {
+  const t = useT(TXT);
+  const { lang } = useLang();
   const [o, setO] = useState<TeacherOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,47 +156,47 @@ export default function StatistikaPage() {
   }, []);
 
   if (error) return <Notice>{error}</Notice>;
-  if (!o) return <Spinner label="Yuklanmoqda…" />;
+  if (!o) return <Spinner label={t.loading} />;
 
   const perClass = [...o.perClass].sort((a, b) => b.xpWeek - a.xpWeek || b.activeWeek - a.activeWeek);
 
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{"O'qituvchi platformasi"}</p>
-        <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">Umumiy statistika</h1>
-        <p className="mt-2 text-sm text-dust">{`${o.classes} ta sinf bo'yicha. Hafta — oxirgi 7 kun, XP — sinovlardan olingan.`}</p>
+        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
+        <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{t.title}</h1>
+        <p className="mt-2 text-sm text-dust">{t.subtitle(o.classes)}</p>
       </header>
 
       {o.classes === 0 ? (
         <Empty>
-          {"Hali sinf yo'q. "}
-          <Link href="/oqituvchi" className="text-zar-bright underline-offset-4 hover:underline">Birinchisini yarating</Link>
-          {" — statistika shu yerda paydo bo'ladi."}
+          {t.noClasses1}
+          <Link href="/oqituvchi" className="text-zar-bright underline-offset-4 hover:underline">{t.createFirst}</Link>
+          {t.noClasses2}
         </Empty>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <StatTile label="Sinflar" value={o.classes} />
-            <StatTile label="O'quvchilar" value={o.pupils} tone="feruza" />
+            <StatTile label={t.classes} value={o.classes} />
+            <StatTile label={t.pupils} value={o.pupils} tone="feruza" />
             <StatTile
-              label="Shu hafta faol"
+              label={t.activeWeek}
               value={o.pupils === 0 ? "—" : `${o.activeWeek} / ${o.pupils}`}
               tone={o.pupils > 0 && o.activeWeek < o.pupils / 2 ? "qon" : "zar"}
-              hint={o.idleWeek === 0 ? "Hamma shug'ullandi" : `${o.idleWeek} ta bola bu hafta jim`}
+              hint={o.idleWeek === 0 ? t.allActive : t.idle(o.idleWeek)}
             />
             <StatTile
-              label="O'rtacha natija"
+              label={t.avgScore}
               value={o.avgScorePct === null ? "—" : `${o.avgScorePct} %`}
               tone={o.avgScorePct !== null && o.avgScorePct < 50 ? "qon" : "zar"}
-              hint="Sinflar o'rtachalarining o'rtachasi"
+              hint={t.avgHint}
             />
-            <StatTile label="Shu hafta" value={`${o.quizzesWeek} · ${o.chatsWeek}`} tone="dust" hint={`test · suhbat (jami ${o.quizzesTotal} · ${o.chatsTotal})`} />
-            <StatTile label="XP, hafta" value={o.xpWeek} tone="feruza" hint="Barcha sinflar sinovlardan" />
+            <StatTile label={t.thisWeek} value={`${o.quizzesWeek} · ${o.chatsWeek}`} tone="dust" hint={t.weekHint(o.quizzesTotal, o.chatsTotal)} />
+            <StatTile label={t.xpWeek} value={o.xpWeek} tone="feruza" hint={t.xpWeekHint} />
           </div>
 
-          <AdminCard title="Sinflar solishtiruvi" action={<span className="text-[11px] text-dust">{"Haftalik XP bo'yicha; nom ustiga bosing — hisobot"}</span>}>
-            <Table head={["Sinf", "O'quvchilar", "Shu hafta faol", "Testlar", "Suhbatlar", "XP, hafta", "O'rtacha natija", "Kod"]}>
+          <AdminCard title={t.compare} action={<span className="text-[11px] text-dust">{t.compareHint}</span>}>
+            <Table head={t.compareHead}>
               {perClass.map((c) => {
                 const share = c.pupils === 0 ? 0 : Math.round((c.activeWeek / c.pupils) * 100);
                 return (
@@ -143,25 +226,25 @@ export default function StatistikaPage() {
           </AdminCard>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <AdminCard title="Haftaning eng faollari" action={<span className="text-[11px] text-dust">Oxirgi 7 kunda olingan XP, barcha sinflar</span>}>
+            <AdminCard title={t.topWeek} action={<span className="text-[11px] text-dust">{t.topWeekHint}</span>}>
               <TopList rows={o.topWeek} value={(p) => p.xpWeek} unit="XP" />
             </AdminCard>
-            <AdminCard title="Jami XP bo'yicha" action={<span className="text-[11px] text-dust">Butun davr, barcha sinflar</span>}>
+            <AdminCard title={t.topAll} action={<span className="text-[11px] text-dust">{t.topAllHint}</span>}>
               <TopList rows={o.topAll} value={(p) => p.xp} unit="XP" />
             </AdminCard>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <AdminCard title="Faollik, 4 hafta" action={<span className="text-[11px] text-dust">{"Barcha sinflar bo'yicha testlar va suhbatlar"}</span>}>
+            <AdminCard title={t.activity4} action={<span className="text-[11px] text-dust">{t.activityHint}</span>}>
               <WeekBars weeks={o.weeks} />
             </AdminCard>
-            <AdminCard title="Ajdodlar bilan suhbatlar" action={<span className="text-[11px] text-dust">{"Eng ko'p gaplashilganlar"}</span>}>
-              {o.heroes.length === 0 ? <Empty>Hali hech kim ajdodlar bilan gaplashmagan.</Empty> : (
+            <AdminCard title={t.heroTalks} action={<span className="text-[11px] text-dust">{t.heroTalksHint}</span>}>
+              {o.heroes.length === 0 ? <Empty>{t.noTalks}</Empty> : (
                 <ul className="flex flex-wrap gap-2">
                   {o.heroes.map((h) => (
                     <li key={h.slug ?? h.nameUz} className="rounded-sm border border-zar/25 bg-steel/60 px-3 py-1.5 text-xs">
-                      <span className="font-semibold text-marble">{h.nameUz}</span>
-                      <span className="text-dust"> · {h.conversations} suhbat</span>
+                      <span className="font-semibold text-marble">{inLang(h.nameRu, h.nameUz, lang)}</span>
+                      <span className="text-dust"> · {t.talks(h.conversations)}</span>
                     </li>
                   ))}
                 </ul>
@@ -169,20 +252,20 @@ export default function StatistikaPage() {
             </AdminCard>
           </div>
 
-          <AdminCard title="Eng zaif mavzular" action={<span className="text-[11px] text-dust">{"Barcha sinflar bo'yicha, eng pasti birinchi"}</span>}>
-            {o.topics.length === 0 ? <Empty>Hali test yechilmagan.</Empty> : (
-              <Table head={["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija"]}>
-                {o.topics.map((t) => (
-                  <Row key={t.scope}>
-                    <Cell className="font-semibold">{t.label}</Cell>
-                    <Cell className="text-dust">{t.attempts}</Cell>
-                    <Cell className="text-dust">{t.pupils}</Cell>
+          <AdminCard title={t.weakTopics} action={<span className="text-[11px] text-dust">{t.weakHint}</span>}>
+            {o.topics.length === 0 ? <Empty>{t.noQuizzes}</Empty> : (
+              <Table head={t.topicsHead}>
+                {o.topics.map((topic) => (
+                  <Row key={topic.scope}>
+                    <Cell className="font-semibold">{inLang(topic.labelRu, topic.label, lang)}</Cell>
+                    <Cell className="text-dust">{topic.attempts}</Cell>
+                    <Cell className="text-dust">{topic.pupils}</Cell>
                     <Cell>
                       <div className="flex items-center gap-3">
                         <div className="h-2 w-32 rounded-sm bg-steel/70">
-                          <div className={`h-2 rounded-sm ${t.avgScorePct < 50 ? "bg-qon/70" : t.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${t.avgScorePct}%` }} />
+                          <div className={`h-2 rounded-sm ${topic.avgScorePct < 50 ? "bg-qon/70" : topic.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${topic.avgScorePct}%` }} />
                         </div>
-                        <Pill tone={scoreTone(t.avgScorePct)}>{t.avgScorePct} %</Pill>
+                        <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
                       </div>
                     </Cell>
                   </Row>

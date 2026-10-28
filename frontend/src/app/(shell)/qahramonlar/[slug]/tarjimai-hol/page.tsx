@@ -110,7 +110,7 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
   } catch {
     sources = [];
   }
-  const bio = heroBiography(hero);
+  const bio = heroBiography(hero, lang);
   const sections = bio ? parseSections(bio) : [];
   const card = heroCard(hero, lang);
 

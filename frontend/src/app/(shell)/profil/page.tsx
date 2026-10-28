@@ -259,7 +259,7 @@ export default function ProfilePage() {
   );
   const earned = stats.achievements.filter((a) => a.earned);
 
-  const rankLabel = p.rankUz;
+  const rankLabel = lang === "ru" && p.rankRu ? p.rankRu : p.rankUz;
 
   const STATS_TILES = [
     String(stats.totalQuizzes),
@@ -524,7 +524,7 @@ export default function ProfilePage() {
                     current ? "text-zar-bright" : passed ? "text-parchment" : "text-dust/80"
                   }`}
                 >
-                  {r.nameUz}
+                  {lang === "ru" && r.nameRu ? r.nameRu : r.nameUz}
                 </p>
                 <p className="mt-1 text-[10px] text-dust/85">
                   {/* Oraliq zinapoyaning o'zidan chiqadi: keyingi pog'onagacha,
@@ -600,10 +600,10 @@ export default function ProfilePage() {
                       a.earned ? "text-zar-bright" : "text-dust/85"
                     }`}
                   >
-                    {a.titleUz}
+                    {lang === "ru" && a.titleRu ? a.titleRu : a.titleUz}
                   </h3>
                   <p className={`mt-1.5 text-xs leading-relaxed ${a.earned ? "text-dust" : "text-dust/80"}`}>
-                    {a.descriptionUz}
+                    {lang === "ru" && a.descriptionRu ? a.descriptionRu : a.descriptionUz}
                   </p>
 
                   {!a.earned && (

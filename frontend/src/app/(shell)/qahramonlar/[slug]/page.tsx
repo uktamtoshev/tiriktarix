@@ -23,8 +23,13 @@ import { heroSummary } from "@/lib/biographies.ru";
   DIQQAT. Bu yerdagi yozuvlar interfeysga tegishli va tarjima qilinadi, LEKIN
   ovoz yo'llari — TTS va STT — DOIM o'zbekcha qoladi: `rec.lang = "uz-UZ"`,
   brauzer ovozi tanlovi (uz → tr → az → ru) va serverning `/api/voice/*`
-  chaqiruvlari til tanlagichga bog'liq emas. Ajdodning javobi ham bazadagi
-  o'zbekcha kartochkadan keladi — uni rus ovozi bilan o'qish yolg'on bo'lardi.
+  chaqiruvlari til tanlagichga bog'liq emas.
+
+  Ajdodning javobi «RU» da ruscha KO'RSATILADI (V335) — lekin bu tarjima
+  emas, bazadagi o'sha kartochkaning metodist tasdiqlagan ruscha fakti
+  (`answerRu`); bo'lmasa o'zbekcha asl qoladi. Ovoz esa baribir `text`
+  (o'zbekcha) dan o'qiladi — ajdod o'zbekcha gapiradi. Salomlashuv uchun
+  bazada ruscha ustun yo'q, u ajdodning ruscha nomi va unvonidan tuziladi.
 */
 /** Takliflar yig'ilgan holda nechta ko'rinadi. */
 const SUGGESTIONS_FOLDED = 8;
@@ -57,6 +62,8 @@ const TXT = {
     readAloud: "Прочитать вслух",
     stop: "Стоп",
     listen: "Слушать",
+    greeting: (h: Hero) =>
+      `Здравствуй, друг мой! Я — ${h.nameRu ?? h.nameUz}.${h.titleRu ? ` ${h.titleRu}.` : ""} Спроси меня о моей жизни, делах и времени!`,
   },
   uz: {
     browserVoice:
@@ -85,6 +92,7 @@ const TXT = {
     readAloud: "Ovoz chiqarib o'qish",
     stop: "To'xtatish",
     listen: "Tinglash",
+    greeting: (h: Hero) => h.greetingUz,
   },
   uk: {
     browserVoice:
@@ -113,12 +121,19 @@ const TXT = {
     readAloud: "Прочитати вголос",
     stop: "Стоп",
     listen: "Слухати",
+    greeting: (h: Hero) =>
+      `Вітаю, друже! Я — ${h.nameRu ?? h.nameUz}.${h.titleRu ? ` ${h.titleRu}.` : ""} Запитай мене про моє життя, справи та час!`,
   },
 };
 
 type Message = {
   role: "user" | "hero";
+  /** Asl matn — ovoz shundan o'qiladi. */
   text: string;
+  /** Ruscha matn (bazadagi ruscha fakt yoki rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
+  textRu?: string | null;
+  /** Salomlashuv — matni tilga qarab render paytida tuziladi (`t.greeting`). */
+  greeting?: boolean;
   source?: string | null;
   /** NONE — oddiy javob; NO_FACT/OFF_TOPIC — rad javobi, toshga o'yilgandek chiziladi. */
   refusal?: ChatAnswer["refusalType"];
@@ -175,7 +190,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   useBackdropEraId(hero?.eraId ?? null);
   /** Tarjimai hol bo'limi shu kartochkalardan yig'iladi — boshqa manba yo'q. */
   const [facts, setFacts] = useState<FactCard[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** Taklif mavzulari ikki tilda — tugma tanlangan tilda ko'rsatiladi va shu matnni yuboradi. */
+  const [suggestions, setSuggestions] = useState<{ uz: string; ru: string | null }[]>([]);
   /*
     Takliflar: avval 8 tasi, «yana» bosilsa — hammasi. Ilgari faqat 6 tasi
     ko'rinardi va bola qolgan 10–20 mavzu borligini bilmasdi.
@@ -204,12 +220,12 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   useEffect(() => {
     api<Hero>(`/api/heroes/${slug}`).then((h) => {
       setHero(h);
-      setMessages([{ role: "hero", text: h.greetingUz }]);
+      setMessages([{ role: "hero", text: h.greetingUz, greeting: true }]);
     });
     api<FactCard[]>(`/api/library/factcards?heroSlug=${slug}`)
       .then((cards) => {
         setFacts(cards);
-        setSuggestions(cards.map((c) => c.topicUz));  // taklif matni savolga aylanadi — asl tilda
+        setSuggestions(cards.map((c) => ({ uz: c.topicUz, ru: c.topicRu ?? null })));
       })
       .catch(() => {
         setFacts([]);
@@ -433,6 +449,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         {
           role: "hero",
           text: answer.answerUz,
+          textRu: answer.answerRu,
           source: answer.source,
           refusal: answer.refusalType,
         },
@@ -469,7 +486,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   // To'liq bo'yli kadr bazadan (V102); yo'q bo'lsa — medalyondagi yaqin kadr.
   const fullPortrait = hero.portraitUrl ? (hero.portraitFullUrl ?? hero.portraitUrl) : null;
   const years = heroYears(hero.birthYear, hero.deathYear, lang);
-  const summary = parseSummary(heroSummary(hero));
+  const summary = parseSummary(heroSummary(hero, lang));
   const card = heroCard(hero, lang);
 
   return (
@@ -575,6 +592,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               <Message
                 key={i}
                 message={m}
+                text={m.greeting && hero ? t.greeting(hero) : (lang === "ru" && m.textRu) || m.text}
                 accent={accent}
                 speaking={speakingIdx === i}
                 onSpeak={voice.tts && m.role === "hero" ? () => speak(m.text, i) : undefined}
@@ -617,18 +635,21 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 {t.suggestionsTitle}
               </p>
               <div className="flex flex-wrap gap-2">
-                {(allSuggestions ? suggestions : suggestions.slice(0, SUGGESTIONS_FOLDED)).map((s, i) => (
-                  <motion.button
-                    key={s}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => send(s)}
-                    className="tt-reveal rounded-sm border border-steel-2 bg-steel/60 px-3.5 py-2 text-xs font-medium text-dust transition-colors hover:border-zar/50 hover:text-marble"
-                    style={{ animationDelay: `${i * 60}ms` }}
-                  >
-                    {s}
-                  </motion.button>
-                ))}
+                {(allSuggestions ? suggestions : suggestions.slice(0, SUGGESTIONS_FOLDED)).map((s, i) => {
+                  const label = (lang === "ru" && s.ru) || s.uz;
+                  return (
+                    <motion.button
+                      key={s.uz}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => send(label)}
+                      className="tt-reveal rounded-sm border border-steel-2 bg-steel/60 px-3.5 py-2 text-xs font-medium text-dust transition-colors hover:border-zar/50 hover:text-marble"
+                      style={{ animationDelay: `${i * 60}ms` }}
+                    >
+                      {label}
+                    </motion.button>
+                  );
+                })}
                 {suggestions.length > SUGGESTIONS_FOLDED && (
                   <button
                     type="button"
@@ -776,11 +797,14 @@ function SpeakButton({ speaking, onSpeak, dark }: { speaking: boolean; onSpeak: 
 /** Bitta xabar: ajdod javobi — pergamentda, rad javobi — toshga o'yilgan yozuvdek. */
 function Message({
   message,
+  text,
   accent,
   speaking = false,
   onSpeak,
 }: {
   message: Message;
+  /** Ko'rsatiladigan matn — tanlangan tilda (ovoz esa `message.text` dan). */
+  text: string;
   accent: MedallionAccent;
   speaking?: boolean;
   onSpeak?: () => void;
@@ -789,7 +813,7 @@ function Message({
     return (
       <div className="tt-reveal flex justify-end">
         <div className="max-w-[85%] rounded-md rounded-br-sm border border-zar/30 bg-[linear-gradient(160deg,#262f42,#161c28)] px-4 py-3 text-sm leading-relaxed text-parchment">
-          {message.text}
+          {text}
         </div>
       </div>
     );
@@ -801,7 +825,7 @@ function Message({
       <div className="tt-reveal flex justify-start">
         <div className="relative max-w-[88%] rounded-md border border-dashed border-zar/40 bg-obsidian/50 px-5 py-4 text-center">
           <CornerFrame />
-          <p className="font-quote text-lg italic leading-relaxed text-zar/85">{message.text}</p>
+          <p className="font-quote text-lg italic leading-relaxed text-zar/85">{text}</p>
           {onSpeak && <SpeakButton speaking={speaking} onSpeak={onSpeak} dark />}
         </div>
       </div>
@@ -811,7 +835,7 @@ function Message({
   return (
     <div className="tt-reveal flex justify-start">
       <div className="tt-parchment-surface max-w-[88%] rounded-bl-sm px-5 py-4">
-        <p className="text-sm leading-relaxed">{message.text}</p>
+        <p className="text-sm leading-relaxed">{text}</p>
         {onSpeak && <SpeakButton speaking={speaking} onSpeak={onSpeak} />}
         {message.source && (
           <p className="mt-3 flex items-start gap-2 border-t border-[#7a5f1c]/30 pt-2.5 text-xs text-[#5c4a1e]">

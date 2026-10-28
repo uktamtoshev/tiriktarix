@@ -82,11 +82,14 @@ export function archetypeName(
   lang: Lang,
 ): string {
   const found = all.find((a) => a.code === code);
-  return found ? found.nameUz : "";
+  if (!found) return "";
+  const ru = found.nameRu;
+  return lang === "ru" && ru != null && ru.trim() !== "" ? ru : found.nameUz;
 }
 
-export function archetypeTagline(a: Archetype): string {
-  return a.taglineUz;
+export function archetypeTagline(a: Archetype, lang: Lang): string {
+  const ru = a.taglineRu;
+  return lang === "ru" && ru != null && ru.trim() !== "" ? ru : a.taglineUz;
 }
 
 /**

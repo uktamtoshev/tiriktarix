@@ -9,10 +9,11 @@ import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
 import { isMenuTransition, sectionOf } from "@/lib/nav";
+import LangSwitch from "@/components/ui/LangSwitch";
 import MascotImage from "@/components/mascots/MascotImage";
 import { isMascot } from "@/lib/mascots";
 import { Star } from "@/components/ui/Ornament";
-import { useT } from "@/lib/lang";
+import { useLang, useT } from "@/lib/lang";
 
 /**
  * Bo'limlar tartibi. Yozuvlar TXT dan olinadi — manzillar esa hech qachon
@@ -127,6 +128,7 @@ const HEADER_BTN_GOLD =
 
 export default function Header() {
   const t = useT(TXT);
+  const { lang } = useLang();
   const pathname = usePathname();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -330,7 +332,7 @@ export default function Header() {
                 <Link
                   href="/profil"
                   onClick={() => setMenuOpen(false)}
-                  title={`${profile.rankEmoji} ${profile.rankUz} — ${t.level(profile.level)}`}
+                  title={`${profile.rankEmoji} ${lang === "ru" && profile.rankRu ? profile.rankRu : profile.rankUz} — ${t.level(profile.level)}`}
                   className="flex items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20"
                 >
                   <Star className="h-3 w-3" />
@@ -366,6 +368,9 @@ export default function Header() {
               </span>
             </Link>
           )}
+
+          {/* Til tanlagich — UZ | RU; telefonda menyuning ichida, u yerda joy kengroq */}
+          <LangSwitch className="hidden sm:flex" />
 
           {/* Kirgan bo'lsa — chiqish; bo'lmasa — kirish va ro'yxatdan o'tish.
               Ro'yxatdan o'tish ASOSIY amal, shuning uchun zar tugma. */}
@@ -440,6 +445,7 @@ export default function Header() {
 
             {/* Hisob amallari — telefonda ular faqat shu yerda ko'rinadi */}
             <div className="flex items-center gap-2 border-t border-steel-2 pt-3">
+              <LangSwitch className="sm:hidden" />
               {signedIn ? (
                 <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} flex-1 py-3`}>
                   {t.signOut}

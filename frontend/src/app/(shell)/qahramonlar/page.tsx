@@ -141,14 +141,18 @@ export default function HeroesPage() {
   const [eraFilter, setEraFilter] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("fame");
-  const [tailCount, setTailCount] = useState(TAIL_PAGE);
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(eraFilter === null ? null : (eras.find((e) => e.id === eraFilter)?.code ?? null));
 
-  // Filtr/tartib almashganda sahifalash boshidan — eski «dum» qolib ketmasin
-  useEffect(() => {
-    setTailCount(TAIL_PAGE);
-  }, [eraFilter, query, sortMode, country]);
+  /*
+    Filtr/tartib almashganda sahifalash boshidan — eski «dum» qolib ketmasin.
+    Qaror RENDER vaqtida (kutubxona sahifasidagi kabi): kalit o'zgargan bo'lsa
+    hisoblagich shu renderdayoq boshiga qaytadi, effekt ichida setState yo'q.
+  */
+  const pagingKey = `${eraFilter}|${query}|${sortMode}|${country}`;
+  const [tail, setTail] = useState({ key: pagingKey, count: TAIL_PAGE });
+  if (tail.key !== pagingKey) setTail({ key: pagingKey, count: TAIL_PAGE });
+  const tailCount = tail.key === pagingKey ? tail.count : TAIL_PAGE;
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -303,7 +307,7 @@ export default function HeroesPage() {
         {rest.length > tailCount && (
           <div className="text-center">
             <button
-              onClick={() => setTailCount((n) => n + TAIL_PAGE)}
+              onClick={() => setTail((s) => ({ ...s, count: s.count + TAIL_PAGE }))}
               className="rounded-md border border-zar/40 px-6 py-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar transition-colors hover:border-zar/80 hover:text-zar-bright"
             >
               {t.showMore} · {rest.length - tailCount}

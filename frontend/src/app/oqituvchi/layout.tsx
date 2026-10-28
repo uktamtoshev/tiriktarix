@@ -4,8 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { getTeacherName, getTeacherToken, teacherApi, TeacherApiError, teacherLogout } from "@/lib/teacher";
+import { useT } from "@/lib/lang";
 import Logo from "@/components/ui/Logo";
+import LangSwitch from "@/components/ui/LangSwitch";
 import { Spinner } from "@/components/admin/ui";
+
+const TXT = {
+  uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", signOut: "Chiqish" },
+  ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", signOut: "Выйти" },
+};
 
 /**
  * O'qituvchi platformasining qobig'i (V320).
@@ -14,8 +21,12 @@ import { Spinner } from "@/components/admin/ui";
  * navigatsiyasi va darvozalar yo'q. Bu ish quroli: sinflar va o'quvchilar
  * haqida ma'lumot. Sessiya shu yerda tekshiriladi: token yaroqsiz bo'lsa,
  * hamma sahifadan /oqituvchi/kirish ga qaytariladi.
+ *
+ * Sayt sarlavhasi bu yerda yo'q, shuning uchun til tanlagich (UZ | RU)
+ * o'z sarlavhasida turadi — saytdagi bilan bitta saqlangan tanlov (V335).
  */
 export default function OqituvchiLayout({ children }: { children: ReactNode }) {
+  const t = useT(TXT);
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -45,7 +56,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   }, [isLogin, pathname, router]);
 
   if (isLogin) return <>{children}</>;
-  if (!ready) return <div className="grid min-h-screen place-items-center"><Spinner label="Yuklanmoqda…" /></div>;
+  if (!ready) return <div className="grid min-h-screen place-items-center"><Spinner label={t.loading} /></div>;
 
   const signOut = () => {
     teacherLogout();
@@ -59,21 +70,22 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
           <Link href="/oqituvchi" className="flex items-center gap-3">
             <Logo size="sm" />
             <span className="hidden font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90 sm:block">
-              {"O'qituvchi platformasi"}
+              {t.platform}
             </span>
           </Link>
           <nav className="ml-auto flex items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.2em]">
             <Link href="/oqituvchi" className={pathname === "/oqituvchi" ? "text-zar-bright" : "text-dust hover:text-marble"}>
-              Sinflar
+              {t.classes}
             </Link>
             <Link
               href="/oqituvchi/statistika"
               className={pathname === "/oqituvchi/statistika" ? "text-zar-bright" : "text-dust hover:text-marble"}
             >
-              Statistika
+              {t.stats}
             </Link>
+            <LangSwitch />
             <span className="hidden text-dust/70 sm:inline">{name}</span>
-            <button onClick={signOut} className="text-dust hover:text-marble">Chiqish</button>
+            <button onClick={signOut} className="text-dust hover:text-marble">{t.signOut}</button>
           </nav>
         </div>
       </header>

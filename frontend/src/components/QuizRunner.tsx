@@ -215,7 +215,7 @@ export default function QuizRunner({ questions, scope, timerSeconds, difficulty,
               {t.unlockedTitle}
             </p>
             <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
-              {result.newlyUnlocked.map((u) => u.nameUz).join(" · ")}
+              {result.newlyUnlocked.map((u) => (lang === "ru" && u.nameRu ? u.nameRu : u.nameUz)).join(" · ")}
             </p>
             <Link
               href="/qurolxona"

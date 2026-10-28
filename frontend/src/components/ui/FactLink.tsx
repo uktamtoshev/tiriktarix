@@ -46,8 +46,8 @@ const TXT = {
  */
 export function factTarget(
   card: FactCard,
-  heroSlugById: Map<number, { slug: string; nameUz: string }>,
-  eraCodeById: Map<number, { code: string; nameUz: string }>,
+  heroSlugById: Map<number, { slug: string; nameUz: string; nameRu?: string | null }>,
+  eraCodeById: Map<number, { code: string; nameUz: string; nameRu?: string | null }>,
   lang: Lang,
 ): Target | null {
   const t = pick(TXT, lang);
@@ -57,7 +57,7 @@ export function factTarget(
       return {
         href: `/qahramonlar/${hero.slug}/tarjimai-hol`,
         label: t.detail,
-        ariaSubject: hero.nameUz,
+        ariaSubject: (lang === "ru" && hero.nameRu) || hero.nameUz,
       };
     }
   }
@@ -67,7 +67,7 @@ export function factTarget(
       return {
         href: `/davrlar/${era.code}`,
         label: t.era,
-        ariaSubject: era.nameUz,
+        ariaSubject: (lang === "ru" && era.nameRu) || era.nameUz,
       };
     }
   }

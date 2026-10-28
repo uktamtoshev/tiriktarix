@@ -6,7 +6,37 @@ import Character from "@/components/art/Character";
 import MascotImage from "@/components/mascots/MascotImage";
 import { isMascot } from "@/lib/mascots";
 import { AdminButton, Empty } from "@/components/admin/ui";
-import { ClassPupil, isIdle, Period, PERIOD_LABEL, xpFor } from "@/lib/teacher";
+import { ClassPupil, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, ruPlural, xpFor } from "@/lib/teacher";
+import { useLang, useT } from "@/lib/lang";
+
+const TXT = {
+  uz: {
+    badgeLabel: "Doiradagi ochko:",
+    totalXp: "jami XP",
+    quizXp: "sinovlardan olingan XP",
+    random: "🎲 Tasodifiy o'quvchi",
+    notFound: "Bunday ism topilmadi.",
+    wholeClass: "Butun sinf",
+    pupilsN: (n: number) => `${n} o'quvchi`,
+    levelOf: (n: number) => `${n}-daraja`,
+    quietWeek: "Bu hafta jim",
+    weekLine: (s: number, q: number, c: number) => `🔥 ${s} · ${q} test · ${c} suhbat`,
+    note: "Kartochka ustiga bosing — batafsil sahifa. Kulrang doira va xira qahramon — bola bu hafta hech narsa qilmagan.",
+  },
+  ru: {
+    badgeLabel: "Очки в кружке:",
+    totalXp: "общий XP",
+    quizXp: "XP из тестов",
+    random: "🎲 Случайный ученик",
+    notFound: "Такое имя не найдено.",
+    wholeClass: "Весь класс",
+    pupilsN: (n: number) => `${n} ${ruPlural(n, "ученик", "ученика", "учеников")}`,
+    levelOf: (n: number) => `${n}-й уровень`,
+    quietWeek: "На этой неделе тихо",
+    weekLine: (s: number, q: number, c: number) => `🔥 ${s} · ${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")}`,
+    note: "Нажмите на карточку — подробная страница. Серый кружок и бледный герой — ребёнок на этой неделе ничего не делал.",
+  },
+};
 
 /** Haqiqiy ism yoki taxallus — kartochkada qisqa, qavssiz. */
 function shortName(p: ClassPupil): string {
@@ -44,6 +74,9 @@ export default function PupilCards({
   period: Period;
   onPeriod: (p: Period) => void;
 }) {
+  const t = useT(TXT);
+  const periodLabel = useT(PERIOD_LABEL);
+  const { lang } = useLang();
   const [picked, setPicked] = useState<number | null>(null);
   const timer = useRef<number | null>(null);
 
@@ -66,20 +99,20 @@ export default function PupilCards({
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] text-dust">Doiradagi ochko:</span>
-        {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
+        <span className="text-[11px] text-dust">{t.badgeLabel}</span>
+        {PERIODS.map((p) => (
           <AdminButton key={p} size="sm" variant={period === p ? "zar" : undefined} onClick={() => onPeriod(p)} aria-pressed={period === p}>
-            {PERIOD_LABEL[p]}
+            {periodLabel[p]}
           </AdminButton>
         ))}
-        <span className="text-[11px] text-dust">{period === "ALL" ? "jami XP" : "sinovlardan olingan XP"}</span>
+        <span className="text-[11px] text-dust">{period === "ALL" ? t.totalXp : t.quizXp}</span>
         <AdminButton size="sm" className="ml-auto" onClick={pickRandom} disabled={pupils.length === 0}>
-          🎲 Tasodifiy o&apos;quvchi
+          {t.random}
         </AdminButton>
       </div>
 
       {pupils.length === 0 ? (
-        <Empty>Bunday ism topilmadi.</Empty>
+        <Empty>{t.notFound}</Empty>
       ) : (
         <ul className="grid gap-x-6 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <li className="relative rounded-md border border-zar/30 bg-[linear-gradient(180deg,rgba(200,162,71,0.14),rgba(200,162,71,0.04))] p-4">
@@ -97,8 +130,8 @@ export default function PupilCards({
                 ))}
               </div>
               <div>
-                <p className="font-display text-sm font-bold uppercase tracking-[0.08em] text-zar-bright">Butun sinf</p>
-                <p className="mt-1 text-[11px] text-dust">{pupils.length} o&apos;quvchi</p>
+                <p className="font-display text-sm font-bold uppercase tracking-[0.08em] text-zar-bright">{t.wholeClass}</p>
+                <p className="mt-1 text-[11px] text-dust">{t.pupilsN(pupils.length)}</p>
               </div>
             </div>
           </li>
@@ -128,10 +161,10 @@ export default function PupilCards({
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-marble">{shortName(p)}</span>
                     <span className="mt-0.5 block truncate text-[11px] text-dust">
-                      {p.level}-daraja · {p.rankUz}
+                      {t.levelOf(p.level)} · {inLang(p.rankRu, p.rankUz, lang)}
                     </span>
                     <span className={`mt-1 block text-[11px] ${off ? "text-[#e8a99f]" : "text-dust"}`}>
-                      {off ? "Bu hafta jim" : `🔥 ${p.streakDays} · ${p.quizzesWeek} test · ${p.chatsWeek} suhbat`}
+                      {off ? t.quietWeek : t.weekLine(p.streakDays, p.quizzesWeek, p.chatsWeek)}
                     </span>
                   </span>
                 </Link>
@@ -140,9 +173,7 @@ export default function PupilCards({
           })}
         </ul>
       )}
-      <p className="mt-4 text-[11px] text-dust">
-        {"Kartochka ustiga bosing — batafsil sahifa. Kulrang doira va xira qahramon — bola bu hafta hech narsa qilmagan."}
-      </p>
+      <p className="mt-4 text-[11px] text-dust">{t.note}</p>
     </div>
   );
 }

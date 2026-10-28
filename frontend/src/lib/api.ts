@@ -106,7 +106,7 @@ export type FactCard = {
   detailUz: string | null;
   hasDetail: boolean;
   source: string;
-  // Ruscha maydonlar endi kelmaydi (V315); eski kod uchun ixtiyoriy qoldi.
+  // Ruscha matn (V108, V335 da qaytdi). null — o'zbekcha asl ko'rsatiladi.
   topicRu?: string | null;
   questionRu?: string | null;
   factRu?: string | null;
@@ -289,6 +289,8 @@ export type LeaderboardRow = {
   displayName: string;
   rankEmoji: string;
   rankUz: string;
+  /** Ruscha unvon (V334). Bo'sh bo'lsa interfeys o'zbekcha aslini ko'rsatadi. */
+  rankRu?: string | null;
   level: number;
   /** Tanlangan davr uchun XP. */
   xp: number;
@@ -324,6 +326,12 @@ export function fetchLeaderboard(
 
 export type ChatAnswer = {
   answerUz: string;
+  /**
+   * Ruscha javob (V335): kartochkaning ruscha fakti yoki ruscha rad javobi.
+   * null — ruscha matn yo'q, interfeys o'zbekchasini ko'rsatadi. Ovoz har
+   * doim `answerUz` dan o'qiladi — ajdod ovozi o'zbekcha.
+   */
+  answerRu: string | null;
   refusalType: "NONE" | "NO_FACT" | "OFF_TOPIC";
   source: string | null;
 };
@@ -524,6 +532,8 @@ export type ClassPupil = {
   xp: number;
   level: number;
   rankUz: string;
+  /** Unvon ruscha (V335); null — o'zbekchasi ko'rsatiladi. */
+  rankRu?: string | null;
   streakDays: number;
   /** ISO sana yoki null — hali hech qachon faol bo'lmagan. */
   lastActiveDate: string | null;
@@ -554,9 +564,9 @@ export type ClassPupil = {
 export type WeekActivity = { weeksAgo: number; quizzes: number; chats: number; xp: number };
 
 /** Sinf bo'yicha mavzu natijasi — eng zaifi ro'yxatda birinchi. */
-export type TopicStat = { scope: string; label: string; attempts: number; pupils: number; avgScorePct: number };
+export type TopicStat = { scope: string; label: string; labelRu?: string | null; attempts: number; pupils: number; avgScorePct: number };
 
-export type HeroTalk = { slug: string | null; nameUz: string; conversations: number; last: string | null };
+export type HeroTalk = { slug: string | null; nameUz: string; nameRu?: string | null; conversations: number; last: string | null };
 
 export type ClassReport = {
   classroom: TeacherClass;
@@ -616,7 +626,7 @@ export type AvatarState = {
 };
 
 /** Sinov natijasida ochilgan jihoz. */
-export type UnlockedItem = { code: string; nameUz: string; slot: EquipSlot };
+export type UnlockedItem = { code: string; nameUz: string; nameRu?: string | null; slot: EquipSlot };
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;

@@ -40,7 +40,8 @@ public class AvatarService {
     }
 
     /** Sinov natijasida yangi ochilgan jihoz. */
-    public record UnlockedItem(String code, String nameUz, String slot) {
+    /** `nameRu` — ruscha nom (V334), interfeys rus tilida bo'lsa ko'rsatiladi. */
+    public record UnlockedItem(String code, String nameUz, String nameRu, String slot) {
     }
 
     private final AvatarItemRepository itemRepository;
@@ -274,7 +275,7 @@ public class AvatarService {
         for (AvatarItem item : itemRepository.findAllByOrderByOrdinalAsc()) {
             if (!AvatarUnlockService.isUnlocked(item, before)
                     && AvatarUnlockService.isUnlocked(item, after)) {
-                result.add(new UnlockedItem(item.getCode(), item.getNameUz(), item.getSlot()));
+                result.add(new UnlockedItem(item.getCode(), item.getNameUz(), item.getNameRu(), item.getSlot()));
             }
         }
         return result;

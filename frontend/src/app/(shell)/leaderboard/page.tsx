@@ -11,7 +11,7 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
 import FilterChip from "@/components/ui/FilterChip";
-import { useT } from "@/lib/lang";
+import { useLang, useT } from "@/lib/lang";
 
 const TXT = {
   ru: {
@@ -109,6 +109,7 @@ type Status = "loading" | "ready" | "error";
 
 export default function LeaderboardPageView() {
   const t = useT(TXT);
+  const { lang } = useLang();
   const [period, setPeriod] = useState<LeaderboardPeriod>("ALL");
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [data, setData] = useState<LeaderboardPage | null>(null);
@@ -245,7 +246,7 @@ export default function LeaderboardPageView() {
                       <PlayerCell row={r} />
                     </td>
                     <td className="px-4 py-3 text-sm text-dust">
-                      {t.level(r.level)} · {r.rankUz}
+                      {t.level(r.level)} · {lang === "ru" && r.rankRu ? r.rankRu : r.rankUz}
                     </td>
                     <td className="px-4 py-3 text-right font-display font-bold text-zar-bright">
                       {r.xp}
@@ -270,7 +271,7 @@ export default function LeaderboardPageView() {
                         <PlayerCell row={meOutsidePage} />
                       </td>
                       <td className="w-40 px-4 py-3 text-sm text-dust">
-                        {t.level(meOutsidePage.level)} · {meOutsidePage.rankUz}
+                        {t.level(meOutsidePage.level)} · {lang === "ru" && meOutsidePage.rankRu ? meOutsidePage.rankRu : meOutsidePage.rankUz}
                       </td>
                       <td className="w-24 px-4 py-3 text-right font-display font-bold text-zar-bright">
                         {meOutsidePage.xp}
@@ -370,6 +371,7 @@ function PlayerCell({ row }: { row: LeaderboardRow }) {
 
 function PlayerCard({ row }: { row: LeaderboardRow }) {
   const t = useT(TXT);
+  const { lang } = useLang();
   return (
     <Panel
       corners
@@ -389,7 +391,7 @@ function PlayerCard({ row }: { row: LeaderboardRow }) {
       </div>
       <div className="mt-3 flex justify-between border-t border-steel-2/60 pt-3 text-xs text-dust">
         <span>
-          {t.level(row.level)} · {row.rankUz}
+          {t.level(row.level)} · {lang === "ru" && row.rankRu ? row.rankRu : row.rankUz}
         </span>
         <span>{row.streakDays > 0 ? t.days(row.streakDays) : "—"}</span>
       </div>

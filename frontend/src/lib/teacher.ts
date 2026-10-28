@@ -6,6 +6,7 @@
 // qilinmaydi: bu platforma bolalar uchun emas.
 
 import { API_URL, AuthResponse, ClassPupil, ClassReport, HeroTalk, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
+import { currentLang, Lang, Texts } from "@/lib/lang";
 
 const TOKEN_KEY = "tirik-tarix-teacher-token";
 const NAME_KEY = "tirik-tarix-teacher-name";
@@ -50,7 +51,7 @@ export async function teacherApi<T>(path: string, init?: RequestInit): Promise<T
     },
   });
   if (!res.ok) {
-    let message = `Xato: ${res.status}`;
+    let message = currentLang() === "ru" ? `Ошибка: ${res.status}` : `Xato: ${res.status}`;
     try {
       const body = await res.json();
       if (body?.message) message = body.message;
@@ -71,7 +72,9 @@ export async function teacherLogin(username: string, password: string): Promise<
   });
   if (auth.role !== "TEACHER" && auth.role !== "ADMIN") {
     throw new TeacherApiError(
-      "Bu hisob o'qituvchi emas. O'qituvchi ruxsatini metodistdan so'rang.",
+      currentLang() === "ru"
+        ? "Этот аккаунт не учительский. Доступ учителя выдаёт методист."
+        : "Bu hisob o'qituvchi emas. O'qituvchi ruxsatini metodistdan so'rang.",
       403,
     );
   }
@@ -84,12 +87,30 @@ export async function teacherLogin(username: string, password: string): Promise<
 
 // ============================ Turlar ============================
 
-export type QuizRow = { at: string; scopeLabel: string; score: number; total: number; xp: number };
-export type FilmRow = { titleUz: string; startedAt: string; completedAt: string | null };
+export type QuizRow = { at: string; scopeLabel: string; scopeLabelRu?: string | null; score: number; total: number; xp: number };
+export type FilmRow = { titleUz: string; titleRu?: string | null; startedAt: string; completedAt: string | null };
 export type Achievement = {
   code: string; titleUz: string; descriptionUz: string; emoji: string;
   earned: boolean; progress: number; target: number;
+  titleRu?: string | null; descriptionRu?: string | null;
 };
+
+// ============================ Til ============================
+
+/** Ruscha matn bo'lsa va til «RU» — ruschasi, aks holda o'zbekcha asl (V335). */
+export function inLang(ruText: string | null | undefined, uzText: string, lang: Lang): string {
+  return lang === "ru" && ruText ? ruText : uzText;
+}
+
+/** Ruscha ko'plik: 1 тест, 2 теста, 5 тестов. */
+export function ruPlural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+}
 export type PupilDetail = {
   pupil: ClassPupil;
   schoolUz: string | null;
@@ -126,7 +147,7 @@ export type ClassSummary = {
 };
 
 /** Barcha sinflar ichidagi eng faol bola — qaysi sinfdanligi bilan. */
-export type TopPupil = Pick<ClassPupil, "profileId" | "displayName" | "firstName" | "lastName" | "xp" | "xpWeek" | "level" | "rankUz" | "streakDays" | "avatar"> & {
+export type TopPupil = Pick<ClassPupil, "profileId" | "displayName" | "firstName" | "lastName" | "xp" | "xpWeek" | "level" | "rankUz" | "rankRu" | "streakDays" | "avatar"> & {
   classroomId: number;
   classroomName: string;
 };
@@ -157,11 +178,11 @@ export function topPupilName(p: TopPupil): string {
 }
 
 /** «2026-09-19T10:12:00+05:00» → «19.09.2026». */
-export function fmtDate(iso: string | null | undefined): string {
+export function fmtDate(iso: string | null | undefined, lang: Lang = "uz"): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 /** To'liq ism (taxallus) — o'qituvchi bolani haqiqiy ismidan taniydi. */
@@ -177,7 +198,12 @@ export function pupilName(p: ClassPupil): string {
 /** Reyting davri: hafta va oy — sinovlardan olingan XP, «hammasi» — jami XP. */
 export type Period = "WEEK" | "MONTH" | "ALL";
 
-export const PERIOD_LABEL: Record<Period, string> = { WEEK: "Hafta", MONTH: "Oy", ALL: "Hammasi" };
+export const PERIODS: Period[] = ["WEEK", "MONTH", "ALL"];
+
+export const PERIOD_LABEL: Texts<Record<Period, string>> = {
+  uz: { WEEK: "Hafta", MONTH: "Oy", ALL: "Hammasi" },
+  ru: { WEEK: "Неделя", MONTH: "Месяц", ALL: "Всё время" },
+};
 
 export function xpFor(p: ClassPupil, period: Period): number {
   if (period === "WEEK") return p.xpWeek;
@@ -213,11 +239,17 @@ export function isIdle(p: ClassPupil): boolean {
  * Jadvalni CSV ga (Excel uchun BOM va «;» ajratuvchi — o'zbek/rus lokalida
  * Excel vergulni ustun ajratuvchi deb tushunmaydi). Matnlar qo'shtirnoqda.
  */
-export function pupilsCsv(pupils: ClassPupil[]): string {
+const CSV_HEAD: Texts<string[]> = {
+  uz: ["Ism", "Familiya", "Taxallus", "Daraja", "Unvon", "XP", "XP (hafta)", "XP (oy)", "Seriya (kun)",
+    "Testlar", "Testlar (hafta)", "O'rtacha %", "Xatosiz testlar", "Suhbatlar", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik"],
+  ru: ["Имя", "Фамилия", "Ник", "Уровень", "Звание", "XP", "XP (неделя)", "XP (месяц)", "Серия (дней)",
+    "Тесты", "Тесты (неделя)", "Средний %", "Тесты без ошибок", "Беседы", "Предки", "Фильмы", "Достижения", "Последняя активность"],
+};
+
+export function pupilsCsv(pupils: ClassPupil[], lang: Lang = "uz"): string {
   const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const head = ["Ism", "Familiya", "Taxallus", "Daraja", "Unvon", "XP", "XP (hafta)", "XP (oy)", "Seriya (kun)",
-    "Testlar", "Testlar (hafta)", "O'rtacha %", "Xatosiz testlar", "Suhbatlar", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik"];
-  const rows = pupils.map((p) => [p.firstName, p.lastName, p.displayName, p.level, p.rankUz, p.xp, p.xpWeek, p.xpMonth,
+  const head = CSV_HEAD[lang] ?? CSV_HEAD.uz;
+  const rows = pupils.map((p) => [p.firstName, p.lastName, p.displayName, p.level, inLang(p.rankRu, p.rankUz, lang), p.xp, p.xpWeek, p.xpMonth,
     p.streakDays, p.quizzesTotal, p.quizzesWeek, p.avgScorePct ?? "", p.perfectQuizzes, p.chatsTotal, p.heroesTalked,
     p.filmsCompleted, `${p.achievementsEarned}/${p.achievementsTotal}`, p.lastActiveDate ?? ""].map(q).join(";"));
   return "\ufeff" + [head.map(q).join(";"), ...rows].join("\r\n");

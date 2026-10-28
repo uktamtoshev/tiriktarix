@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  classAverage, ClassPupil, ClassReport, fmtDate, isIdle, Period, PERIOD_LABEL, pupilName, pupilsCsv,
-  rankPupils, teacherApi, xpFor,
+  classAverage, ClassPupil, ClassReport, fmtDate, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, pupilName, pupilsCsv,
+  rankPupils, ruPlural, teacherApi, xpFor,
 } from "@/lib/teacher";
+import { useLang, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import PupilCards from "@/components/teacher/PupilCards";
@@ -14,8 +15,98 @@ import PupilCards from "@/components/teacher/PupilCards";
 type Sort = "week" | "xp" | "avg" | "name";
 type View = "cards" | "table";
 
-const SORTS: [Sort, string][] = [["week", "Haftalik faollik"], ["xp", "XP"], ["avg", "O'rtacha natija"], ["name", "Ism"]];
 const MEDALS = ["🥇", "🥈", "🥉"];
+
+const TXT = {
+  uz: {
+    loading: "Yuklanmoqda…",
+    back: "← Sinflar",
+    classFallback: "Sinf",
+    classCode: "Sinf kodi",
+    codeHint: "Bola saytda «Mening sinfim» (/sinfim) sahifasida kiritadi",
+    pupils: "O'quvchilar",
+    activeWeek: "Shu hafta faol",
+    allActive: "Hamma shug'ullandi",
+    idleN: (n: number) => `${n} ta bola bu hafta hech narsa qilmadi`,
+    avgScore: "O'rtacha natija",
+    avgHint: "Barcha testlardagi to'g'ri javoblar ulushi",
+    thisWeek: "Shu hafta",
+    weekHint: "test · suhbat",
+    nobody: "Hali hech kim qo'shilmadi. O'quvchilarga sinf kodini bering: ",
+    rating: "Reyting jadvali",
+    ratingAll: "Jami XP bo'yicha — butun davr.",
+    ratingPeriod: (week: boolean) => `${week ? "Oxirgi 7" : "Oxirgi 30"} kunda sinovlardan olingan XP. Bu davrda XP olmaganlar ro'yxatda yo'q.`,
+    noXpPeriod: "Bu davrda hali hech kim XP olmadi.",
+    levelOf: (n: number) => `${n}-daraja`,
+    activity4: "Sinf faolligi, 4 hafta",
+    activityHint: "Butun sinf bo'yicha testlar va suhbatlar",
+    heroTalks: "Ajdodlar bilan suhbatlar",
+    heroTalksHint: "Sinf eng ko'p gaplashganlar",
+    noTalks: "Hali hech kim ajdodlar bilan gaplashmagan.",
+    talks: (n: number) => `${n} suhbat`,
+    topics: "Mavzular bo'yicha natija",
+    topicsHint: "Eng zaif mavzu birinchi — darsda shuni takrorlang",
+    noQuizzes: "Sinf hali test yechmagan.",
+    topicsHead: ["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija"],
+    cards: "Kartochkalar",
+    table: "Jadval",
+    search: "Ism bo'yicha qidirish",
+    csv: "CSV yuklab olish",
+    sortBy: "Saralash:",
+    sorts: [["week", "Haftalik faollik"], ["xp", "XP"], ["avg", "O'rtacha natija"], ["name", "Ism"]] as [Sort, string][],
+    clickName: "Ism ustiga bosing — batafsil sahifa ochiladi",
+    notFound: "Bunday ism topilmadi.",
+    tableHead: ["O'quvchi", "Daraja", "XP", "Seriya", "7 kunda", "O'rtacha", "Xatosiz", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik", ""],
+    days: (n: number) => `${n} kun`,
+    weekPill: (q: number, c: number) => `${q} test · ${c} suhbat`,
+    remove: "Chiqarish",
+    confirmRemove: (name: string) => `${name} ni sinfdan chiqarasizmi? Progressi saqlanadi.`,
+  },
+  ru: {
+    loading: "Загрузка…",
+    back: "← Классы",
+    classFallback: "Класс",
+    classCode: "Код класса",
+    codeHint: "Ребёнок вводит его на сайте на странице «Мой класс» (/sinfim)",
+    pupils: "Ученики",
+    activeWeek: "Активны на этой неделе",
+    allActive: "Занимались все",
+    idleN: (n: number) => `${n} ${ruPlural(n, "ребёнок", "ребёнка", "детей")} на этой неделе ничего не делали`,
+    avgScore: "Средний результат",
+    avgHint: "Доля верных ответов во всех тестах",
+    thisWeek: "На этой неделе",
+    weekHint: "тесты · беседы",
+    nobody: "Пока никто не присоединился. Дайте ученикам код класса: ",
+    rating: "Рейтинг",
+    ratingAll: "По общему XP — за всё время.",
+    ratingPeriod: (week: boolean) => `XP, набранный в тестах за последние ${week ? 7 : 30} дней. Кто не набрал XP за этот период, в списке нет.`,
+    noXpPeriod: "За этот период никто ещё не набрал XP.",
+    levelOf: (n: number) => `${n}-й уровень`,
+    activity4: "Активность класса, 4 недели",
+    activityHint: "Тесты и беседы всего класса",
+    heroTalks: "Беседы с предками",
+    heroTalksHint: "С кем класс говорил чаще всего",
+    noTalks: "Пока никто не беседовал с предками.",
+    talks: (n: number) => `${n} ${ruPlural(n, "беседа", "беседы", "бесед")}`,
+    topics: "Результат по темам",
+    topicsHint: "Самая слабая тема первой — повторите её на уроке",
+    noQuizzes: "Класс ещё не решал тесты.",
+    topicsHead: ["Тема", "Попытки", "Ученики", "Средний результат"],
+    cards: "Карточки",
+    table: "Таблица",
+    search: "Поиск по имени",
+    csv: "Скачать CSV",
+    sortBy: "Сортировка:",
+    sorts: [["week", "Активность за неделю"], ["xp", "XP"], ["avg", "Средний результат"], ["name", "Имя"]] as [Sort, string][],
+    clickName: "Нажмите на имя — откроется подробная страница",
+    notFound: "Такое имя не найдено.",
+    tableHead: ["Ученик", "Уровень", "XP", "Серия", "За 7 дней", "Средний", "Без ошибок", "Предки", "Фильмы", "Достижения", "Последняя активность", ""],
+    days: (n: number) => `${n} ${ruPlural(n, "день", "дня", "дней")}`,
+    weekPill: (q: number, c: number) => `${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")}`,
+    remove: "Исключить",
+    confirmRemove: (name: string) => `Исключить ${name} из класса? Прогресс сохранится.`,
+  },
+};
 
 /** Natija ulushi uchun yorliq rangi: 50 % dan past — ogohlantirish, 75 % dan yuqori — yaxshi. */
 function scoreTone(pct: number | null): "ok" | "warn" | "dust" {
@@ -33,6 +124,9 @@ function scoreTone(pct: number | null): "ok" | "warn" | "dust" {
  * kulrang belgi bilan.
  */
 export default function SinfPage() {
+  const t = useT(TXT);
+  const periodLabel = useT(PERIOD_LABEL);
+  const { lang } = useLang();
   const { id } = useParams<{ id: string }>();
   const [report, setReport] = useState<ClassReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +150,7 @@ export default function SinfPage() {
   }, [load]);
 
   const remove = async (p: ClassPupil) => {
-    if (!window.confirm(`${pupilName(p)} ni sinfdan chiqarasizmi? Progressi saqlanadi.`)) return;
+    if (!window.confirm(t.confirmRemove(pupilName(p)))) return;
     await teacherApi(`/api/teacher/classes/${id}/pupils/${p.profileId}`, { method: "DELETE" });
     load();
   };
@@ -84,7 +178,7 @@ export default function SinfPage() {
 
   const exportCsv = () => {
     if (!report) return;
-    const blob = new Blob([pupilsCsv(pupils)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([pupilsCsv(pupils, lang)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -95,66 +189,64 @@ export default function SinfPage() {
 
   return (
     <div className="space-y-8">
-      <Link href="/oqituvchi" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">← Sinflar</Link>
+      <Link href="/oqituvchi" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">{t.back}</Link>
 
       {error && <Notice>{error}</Notice>}
-      {!report && !error && <Spinner label="Yuklanmoqda…" />}
+      {!report && !error && <Spinner label={t.loading} />}
 
       {report && (
         <>
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{report.classroom.schoolUz ?? "Sinf"}</p>
+              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{report.classroom.schoolUz ?? t.classFallback}</p>
               <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{report.classroom.nameUz}</h1>
             </div>
             <div className="text-right">
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">Sinf kodi</p>
+              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
               <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{report.classroom.code}</p>
-              <p className="text-[11px] text-dust">Bola saytda «Mening sinfim» (/sinfim) sahifasida kiritadi</p>
+              <p className="text-[11px] text-dust">{t.codeHint}</p>
             </div>
           </header>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label="O'quvchilar" value={all.length} />
+            <StatTile label={t.pupils} value={all.length} />
             <StatTile
-              label="Shu hafta faol"
+              label={t.activeWeek}
               value={`${all.length - idle.length} / ${all.length}`}
               tone="feruza"
-              hint={idle.length === 0 ? "Hamma shug'ullandi" : `${idle.length} ta bola bu hafta hech narsa qilmadi`}
+              hint={idle.length === 0 ? t.allActive : t.idleN(idle.length)}
             />
             <StatTile
-              label="O'rtacha natija"
+              label={t.avgScore}
               value={avg === null ? "—" : `${avg} %`}
               tone={avg !== null && avg < 50 ? "qon" : "zar"}
-              hint="Barcha testlardagi to'g'ri javoblar ulushi"
+              hint={t.avgHint}
             />
-            <StatTile label="Shu hafta" value={`${quizzesWeek} · ${chatsWeek}`} tone="dust" hint="test · suhbat" />
+            <StatTile label={t.thisWeek} value={`${quizzesWeek} · ${chatsWeek}`} tone="dust" hint={t.weekHint} />
           </div>
 
           {all.length === 0 ? (
-            <Empty>{"Hali hech kim qo'shilmadi. O'quvchilarga sinf kodini bering: "}{report.classroom.code}</Empty>
+            <Empty>{t.nobody}{report.classroom.code}</Empty>
           ) : (
             <>
               {/* ===================== Reyting ===================== */}
               <AdminCard
-                title="Reyting jadvali"
+                title={t.rating}
                 action={
                   <div className="flex flex-wrap gap-2">
-                    {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
+                    {PERIODS.map((p) => (
                       <AdminButton key={p} size="sm" variant={period === p ? "zar" : undefined} onClick={() => setPeriod(p)} aria-pressed={period === p}>
-                        {PERIOD_LABEL[p]}
+                        {periodLabel[p]}
                       </AdminButton>
                     ))}
                   </div>
                 }
               >
                 <p className="mb-4 text-[11px] text-dust">
-                  {period === "ALL"
-                    ? "Jami XP bo'yicha — butun davr."
-                    : `${period === "WEEK" ? "Oxirgi 7" : "Oxirgi 30"} kunda sinovlardan olingan XP. Bu davrda XP olmaganlar ro'yxatda yo'q.`}
+                  {period === "ALL" ? t.ratingAll : t.ratingPeriod(period === "WEEK")}
                 </p>
                 {ranked.length === 0 ? (
-                  <Empty>Bu davrda hali hech kim XP olmadi.</Empty>
+                  <Empty>{t.noXpPeriod}</Empty>
                 ) : (
                   <ol className="space-y-2">
                     {ranked.map((p, i) => {
@@ -168,7 +260,7 @@ export default function SinfPage() {
                             <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className="min-w-0 flex-1 truncate font-semibold text-marble underline-offset-4 hover:text-zar-bright hover:underline">
                               {pupilName(p)}
                             </Link>
-                            <span className="hidden text-[11px] text-dust sm:inline">{p.level}-daraja · {p.rankUz}</span>
+                            <span className="hidden text-[11px] text-dust sm:inline">{t.levelOf(p.level)} · {inLang(p.rankRu, p.rankUz, lang)}</span>
                             <span className="text-[11px] text-dust">🔥 {p.streakDays}</span>
                             <span className="w-24 shrink-0 text-right font-display text-base font-bold text-zar-bright">{xp} XP</span>
                           </div>
@@ -180,17 +272,17 @@ export default function SinfPage() {
               </AdminCard>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                <AdminCard title="Sinf faolligi, 4 hafta" action={<span className="text-[11px] text-dust">{"Butun sinf bo'yicha testlar va suhbatlar"}</span>}>
+                <AdminCard title={t.activity4} action={<span className="text-[11px] text-dust">{t.activityHint}</span>}>
                   <WeekBars weeks={report.weeks} />
                 </AdminCard>
 
-                <AdminCard title="Ajdodlar bilan suhbatlar" action={<span className="text-[11px] text-dust">{"Sinf eng ko'p gaplashganlar"}</span>}>
-                  {report.heroes.length === 0 ? <Empty>Hali hech kim ajdodlar bilan gaplashmagan.</Empty> : (
+                <AdminCard title={t.heroTalks} action={<span className="text-[11px] text-dust">{t.heroTalksHint}</span>}>
+                  {report.heroes.length === 0 ? <Empty>{t.noTalks}</Empty> : (
                     <ul className="flex flex-wrap gap-2">
                       {report.heroes.map((h) => (
                         <li key={h.slug ?? h.nameUz} className="rounded-sm border border-zar/25 bg-steel/60 px-3 py-1.5 text-xs">
-                          <span className="font-semibold text-marble">{h.nameUz}</span>
-                          <span className="text-dust"> · {h.conversations} suhbat</span>
+                          <span className="font-semibold text-marble">{inLang(h.nameRu, h.nameUz, lang)}</span>
+                          <span className="text-dust"> · {t.talks(h.conversations)}</span>
                         </li>
                       ))}
                     </ul>
@@ -199,20 +291,20 @@ export default function SinfPage() {
               </div>
 
               {/* ===================== Mavzular ===================== */}
-              <AdminCard title="Mavzular bo'yicha natija" action={<span className="text-[11px] text-dust">Eng zaif mavzu birinchi — darsda shuni takrorlang</span>}>
-                {report.topics.length === 0 ? <Empty>Sinf hali test yechmagan.</Empty> : (
-                  <Table head={["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija"]}>
-                    {report.topics.map((t) => (
-                      <Row key={t.scope}>
-                        <Cell className="font-semibold">{t.label}</Cell>
-                        <Cell className="text-dust">{t.attempts}</Cell>
-                        <Cell className="text-dust">{t.pupils}</Cell>
+              <AdminCard title={t.topics} action={<span className="text-[11px] text-dust">{t.topicsHint}</span>}>
+                {report.topics.length === 0 ? <Empty>{t.noQuizzes}</Empty> : (
+                  <Table head={t.topicsHead}>
+                    {report.topics.map((topic) => (
+                      <Row key={topic.scope}>
+                        <Cell className="font-semibold">{inLang(topic.labelRu, topic.label, lang)}</Cell>
+                        <Cell className="text-dust">{topic.attempts}</Cell>
+                        <Cell className="text-dust">{topic.pupils}</Cell>
                         <Cell>
                           <div className="flex items-center gap-3">
                             <div className="h-2 w-32 rounded-sm bg-steel/70">
-                              <div className={`h-2 rounded-sm ${t.avgScorePct < 50 ? "bg-qon/70" : t.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${t.avgScorePct}%` }} />
+                              <div className={`h-2 rounded-sm ${topic.avgScorePct < 50 ? "bg-qon/70" : topic.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${topic.avgScorePct}%` }} />
                             </div>
-                            <Pill tone={scoreTone(t.avgScorePct)}>{t.avgScorePct} %</Pill>
+                            <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
                           </div>
                         </Cell>
                       </Row>
@@ -223,11 +315,11 @@ export default function SinfPage() {
 
               {/* ===================== O'quvchilar: kartochkalar / jadval ===================== */}
               <AdminCard
-                title="O'quvchilar"
+                title={t.pupils}
                 action={
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="mr-2 inline-flex overflow-hidden rounded-sm border border-zar/30">
-                      {([["cards", "Kartochkalar"], ["table", "Jadval"]] as [View, string][]).map(([v, label]) => (
+                      {([["cards", t.cards], ["table", t.table]] as [View, string][]).map(([v, label]) => (
                         <button
                           key={v}
                           onClick={() => setView(v)}
@@ -243,11 +335,11 @@ export default function SinfPage() {
                     <input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Ism bo'yicha qidirish"
-                      aria-label="Ism bo'yicha qidirish"
+                      placeholder={t.search}
+                      aria-label={t.search}
                       className="w-44 rounded-sm border border-zar/25 bg-steel/70 px-3 py-1.5 text-xs text-parchment outline-none focus:border-zar/70"
                     />
-                    <AdminButton size="sm" onClick={exportCsv}>CSV yuklab olish</AdminButton>
+                    <AdminButton size="sm" onClick={exportCsv}>{t.csv}</AdminButton>
                   </div>
                 }
               >
@@ -256,14 +348,14 @@ export default function SinfPage() {
                 ) : (
                 <>
                 <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] text-dust">Saralash:</span>
-                  {SORTS.map(([s, label]) => (
+                  <span className="text-[11px] text-dust">{t.sortBy}</span>
+                  {t.sorts.map(([s, label]) => (
                     <AdminButton key={s} size="sm" variant={sort === s ? "zar" : undefined} onClick={() => setSort(s)} aria-pressed={sort === s}>{label}</AdminButton>
                   ))}
-                  <span className="ml-auto text-[11px] text-dust">Ism ustiga bosing — batafsil sahifa ochiladi</span>
+                  <span className="ml-auto text-[11px] text-dust">{t.clickName}</span>
                 </div>
-                {pupils.length === 0 ? <Empty>Bunday ism topilmadi.</Empty> : (
-                  <Table head={["O'quvchi", "Daraja", "XP", "Seriya", "7 kunda", "O'rtacha", "Xatosiz", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik", ""]}>
+                {pupils.length === 0 ? <Empty>{t.notFound}</Empty> : (
+                  <Table head={t.tableHead}>
                     {pupils.map((p) => {
                       const off = isIdle(p);
                       return (
@@ -271,20 +363,20 @@ export default function SinfPage() {
                           <Cell className="font-semibold">
                             <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className="text-marble underline-offset-4 hover:text-zar-bright hover:underline">{pupilName(p)}</Link>
                           </Cell>
-                          <Cell className="text-dust">{p.level} · {p.rankUz}</Cell>
+                          <Cell className="text-dust">{p.level} · {inLang(p.rankRu, p.rankUz, lang)}</Cell>
                           <Cell>
                             {p.xp}
                             {p.xpWeek > 0 && <span className="ml-1 text-[11px] text-feruza-bright">+{p.xpWeek}</span>}
                           </Cell>
-                          <Cell className="text-dust">{p.streakDays} kun</Cell>
-                          <Cell><Pill tone={off ? "dust" : "ok"}>{p.quizzesWeek} test · {p.chatsWeek} suhbat</Pill></Cell>
+                          <Cell className="text-dust">{t.days(p.streakDays)}</Cell>
+                          <Cell><Pill tone={off ? "dust" : "ok"}>{t.weekPill(p.quizzesWeek, p.chatsWeek)}</Pill></Cell>
                           <Cell>{p.avgScorePct === null ? <span className="text-dust">—</span> : <Pill tone={scoreTone(p.avgScorePct)}>{p.avgScorePct} %</Pill>}</Cell>
                           <Cell className="text-dust">{p.perfectQuizzes} / {p.quizzesTotal}</Cell>
                           <Cell className="text-dust">{p.heroesTalked}</Cell>
                           <Cell className="text-dust">{p.filmsCompleted}</Cell>
                           <Cell className="text-dust">{p.achievementsEarned} / {p.achievementsTotal}</Cell>
-                          <Cell className="text-[11px] text-dust">{fmtDate(p.lastActiveDate)}</Cell>
-                          <Cell className="text-right"><AdminButton size="sm" onClick={() => remove(p)}>Chiqarish</AdminButton></Cell>
+                          <Cell className="text-[11px] text-dust">{fmtDate(p.lastActiveDate, lang)}</Cell>
+                          <Cell className="text-right"><AdminButton size="sm" onClick={() => remove(p)}>{t.remove}</AdminButton></Cell>
                         </Row>
                       );
                     })}

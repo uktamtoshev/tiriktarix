@@ -24,10 +24,12 @@ class FactCardRetrievalEngineTest {
 
     static final String NO_FACT = "Bu haqda tarix sukut saqlaydi";
     static final String OFF_TOPIC = "Iltimos, men haqimda savol ber";
+    static final String NO_FACT_RU = "Об этом история умалчивает";
+    static final String OFF_TOPIC_RU = "Пожалуйста, спроси меня обо мне";
 
     static AppProperties properties() {
         return new AppProperties(null,
-                new AppProperties.Chat(NO_FACT, OFF_TOPIC, "claude-opus-5"),
+                new AppProperties.Chat(NO_FACT, OFF_TOPIC, NO_FACT_RU, OFF_TOPIC_RU, "claude-opus-5"),
                 null, null, null, null, null);
     }
 
@@ -37,6 +39,20 @@ class FactCardRetrievalEngineTest {
         h.setDeathYear(deathYear);
         h.setOnTopicKeywords(List.of(onTopic));
         return h;
+    }
+
+    static Hero russianHero() {
+        Hero h = hero("Amir Temur", 1405, "temur");
+        h.setNameRu("Амир Темур");
+        return h;
+    }
+
+    /** Ruscha mavzu va savoli ham bor kartochka (bazadagi V108 ustunlari). */
+    static FactCard ruCard(String topicUz, String factUz, String topicRu, String questionRu, String... keywords) {
+        FactCard c = card(topicUz, factUz, keywords);
+        c.setTopicRu(topicRu);
+        c.setQuestionRu(questionRu);
+        return c;
     }
 
     static FactCard card(String topicUz, String factUz, String... keywords) {
@@ -149,5 +165,82 @@ class FactCardRetrievalEngineTest {
         DialogueAnswer answer = engineWith().answer(hero("Shiroq", null, "shiroq"), "Kim eding?");
 
         assertEquals(ChatMessage.RefusalType.NO_FACT, answer.refusalType());
+    }
+
+    // ==================== Ruscha savol (V335) ====================
+
+    /** Taklif tugmasi ruscha mavzuning o'zini yuboradi — o'z kartochkasini topishi shart. */
+    @Test
+    void russianTopicFindsItsOwnCard() {
+        FactCard birth = ruCard("Tug'ilishi", "Keshda tug'ilganman.", "Рождение",
+                "Когда и где родился Амир Темур?", "tugil", "kesh");
+        FactCard wars = ruCard("Harbiy yurishlar", "Ko'p yurish qildim.", "Военные походы",
+                "Какие военные походы совершил Амир Темур?", "jang", "yurish");
+        DialogueAnswer answer = engineWith(birth, wars).answer(russianHero(), "Военные походы");
+
+        assertEquals(ChatMessage.RefusalType.NONE, answer.refusalType());
+        assertEquals(wars, answer.usedFact());
+    }
+
+    /** So'zning boshqa shakli («походах», «основал») ham o'zak bilan topiladi. */
+    @Test
+    void russianQuestionMatchesByWordStem() {
+        FactCard state = ruCard("Davlat", "1370 yilda davlat tuzdim.", "Основание государства",
+                "В каком году Амир Темур основал государство?", "davlat", "1370");
+        FactCard wars = ruCard("Harbiy yurishlar", "Ko'p yurish qildim.", "Военные походы",
+                "Какие военные походы совершил Амир Темур?", "jang", "yurish");
+        DialogueAnswer answer = engineWith(state, wars)
+                .answer(russianHero(), "Расскажи о своих походах в Индию");
+
+        assertEquals(wars, answer.usedFact());
+    }
+
+    /**
+     * Ajdod nomi har bir ruscha savolda bor — u kartochkani tanlamasligi kerak:
+     * ism aytilgan, lekin javobi yo'q savol halol sukut bilan tugaydi.
+     */
+    @Test
+    void heroNameAloneDoesNotPickACard() {
+        FactCard birth = ruCard("Tug'ilishi", "Keshda tug'ilganman.", "Рождение",
+                "Когда и где родился Амир Темур?", "tugil");
+        FactCard wars = ruCard("Harbiy yurishlar", "Ko'p yurish qildim.", "Военные походы",
+                "Какие военные походы совершил Амир Темур?", "jang");
+        DialogueAnswer answer = engineWith(birth, wars)
+                .answer(russianHero(), "Амир Темур, сколько книг ты прочитал?");
+
+        assertEquals(ChatMessage.RefusalType.NO_FACT, answer.refusalType());
+        assertNull(answer.usedFact());
+    }
+
+    /** Ism kelishikda («Темура», «Темуре») ham kartochkani tanlamaydi. */
+    @Test
+    void heroNameInAnotherCaseDoesNotPickACard() {
+        FactCard code = ruCard("Tuzuklar", "Tuzuklarimni yozdim.", "«Уложение Темура»",
+                "Что за труд «Уложение Темура» и о чём в нём говорится?", "tuzuk");
+        FactCard build = ruCard("Bunyodkorlik", "Ko'p bino qurdirdim.", "Созидание",
+                "Какие здания были построены при Амире Темуре?", "bino");
+        DialogueAnswer answer = engineWith(code, build)
+                .answer(russianHero(), "Амир Темур, сколько книг ты прочитал?");
+
+        assertEquals(ChatMessage.RefusalType.NO_FACT, answer.refusalType());
+        assertNull(answer.usedFact());
+    }
+
+    @Test
+    void russianOffTopicQuestionIsSentBack() {
+        FactCard wars = ruCard("Harbiy yurishlar", "Ko'p yurish qildim.", "Военные походы",
+                "Какие военные походы совершил Амир Темур?", "jang");
+        DialogueAnswer answer = engineWith(wars).answer(russianHero(), "Есть рецепт пиццы?");
+
+        assertEquals(ChatMessage.RefusalType.OFF_TOPIC, answer.refusalType());
+    }
+
+    @Test
+    void stemCutsRussianEndings() {
+        assertEquals("поход", FactCardRetrievalEngine.stem("походы"));
+        assertEquals("основа", FactCardRetrievalEngine.stem("основание"));
+        assertEquals("государс", FactCardRetrievalEngine.stem("государства"));
+        assertEquals("семь", FactCardRetrievalEngine.stem("семья"));
+        assertEquals("дети", FactCardRetrievalEngine.stem("дети"));
     }
 }

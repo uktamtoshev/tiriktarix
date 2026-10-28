@@ -115,11 +115,11 @@ export default function LibraryPage() {
 
   // «Batafsil» havolasi uchun — slug/kod bo'yicha qidiruv
   const heroLookup = useMemo(
-    () => new Map(heroes.map((h) => [h.id, { slug: h.slug, nameUz: h.nameUz }])),
+    () => new Map(heroes.map((h) => [h.id, { slug: h.slug, nameUz: h.nameUz, nameRu: h.nameRu }])),
     [heroes],
   );
   const eraLookup = useMemo(
-    () => new Map(eras.map((e) => [e.id, { code: e.code, nameUz: e.nameUz }])),
+    () => new Map(eras.map((e) => [e.id, { code: e.code, nameUz: e.nameUz, nameRu: e.nameRu }])),
     [eras],
   );
 
@@ -150,10 +150,15 @@ export default function LibraryPage() {
     oyna boshidan ochiladi.
   */
   const PAGE = 40;
-  const [limit, setLimit] = useState(PAGE);
-  useEffect(() => {
-    setLimit(PAGE);
-  }, [filter]);
+  /*
+    Filtr almashganda oyna boshidan ochilishi RENDER vaqtida hal qilinadi
+    (EraBackdrop.tsx dagi kabi «oldingi renderdan ma'lumot saqlash» usuli) —
+    effekt ichida sinxron setState emas: eski filtr bilan chizilgan «dum»
+    bir kadr ham ko'rinmaydi.
+  */
+  const [paging, setPaging] = useState({ filter, limit: PAGE });
+  if (paging.filter !== filter) setPaging({ filter, limit: PAGE });
+  const limit = paging.filter === filter ? paging.limit : PAGE;
 
   const visible = cards.filter((c) => {
     if (filter === "all") return true;
@@ -284,7 +289,9 @@ export default function LibraryPage() {
                     detailUz={text.detail}
                     source={c.source}
                     loadDetail={() =>
-                      api<FactCard>(`/api/library/factcards/${c.id}`).then((full) => full.detailUz ?? "")
+                      api<FactCard>(`/api/library/factcards/${c.id}`).then(
+                        (full) => factCard(full, lang).detail ?? "",
+                      )
                     }
                   />
                 </div>
@@ -302,7 +309,7 @@ export default function LibraryPage() {
 
       {visible.length > limit && !flashcards && (
         <div className="flex justify-center pt-2">
-          <Button variant="steel" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+          <Button variant="steel" size="sm" onClick={() => setPaging((p) => ({ ...p, limit: p.limit + PAGE }))}>
             {t.showMore(visible.length - limit)}
           </Button>
         </div>

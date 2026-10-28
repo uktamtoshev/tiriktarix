@@ -59,6 +59,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     images: [{ url: "/logo/tirik-tarix-og.png", width: 1200, height: 630, alt: "Tirik tarix" }],
     locale: "uz_UZ",
+    alternateLocale: ["ru_RU"],
     type: "website",
   },
   twitter: {
