@@ -6,8 +6,10 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,9 @@ import uz.tiriktarix.profile.ProfileService;
 @Service
 public class QuizService {
 
+    /** Bitta submit dagi javoblarning yuqori chegarasi (haqiqiy sinovlar 10 tagacha). */
+    public static final int MAX_ANSWERS = 50;
+
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     public record QuestionDto(Long id, String questionUz, List<String> options,
@@ -38,7 +43,11 @@ public class QuizService {
         }
     }
 
-    public record AnswerItem(Long questionId, int chosenIndex) {
+    /**
+     * Bitta javob. {@code hintUsed} ixtiyoriy (B22 maslahat uchun): eski mijoz
+     * uni yubormaydi — Jackson null beradi, yozuvda false bo'ladi.
+     */
+    public record AnswerItem(Long questionId, int chosenIndex, Boolean hintUsed) {
     }
 
     /**
@@ -84,8 +93,11 @@ public class QuizService {
                                List<AvatarService.UnlockedItem> newlyUnlocked) {
     }
 
-    /** Sinov turi: scope satri qaysi pulga tegishliligini aniqlaydi. */
-    private sealed interface Scope {
+    /**
+     * Sinov turi: scope satri qaysi pulga tegishliligini aniqlaydi.
+     * Paket ichida ochiq — {@link #sourceOf(Scope)} sinovdan o'tkaziladi.
+     */
+    sealed interface Scope {
         record Riddle() implements Scope {
         }
 
@@ -101,6 +113,7 @@ public class QuizService {
 
     private final QuizQuestionRepository questionRepository;
     private final QuizResultRepository resultRepository;
+    private final QuizAnswerRepository answerRepository;
     private final HeroRepository heroRepository;
     private final EraRepository eraRepository;
     private final FilmRepository filmRepository;
@@ -111,6 +124,7 @@ public class QuizService {
 
     public QuizService(QuizQuestionRepository questionRepository,
                        QuizResultRepository resultRepository,
+                       QuizAnswerRepository answerRepository,
                        HeroRepository heroRepository,
                        EraRepository eraRepository,
                        FilmRepository filmRepository,
@@ -120,6 +134,7 @@ public class QuizService {
                        AppProperties properties) {
         this.questionRepository = questionRepository;
         this.resultRepository = resultRepository;
+        this.answerRepository = answerRepository;
         this.heroRepository = heroRepository;
         this.eraRepository = eraRepository;
         this.filmRepository = filmRepository;
@@ -272,8 +287,26 @@ public class QuizService {
         if (answers == null || answers.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Javoblar bo'sh");
         }
+        // Bitta so'rovda har bir javob bitta DB qatori: yuqori chegara va takrorlarsiz
+        // (aks holda 100 000 ta bir xil javob ball/XP ni shishiradi va jadvalni to'ldiradi).
+        if (answers.size() > MAX_ANSWERS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Bir sinovda " + MAX_ANSWERS + " tadan ko'p javob bo'lmaydi");
+        }
+        Set<Long> seenQuestions = new HashSet<>();
+        for (AnswerItem answer : answers) {
+            if (answer == null || answer.questionId() == null || !seenQuestions.add(answer.questionId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Savol takrorlangan yoki bo'sh");
+            }
+        }
         Scope target = resolveScope(scope);
+        // Kunlik topishmoq — bitta savol; undan ko'p javob bank bo'ylab XP yig'ish yo'li bo'lardi
+        if (target instanceof Scope.Riddle && answers.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topishmoqda bitta savol bor");
+        }
         List<AnswerReview> reviews = new ArrayList<>();
+        // reviews bilan parallel: shu javobda maslahat ishlatilganmi (B22 uchun)
+        List<Boolean> hints = new ArrayList<>();
         int score = 0;
         for (AnswerItem answer : answers) {
             QuizQuestion question = questionRepository.findById(answer.questionId())
@@ -292,6 +325,7 @@ public class QuizService {
             reviews.add(new AnswerReview(question.getId(), answer.chosenIndex(),
                     question.getCorrectIndex(), correct, question.getExplanationUz(),
                     question.getExplanationRu()));
+            hints.add(Boolean.TRUE.equals(answer.hintUsed()));
         }
 
         LearnerProfile before = profileService.getOrCreate(clientId);
@@ -312,9 +346,19 @@ public class QuizService {
         var statsBefore = avatarService.statsOf(before);
         LearnerProfile profile = profileService.recordActivity(clientId, xpEarned);
         // Yangi natija kvest ko'rsatkichlariga darhol qo'shilishi uchun flush qilamiz
-        resultRepository.saveAndFlush(
-                new QuizResult(profile.getId(), storedScope(scope, target, difficulty),
-                        score, answers.size(), xpEarned));
+        String stored = storedScope(scope, target, difficulty);
+        QuizResult result = resultRepository.saveAndFlush(
+                new QuizResult(profile.getId(), stored, score, answers.size(), xpEarned));
+        // Savollar bo'yicha javoblar (V335) — xatolar daftari uchun TO'LIQ tarix,
+        // shuning uchun qayta urinishlar ham yoziladi.
+        String source = sourceOf(target);
+        List<QuizAnswer> perQuestion = new ArrayList<>(reviews.size());
+        for (int i = 0; i < reviews.size(); i++) {
+            AnswerReview review = reviews.get(i);
+            perQuestion.add(new QuizAnswer(result.getId(), profile.getId(), review.questionId(),
+                    stored, source, review.chosenIndex(), review.correct(), hints.get(i)));
+        }
+        answerRepository.saveAll(perQuestion);
         if (xpEarned > 0 && target instanceof Scope.FilmScope f) {
             filmWatchService.markQuizXpAwarded(profile.getId(), f.film().getId());
         }
@@ -392,6 +436,17 @@ public class QuizService {
         }
         // Davr va qahramon testlari — qiyinlik darajasi bo'yicha bandli jadval
         return difficulty.xpFor(score, total);
+    }
+
+    /** Javob manbasi (quiz_answers.source): topishmoq → RIDDLE, film → FILM, qolgani → QUIZ. */
+    static String sourceOf(Scope target) {
+        if (target instanceof Scope.Riddle) {
+            return QuizAnswer.SOURCE_RIDDLE;
+        }
+        if (target instanceof Scope.FilmScope) {
+            return QuizAnswer.SOURCE_FILM;
+        }
+        return QuizAnswer.SOURCE_QUIZ;
     }
 
     private String storedScope(String scope, Scope target, Difficulty difficulty) {

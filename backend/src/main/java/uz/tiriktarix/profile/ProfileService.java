@@ -2,6 +2,7 @@ package uz.tiriktarix.profile;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,12 @@ public class ProfileService {
     public LearnerProfile getOrCreate(String clientId) {
         return repository.findByClientId(clientId)
                 .orElseGet(() -> repository.save(new LearnerProfile(clientId)));
+    }
+
+    /** Profil bor bo'lsa — qaytaradi, yo'q bo'lsa YARATMAYDI (faqat o'qiydigan so'rovlar uchun). */
+    @Transactional(readOnly = true)
+    public Optional<LearnerProfile> find(String clientId) {
+        return repository.findByClientId(clientId);
     }
 
     /** Bellashuv reytingi. Profil hali bo'lmasa — boshlang'ich 1000 bilan yaratiladi. */

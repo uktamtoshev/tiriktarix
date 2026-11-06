@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +22,8 @@ import uz.tiriktarix.quiz.QuizService.SubmitResult;
 public class QuizController {
 
     public record SubmitRequest(@NotBlank String clientId, @NotBlank String scope,
-                                Difficulty difficulty, @NotEmpty List<AnswerItem> answers) {
+                                Difficulty difficulty,
+                                @NotEmpty @Size(max = QuizService.MAX_ANSWERS) List<AnswerItem> answers) {
 
         Difficulty difficultyOrDefault() {
             return difficulty == null ? Difficulty.EASY : difficulty;

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { API_URL, AuthResponse, saveSession } from "@/lib/api";
+import { adoptSiteSession } from "@/lib/teacher";
 import { armWelcome } from "@/components/WelcomeCinematic";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -24,6 +25,10 @@ const TXT = {
     busy: "Подождите…",
     signIn: "Войти",
     toAdmin: "Перейти в админ-панель",
+    teacherTitle: "Вы вошли учительским аккаунтом",
+    teacherHint: "Классы и отчёты — в панели учителя.",
+    toPanel: "Перейти в панель",
+    staySite: "Остаться на сайте",
   },
   uz: {
     badCredentials: "Taxallus yoki parol noto'g'ri",
@@ -37,6 +42,10 @@ const TXT = {
     busy: "Kutib turing…",
     signIn: "Kirish",
     toAdmin: "Boshqaruv paneliga o'tish",
+    teacherTitle: "Siz o'qituvchi hisobi bilan kirdingiz",
+    teacherHint: "Sinflar va hisobotlar o'qituvchi panelida.",
+    toPanel: "Panelga o'tish",
+    staySite: "Saytda qolish",
   },
   uk: {
     badCredentials: "Невірний псевдонім або пароль",
@@ -50,6 +59,10 @@ const TXT = {
     busy: "Зачекайте…",
     signIn: "Увійти",
     toAdmin: "Перейти в адмінпанель",
+    teacherTitle: "Ви увійшли вчительським акаунтом",
+    teacherHint: "Класи та звіти — у панелі вчителя.",
+    toPanel: "Перейти в панель",
+    staySite: "Залишитися на сайті",
   },
 };
 
@@ -66,6 +79,12 @@ export default function LoginPage() {
    */
   const [adminHint, setAdminHint] = useState(false);
   const [busy, setBusy] = useState(false);
+  /**
+   * O'qituvchi (yoki admin) saytga kirdi — profilga darhol yuborilmaydi:
+   * avval panelga o'tish taklif qilinadi (B51). Token saqlab bo'lingan,
+   * shuning uchun «Saytda qolish» ham oddiy kirish kabi davom etadi.
+   */
+  const [teacherOffer, setTeacherOffer] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,6 +108,18 @@ export default function LoginPage() {
       const auth = body as AuthResponse;
       // clientId ham saqlanadi — shu sabab boshqa qurilmada progress tiklanadi
       saveSession(auth.token!, auth.clientId, auth.role);
+      if (auth.role === "TEACHER" || auth.role === "ADMIN") {
+        setTeacherOffer(true);
+        return;
+      }
+      // O'qituvchi yaratgan bola (B53): taxallus hali tanlanmagan — avval shuni
+      // tanlaydi (kinematik kirish o'sha sahifada ishga tushadi). Belgi — bo'sh
+      // displayName: o'zi ro'yxatdan o'tgan bola maskotsiz bo'lishi mumkin va
+      // maskotni keyin /profil da tanlaydi, uni bu yerga qaytarmaymiz.
+      if (auth.role === "USER" && !auth.profile?.displayName) {
+        router.push("/birinchi-kirish");
+        return;
+      }
       // Kirishdan keyin bir martalik kinematik kirish (WelcomeCinematic)
       armWelcome();
       router.push("/profil");
@@ -97,6 +128,40 @@ export default function LoginPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Panelga: sayt sessiyasi qarz olinadi, panel login formasiz ochiladi. */
+  function goToPanel() {
+    adoptSiteSession();
+    router.push("/oqituvchi");
+  }
+
+  /** Saytda qolish — oddiy kirish kabi: kinematik kirish va profil. */
+  function stayOnSite() {
+    armWelcome();
+    router.push("/profil");
+  }
+
+  if (teacherOffer) {
+    return (
+      <div className="mx-auto max-w-xl space-y-10">
+        <Logo size="xl" className="mx-auto" />
+        <Panel corners girih className="tt-reveal p-7 text-center sm:p-9">
+          <h2 role="status" className="font-display text-lg font-bold uppercase tracking-[0.12em] text-marble sm:text-xl">
+            {t.teacherTitle}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-dust">{t.teacherHint}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Button variant="zar" size="md" onClick={goToPanel} autoFocus>
+              {t.toPanel}
+            </Button>
+            <Button variant="steel" size="md" onClick={stayOnSite}>
+              {t.staySite}
+            </Button>
+          </div>
+        </Panel>
+      </div>
+    );
   }
 
   return (

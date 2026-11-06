@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { getTeacherName, getTeacherToken, teacherApi, TeacherApiError, teacherLogout } from "@/lib/teacher";
+import { adoptSiteSession, fetchTeacherName, getTeacherName, getTeacherToken, teacherApi, TeacherApiError, teacherSignOut } from "@/lib/teacher";
 import { useT } from "@/lib/lang";
 import Logo from "@/components/ui/Logo";
 import LangSwitch from "@/components/ui/LangSwitch";
@@ -36,18 +36,28 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isLogin) return;
     if (!getTeacherToken()) {
-      router.replace("/oqituvchi/kirish");
-      return;
+      // Panel tokeni yo'q, lekin saytga o'qituvchi/admin hisobi bilan
+      // kirilgan — o'sha sessiya qarz olinadi, login formasi ko'rsatilmaydi (B51).
+      if (!adoptSiteSession()) {
+        router.replace("/oqituvchi/kirish");
+        return;
+      }
+      // Ism alohida so'raladi; ADMIN da profil yo'q — bo'sh qoladi
+      fetchTeacherName().then((n) => {
+        if (n) setName(n);
+      });
     }
     // Token bor — hali yaroqlimi? Sinflar ro'yxati eng arzon tekshiruv.
     teacherApi("/api/teacher/classes")
       .then(() => {
-        setName(getTeacherName());
+        setName(getTeacherName() || "");
         setReady(true);
       })
       .catch((e) => {
         if (e instanceof TeacherApiError && e.unauthorized) {
-          teacherLogout();
+          // Yaroqsiz token qarz olingan bo'lsa, sayt sessiyasi ham yopiladi —
+          // aks holda /oqituvchi/kirish uni qayta qarz olib, sikl bo'lardi
+          teacherSignOut();
           router.replace("/oqituvchi/kirish");
         } else {
           setReady(true);
@@ -59,7 +69,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   if (!ready) return <div className="grid min-h-screen place-items-center"><Spinner label={t.loading} /></div>;
 
   const signOut = () => {
-    teacherLogout();
+    teacherSignOut();
     router.replace("/oqituvchi/kirish");
   };
 

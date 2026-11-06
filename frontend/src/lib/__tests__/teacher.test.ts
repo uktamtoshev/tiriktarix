@@ -1,6 +1,94 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { ClassPupil } from "@/lib/api";
-import { classAverage, isIdle, pupilsCsv, rankPupils } from "@/lib/teacher";
+import { logout, saveSession } from "@/lib/api";
+import { adoptSiteSession, classAverage, getTeacherToken, isIdle, loginCardText, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
+
+const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
+
+/**
+ * Sayt sessiyasini panelga qarz olish (B51). getToken/getRole jsdom
+ * localStorage dan o'qiydi — mock kerak emas, saveSession orqali to'ldiriladi.
+ */
+describe("adoptSiteSession", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("sayt tokeni bo'lmasa — false, panel tokeni yozilmaydi", () => {
+    expect(adoptSiteSession()).toBe(false);
+    expect(getTeacherToken()).toBeNull();
+  });
+
+  it("USER rolida — false: bola paneliga yo'l yo'q", () => {
+    saveSession("site-jwt", "c1", "USER");
+    expect(adoptSiteSession()).toBe(false);
+    expect(getTeacherToken()).toBeNull();
+  });
+
+  it("TEACHER rolida — true va panel tokeni sayt tokeniga teng", () => {
+    saveSession("site-jwt", "c1", "TEACHER");
+    expect(adoptSiteSession()).toBe(true);
+    expect(window.localStorage.getItem(TEACHER_TOKEN_KEY)).toBe("site-jwt");
+  });
+
+  it("ADMIN rolida ham qarz olinadi", () => {
+    saveSession("admin-jwt", "c1", "ADMIN");
+    expect(adoptSiteSession()).toBe(true);
+    expect(getTeacherToken()).toBe("admin-jwt");
+  });
+
+  it("panel tokeni allaqachon bor — false, qiymat ustidan yozilmaydi", () => {
+    window.localStorage.setItem(TEACHER_TOKEN_KEY, "own-jwt");
+    saveSession("site-jwt", "c1", "TEACHER");
+    expect(adoptSiteSession()).toBe(false);
+    expect(getTeacherToken()).toBe("own-jwt");
+  });
+
+  it("paneldan chiqish sayt sessiyasiga tegmaydi", () => {
+    saveSession("site-jwt", "c1", "TEACHER");
+    adoptSiteSession();
+    teacherLogout();
+    expect(getTeacherToken()).toBeNull();
+    expect(window.localStorage.getItem("tirik-tarix-token")).toBe("site-jwt");
+  });
+
+  it("teacherSignOut: qarz olingan token — sayt sessiyasi ham yopiladi, qayta qarz olinmaydi", () => {
+    saveSession("site-jwt", "c1", "TEACHER");
+    adoptSiteSession();
+    teacherSignOut();
+    expect(getTeacherToken()).toBeNull();
+    expect(window.localStorage.getItem("tirik-tarix-token")).toBeNull();
+    // /oqituvchi/kirish ochilganda adoptSiteSession hech narsa topolmaydi
+    expect(adoptSiteSession()).toBe(false);
+  });
+
+  it("teacherSignOut: alohida kirilgan panel tokeni — saytdagi sessiyaga tegilmaydi", () => {
+    window.localStorage.setItem(TEACHER_TOKEN_KEY, "own-jwt");
+    saveSession("site-jwt", "c1", "TEACHER");
+    teacherSignOut();
+    expect(getTeacherToken()).toBeNull();
+    expect(window.localStorage.getItem("tirik-tarix-token")).toBe("site-jwt");
+  });
+
+  it("saytdan chiqish (logout): qarz olingan panel tokeni va tugallanmagan sinovlar o'chadi", () => {
+    saveSession("site-jwt", "c1", "TEACHER");
+    adoptSiteSession();
+    window.localStorage.setItem("tirik-tarix-teacher-name", "Aziza");
+    window.localStorage.setItem("tirik-quiz:c1:era:a:EASY", "{}");
+    logout();
+    expect(getTeacherToken()).toBeNull();
+    expect(window.localStorage.getItem("tirik-tarix-teacher-name")).toBeNull();
+    expect(window.localStorage.getItem("tirik-quiz:c1:era:a:EASY")).toBeNull();
+    expect(window.localStorage.getItem("tirik-tarix-token")).toBeNull();
+  });
+
+  it("saytdan chiqish: alohida panel sessiyasi (boshqa token) saqlanadi", () => {
+    window.localStorage.setItem(TEACHER_TOKEN_KEY, "own-jwt");
+    saveSession("site-jwt", "c1", "USER");
+    logout();
+    expect(getTeacherToken()).toBe("own-jwt");
+  });
+});
 
 function pupil(over: Partial<ClassPupil> = {}): ClassPupil {
   return {
@@ -73,5 +161,77 @@ describe("Sinf ko'rsatkichlari", () => {
     expect(lines[1]).toContain('"Ali ""Sher"""');
     // O'rtacha yo'q — bo'sh katak, «null» yozilmaydi
     expect(lines[1]).not.toContain("null");
+  });
+});
+
+/** O'quvchilar ro'yxatini tahlil qilish (B53). */
+describe("parsePupilLines", () => {
+  it("bo'sh joy, vergul va nuqta-vergul ajratuvchi — hammasi ok", () => {
+    const { ok, bad } = parsePupilLines("Ali Valiyev\nAli, Valiyev\nAli;Valiyev\nAli ; Valiyev");
+    expect(bad).toEqual([]);
+    expect(ok).toHaveLength(4);
+    ok.forEach((p, i) => expect(p).toEqual({ firstName: "Ali", lastName: "Valiyev", line: i + 1 }));
+  });
+
+  it("bo'sh qatorlar o'tkazib yuboriladi, qator raqami asl matndagidek", () => {
+    const { ok, bad } = parsePupilLines("\n  \nAli Valiyev\n\nMadina\n");
+    expect(ok).toHaveLength(1);
+    expect(ok[0].line).toBe(3);
+    expect(bad).toEqual([{ line: 5, text: "Madina" }]);
+  });
+
+  it("bir so'zli qator bad ga tushadi", () => {
+    const { ok, bad } = parsePupilLines("Ali Valiyev\nSardor\nMadina Karimova");
+    expect(ok.map((p) => p.firstName)).toEqual(["Ali", "Madina"]);
+    expect(bad).toEqual([{ line: 2, text: "Sardor" }]);
+  });
+
+  it("uch so'zli ism: birinchi so'z — ism, qolgani — familiya", () => {
+    const { ok } = parsePupilLines("Ali Valiyev Karimovich");
+    expect(ok).toEqual([{ firstName: "Ali", lastName: "Valiyev Karimovich", line: 1 }]);
+  });
+
+  it("boshidagi raqamlash va Windows qator oxiri tashlanadi", () => {
+    const { ok } = parsePupilLines("1. Ali Valiyev\r\n2) Madina Karimova\r\n");
+    expect(ok).toEqual([
+      { firstName: "Ali", lastName: "Valiyev", line: 1 },
+      { firstName: "Madina", lastName: "Karimova", line: 2 },
+    ]);
+  });
+
+  it("bo'sh matn — hech narsa", () => {
+    expect(parsePupilLines("")).toEqual({ ok: [], bad: [] });
+  });
+});
+
+describe("previewUsername va loginCardText", () => {
+  it("lotin va kirill ismdan login", () => {
+    expect(previewUsername("Ali", "Valiyev")).toBe("ali_valiyev");
+    expect(previewUsername("Ғозал", "Ўринова")).toBe("gozal_orinova");
+    expect(previewUsername("Muhammadrasulxon", "Abdurahmonov").length).toBe(20);
+  });
+
+  it("nusxa matnida login, parol va sinf kodi bor", () => {
+    const text = loginCardText(
+      { profileId: 1, firstName: "Ali", lastName: "Valiyev", username: "ali_valiyev", password: "kamotu" },
+      "K7M3PX",
+      "ru",
+    );
+    expect(text).toContain("Логин: ali_valiyev");
+    expect(text).toContain("Пароль: kamotu");
+    expect(text).toContain("Код класса: K7M3PX");
+    expect(text).toContain("tiriktarix.uz");
+  });
+});
+
+describe("remainingText", () => {
+  it("faqat o'tkazib yuborilgan va yaroqsiz qatorlar qoladi, bo'sh qatorlar tushadi", () => {
+    const text = "Ali Valiyev\n\nSardor\nMadina Karimova\nAli Valiyev";
+    // 5-qator takror deb o'tkazib yuborilgan, 3-qator yaroqsiz (bir so'z)
+    expect(remainingText(text, [5], [3])).toBe("Sardor\nAli Valiyev");
+  });
+
+  it("hammasi yaratilgan bo'lsa — bo'sh matn", () => {
+    expect(remainingText("Ali Valiyev\nMadina Karimova", [], [])).toBe("");
   });
 });

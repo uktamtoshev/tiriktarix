@@ -1,5 +1,7 @@
 // Tirik tarix backend API mijozi.
 
+import { clearAllQuizzes } from "@/lib/quizStorage";
+
 // Docker sborkasida NEXT_PUBLIC_API_URL berilmaydi, shuning uchun standart
 // qiymat — ishlab chiqarish manzili: aks holda brauzer har bir foydalanuvchi
 // kompyuteridagi localhost:8080 ga urinib ko'rardi. Lokal ishlash uchun
@@ -276,6 +278,37 @@ export type ProfileStats = {
   heroesTalked: number;
   achievements: Achievement[];
 };
+
+// ===================== Katalog kartalaridagi progress =====================
+
+/** Davr bo'yicha eng yaxshi natija (ulush bo'yicha) va urinishlar soni. */
+export type EraProgress = {
+  best: number;
+  total: number;
+  difficulty: QuizDifficulty;
+  attempts: number;
+};
+
+/** Ajdod bo'yicha: suhbat bo'lganmi va mini-testdagi eng yaxshi natija (test bo'lmasa — null). */
+export type HeroProgress = {
+  talked: boolean;
+  quizBest: number | null;
+  quizTotal: number | null;
+  attempts: number;
+};
+
+/** GET /api/profile/{clientId}/progress-summary — kalitlar: davr kodi va ajdod slug i. */
+export type ProgressSummary = {
+  eras: Record<string, EraProgress>;
+  heroes: Record<string, HeroProgress>;
+  /** To'liq ko'rilgan filmlar id si. */
+  films: number[];
+};
+
+/** Hisobga bog'langan profilni faqat egasi o'qiydi — token bo'lsa yuboriladi (authApi). */
+export function fetchProgressSummary(): Promise<ProgressSummary> {
+  return authApi<ProgressSummary>(`/api/profile/${getClientId()}/progress-summary`);
+}
 
 // ============================== Reyting jadvali ==============================
 
@@ -657,10 +690,26 @@ export function getRole(): Role {
   return r === "TEACHER" || r === "ADMIN" ? r : "USER";
 }
 
-/** Chiqish: token o'chadi, foydalanuvchi o'z clientId si bilan mehmon bo'lib qoladi. */
+/** O'qituvchi paneli sessiyasi kalitlari (lib/teacher.ts ham shularni ishlatadi). */
+export const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
+export const TEACHER_NAME_KEY = "tirik-tarix-teacher-name";
+
+/**
+ * Chiqish: token o'chadi, foydalanuvchi o'z clientId si bilan mehmon bo'lib qoladi.
+ * Panel sayt tokenini «qarz olgan» bo'lsa (B51, adoptSiteSession) uning nusxasi ham
+ * o'chadi — aks holda o'qituvchi chiqqandan keyin ham shu kompyuterdan /oqituvchi
+ * ochiq qolardi. Alohida kirilgan panel sessiyasiga (boshqa token) tegilmaydi.
+ * Tugallanmagan sinovlar ham tozalanadi: umumiy kompyuterda keyingi bola ko'rmasin.
+ */
 export function logout() {
+  const siteToken = localStorage.getItem(TOKEN_KEY);
+  if (siteToken && localStorage.getItem(TEACHER_TOKEN_KEY) === siteToken) {
+    localStorage.removeItem(TEACHER_TOKEN_KEY);
+    localStorage.removeItem(TEACHER_NAME_KEY);
+  }
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(ROLE_KEY);
+  clearAllQuizzes();
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */

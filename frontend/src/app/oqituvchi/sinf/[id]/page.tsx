@@ -17,6 +17,10 @@ type View = "cards" | "table";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
+/** O'quvchilarni ommaviy qo'shish sahifasiga havola (B53) — AdminButton ko'rinishida, lekin haqiqiy <a>. */
+const ADD_PUPILS_LINK =
+  "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-sm border border-zar-bright/60 bg-[linear-gradient(180deg,#f3d98b,#c8a247)] px-4 py-2 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#241c06] transition hover:brightness-110";
+
 const TXT = {
   uz: {
     loading: "Yuklanmoqda…",
@@ -24,6 +28,7 @@ const TXT = {
     classFallback: "Sinf",
     classCode: "Sinf kodi",
     codeHint: "Bola saytda «Mening sinfim» (/sinfim) sahifasida kiritadi",
+    addPupils: "O'quvchilar qo'shish / loginlar",
     pupils: "O'quvchilar",
     activeWeek: "Shu hafta faol",
     allActive: "Hamma shug'ullandi",
@@ -68,6 +73,7 @@ const TXT = {
     classFallback: "Класс",
     classCode: "Код класса",
     codeHint: "Ребёнок вводит его на сайте на странице «Мой класс» (/sinfim)",
+    addPupils: "Добавить учеников / логины",
     pupils: "Ученики",
     activeWeek: "Активны на этой неделе",
     allActive: "Занимались все",
@@ -205,6 +211,7 @@ export default function SinfPage() {
               <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
               <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{report.classroom.code}</p>
               <p className="text-[11px] text-dust">{t.codeHint}</p>
+              <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={`${ADD_PUPILS_LINK} mt-3`}>{t.addPupils}</Link>
             </div>
           </header>
 
@@ -226,7 +233,12 @@ export default function SinfPage() {
           </div>
 
           {all.length === 0 ? (
-            <Empty>{t.nobody}{report.classroom.code}</Empty>
+            <Empty>
+              {t.nobody}{report.classroom.code}
+              <span className="mt-4 block">
+                <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={ADD_PUPILS_LINK}>{t.addPupils}</Link>
+              </span>
+            </Empty>
           ) : (
             <>
               {/* ===================== Reyting ===================== */}

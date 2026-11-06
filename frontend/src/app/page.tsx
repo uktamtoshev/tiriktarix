@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { api, Era, QuizQuestion } from "@/lib/api";
 import QuizRunner from "@/components/QuizRunner";
+import ContinueCard from "@/components/ContinueCard";
 import HeroScene from "@/components/art/HeroScene";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
@@ -314,6 +315,16 @@ export default function Home() {
         </motion.div>
       </section>
 
+      {/* ============================ DAVOM ETISH ============================ */}
+      {/* Kirgan bola oxirgi to'xtagan joyini ko'radi (lib/lastActivity.ts).
+          Mehmonga va yozuv yo'q bo'lsa karta o'zi chizilmaydi — bo'sh bo'lim
+          qoladi, lekin u ko'zga tashlanmaydi. */}
+      <section className="relative">
+        <Container width="wide">
+          <ContinueCard />
+        </Container>
+      </section>
+
       {/* ============================= DARVOZALAR ============================= */}
       <section id="darvozalar" className="relative scroll-mt-24 py-24">
         <Container width="wide">
@@ -347,7 +358,7 @@ export default function Home() {
                 {eras.map((era, i) => (
                   <a
                     key={era.code}
-                    href={`/voqealar?era=${era.code}`}
+                    href={`/voqealar?davr=${era.code}`}
                     className="tt-reveal group relative w-56 shrink-0"
                     style={{ animationDelay: `${i * 70}ms` }}
                   >

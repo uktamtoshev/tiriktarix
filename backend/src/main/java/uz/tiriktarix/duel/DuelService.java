@@ -9,13 +9,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.avatar.AvatarService.AvatarLook;
 import uz.tiriktarix.profile.ProfileService;
+import uz.tiriktarix.quiz.QuizAnswer;
+import uz.tiriktarix.quiz.QuizAnswerRepository;
 import uz.tiriktarix.quiz.QuizService;
+import uz.tiriktarix.quiz.QuizService.AnswerReview;
 import uz.tiriktarix.quiz.QuizService.QuestionDto;
 
 /**
@@ -42,13 +47,16 @@ import uz.tiriktarix.quiz.QuizService.QuestionDto;
  * to'plangan hisobni yengib bo'lmaydi, faqat tengmani hal qiladi.
  *
  * NEGA XOTIRADA, BAZADA EMAS. Bellashuv umri — bir daqiqa. Bu kontent emas,
- * o'tkinchi holat. Faqat NATIJA (reyting) bazaga tushadi.
+ * o'tkinchi holat. Bazaga NATIJA (reyting) va har bir javob (quiz_answers,
+ * V335 — xatolar daftari uchun) tushadi; xona holati esa tushmaydi.
  *
  * XATOGA JAZO YO'Q. Noto'g'ri javobda ball qo'shilmaydi va keyingi savol
  * darhol keladi — bir daqiqalik o'yinda minus ball bolani cho'chitadi.
  */
 @Service
 public class DuelService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DuelService.class);
 
     /** Bir raund — bir daqiqa. */
     public static final int ROUND_SECONDS = 60;
@@ -317,11 +325,14 @@ public class DuelService {
     private final QuizService quizService;
     private final ProfileService profileService;
     private final AvatarService avatarService;
+    private final QuizAnswerRepository answers;
 
-    public DuelService(QuizService quizService, ProfileService profileService, AvatarService avatarService) {
+    public DuelService(QuizService quizService, ProfileService profileService,
+                       AvatarService avatarService, QuizAnswerRepository answers) {
         this.quizService = quizService;
         this.profileService = profileService;
         this.avatarService = avatarService;
+        this.answers = answers;
     }
 
     /** Ustunlik uchun: shu o'yinchining hozirgi daraja va kiyilgan nodir jihozlar soni. */
@@ -589,12 +600,30 @@ public class DuelService {
                     ? side.questionIssuedAt
                     : duel.startedAt.toEpochMilli();
             boolean tooFast = now - issuedAt < MIN_ANSWER_MS;
-            if (!tooFast && quizService.check(questionId, chosenIndex).correct()) {
+            AnswerReview review = quizService.check(questionId, chosenIndex);
+            // Javob yozuvi (V335): bellashuvda quiz_results yo'q — resultId null.
+            // «Tez bosish» ballga ta'sir qiladi, yozuvga emas: xatolar daftariga
+            // bola haqiqatda nima tanlagani kerak. Ilvirs answer() ni chaqirmaydi —
+            // uning javoblari yozilmaydi. Yozuv ikkilamchi statistika: u ball va
+            // kursorni o'zgartirishdan OLDIN, xato bo'lsa o'yinni buzmaydi.
+            recordAnswer(clientId, side.scope, questionId, chosenIndex, review.correct());
+            if (!tooFast && review.correct()) {
                 side.score++;
             }
             side.cursor++;
             side.questionIssuedAt = now;
             return state(duel, side);
+        }
+    }
+
+    /** quiz_answers ga yozish; xato bo'lsa faqat log — bellashuv davom etadi. */
+    private void recordAnswer(String clientId, String scope, Long questionId, int chosenIndex,
+                              boolean correct) {
+        try {
+            answers.save(new QuizAnswer(null, profileService.getOrCreate(clientId).getId(),
+                    questionId, scope, QuizAnswer.SOURCE_DUEL, chosenIndex, correct, false));
+        } catch (RuntimeException e) {
+            LOG.warn("Bellashuv javobini yozib bo'lmadi (savol {}): {}", questionId, e.toString());
         }
     }
 

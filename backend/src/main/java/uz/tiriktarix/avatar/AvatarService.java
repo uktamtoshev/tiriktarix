@@ -202,6 +202,59 @@ public class AvatarService {
         return stateOf(clientId);
     }
 
+    /** Taxallusda ruxsat etilgan belgilar: harflar, raqamlar, bo'shliq, «_», «-» va apostrof (G'ayrat). */
+    private static final java.util.regex.Pattern NICKNAME =
+            java.util.regex.Pattern.compile("^[\\p{L}\\p{N}_\\- '\u02BB\u2019]{2,20}$");
+
+    /** Mansab/rolni o'zlashtirib bo'lmasin: taxallus shu bo'laklarni o'z ichiga olmasin. */
+    private static final java.util.List<String> NICKNAME_RESERVED = java.util.List.of(
+            "admin", "teacher", "moderator", "ustoz", "oqituvchi", "o'qituvchi", "учитель", "админ");
+
+    /**
+     * Taxallus yaroqsizligi sababi (null — yaroqli). Faqat harf/raqam/bo'shliq/«_»/«-»,
+     * 2–20 belgi; bolaning haqiqiy ismi yoki familiyasi bilan bir xil bo'lmasin va
+     * rol nomini o'zlashtirmasin.
+     */
+    static String nicknameProblem(String nick, String firstName, String lastName) {
+        if (nick.length() < 2 || nick.length() > 20) {
+            return "Taxallus 2–20 belgi bo'lsin";
+        }
+        if (!NICKNAME.matcher(nick).matches()) {
+            return "Taxallusda faqat harf, raqam, bo'shliq, «_», «-» va apostrof bo'lsin";
+        }
+        String lower = nick.toLowerCase(java.util.Locale.ROOT);
+        for (String real : new String[] {firstName, lastName,
+                (firstName == null ? "" : firstName) + " " + (lastName == null ? "" : lastName)}) {
+            if (real != null && !real.isBlank() && lower.equals(real.trim().toLowerCase(java.util.Locale.ROOT))) {
+                return "Taxallus haqiqiy ismingiz bo'lmasin";
+            }
+        }
+        for (String reserved : NICKNAME_RESERVED) {
+            if (lower.contains(reserved)) {
+                return "Bu taxallusni tanlab bo'lmaydi";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Taxallusni o'rnatish (B53): bo'shliqlar bittaga keltiriladi, 2–20 belgi,
+     * {@link #nicknameProblem}. Haqiqiy ism bu yerga yozilmaydi — bola reytingda
+     * taxallus bilan turadi.
+     */
+    @Transactional
+    public AvatarState setDisplayName(String clientId, String displayName) {
+        String nick = displayName == null ? "" : displayName.trim().replaceAll("\\s+", " ");
+        LearnerProfile profile = requireProfile(clientId);
+        String problem = nicknameProblem(nick, profile.getFirstName(), profile.getLastName());
+        if (problem != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problem);
+        }
+        profile.setDisplayName(nick);
+        profileRepository.save(profile);
+        return stateOf(clientId);
+    }
+
     /**
      * Ro'yxatdan o'tganda chaqiriladi: jins, tip, maskot va boshlang'ich
      * jihoz. Noma'lum maskot kodi jimgina tashlanadi — ro'yxatdan o'tish

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   api,
   Era,
@@ -23,10 +23,12 @@ import { Star } from "@/components/ui/Ornament";
 import Toast from "@/components/ui/Toast";
 import VideoModal from "@/components/ui/VideoModal";
 import FilmQuiz from "@/components/FilmQuiz";
+import QuizNextSteps from "@/components/QuizNextSteps";
 import { authorOf, isExternal, parseVideo, VideoSource } from "@/lib/video";
 import { Lang, pick, useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, filmCard } from "@/lib/content.ru";
+import { rememberLast } from "@/lib/lastActivity";
 
 const TXT = {
   ru: {
@@ -181,10 +183,40 @@ function pipelineNote(status: Film["status"], video: VideoSource | null, lang: L
   return t.externalNote;
 }
 
+/*
+  Manzildagi ?film=<id> — bosh sahifadagi «Davom etish» kartasi shu bilan
+  qaytaradi. voqealar/page.tsx dagi kabi tashqi do'kon sifatida o'qiladi:
+  serverda va gidratatsiyada null, undan keyin manzildagi haqiqiy qiymat.
+  Suspense ham, effekt ichida setState ham kerak emas.
+*/
+const NO_SUBSCRIBE = () => () => {};
+
+function readFilmFromUrl(): number | null {
+  const raw = new URLSearchParams(window.location.search).get("film");
+  if (raw === null) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function serverFilm(): number | null {
+  return null;
+}
+
+/** Karta yorlig'i — film nomi ikki tilda (ruscha yo'q bo'lsa null). */
+function filmResume(film: Film) {
+  return {
+    kind: "film" as const,
+    href: `/filmlar?film=${film.id}`,
+    labelUz: film.titleUz,
+    labelRu: film.titleRu,
+  };
+}
+
 export default function FilmlarPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
+  const urlFilmId = useSyncExternalStore(NO_SUBSCRIBE, readFilmFromUrl, serverFilm);
   /* Tost va maskot matni `useCallback([])` ichida ishlatiladi — til almashsa
      ham qayta yaratilmasin, shuning uchun havola ref orqali beriladi. */
   const tRef = useRef(t);
@@ -196,7 +228,10 @@ export default function FilmlarPage() {
   const [eraId, setEraId] = useState<number | null>(null);
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(eraId === null ? null : (eras.find((e) => e.id === eraId)?.code ?? null));
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  /* Manzil faqat BOSHLANG'ICH tanlovni beradi: bola afishani bosgach, uning
+     tanlovi (shu jumladan «yopish» — null) ustun turadi. undefined — hali
+     qo'l tegmagan. */
+  const [pickedId, setPickedId] = useState<number | null | undefined>(undefined);
   /** Ochilgan video oynasi. null — iframe hali yaratilmagan (fasad). */
   const [playing, setPlaying] = useState<Film | null>(null);
   const [error, setError] = useState(false);
@@ -206,6 +241,8 @@ export default function FilmlarPage() {
   /** Ochilgan film testi: savollar serverdan har safar yangi (aralash) keladi. */
   const [quiz, setQuiz] = useState<{ filmId: number; questions: QuizQuestion[] } | null>(null);
   const [quizLoading, setQuizLoading] = useState(false);
+  /* Har yangi urinishda oshadi: savollar to'plami o'zgarmasa ham FilmQuiz holati tozalansin */
+  const [quizAttempt, setQuizAttempt] = useState(0);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -238,6 +275,8 @@ export default function FilmlarPage() {
   /** Fasad bosildi: pleer ochiladi va halollik soati serverda yuradi. */
   const openPlayer = useCallback((film: Film) => {
     setPlaying(film);
+    // Bosh sahifadagi «Davom etish» kartasi shu filmga qaytaradi
+    rememberLast(filmResume(film));
     api(`/api/films/${film.id}/watch/start`, {
       method: "POST",
       body: JSON.stringify({ clientId: getClientId() }),
@@ -252,6 +291,8 @@ export default function FilmlarPage() {
     })
       .then((res) => {
         if (res.completed) {
+          // Film ko'rib bo'lindi — karta yana shu filmga (endi testga) yetaklaydi
+          rememberLast(filmResume(film));
           setWatches((prev) => ({
             ...prev,
             [film.id]: {
@@ -275,14 +316,17 @@ export default function FilmlarPage() {
   const startQuiz = useCallback((filmId: number) => {
     setQuizLoading(true);
     api<QuizQuestion[]>(`/api/quiz/film/${filmId}`)
-      .then((questions) => setQuiz({ filmId, questions }))
+      .then((questions) => {
+        setQuiz({ filmId, questions });
+        setQuizAttempt((n) => n + 1);
+      })
       .catch(() => setQuiz(null))
       .finally(() => setQuizLoading(false));
   }, []);
 
   /** Afisha bosilganda tanlov almashadi; ochiq film testi ham yopiladi. */
   const selectFilm = useCallback((filmId: number | null) => {
-    setSelectedId(filmId);
+    setPickedId(filmId);
     setQuiz(null);
   }, []);
 
@@ -290,6 +334,13 @@ export default function FilmlarPage() {
     () => (eraId === null ? films : films.filter((f) => f.eraId === eraId)),
     [films, eraId]
   );
+  /* Qo'l tegmagan bo'lsa — manzildagi film (katalogda bo'lsa) ochiq turadi */
+  const selectedId =
+    pickedId !== undefined
+      ? pickedId
+      : urlFilmId !== null && films.some((f) => f.id === urlFilmId)
+        ? urlFilmId
+        : null;
   const selected = films.find((f) => f.id === selectedId) ?? null;
   const selectedVideo = parseVideo(selected?.videoUrl);
   const playingVideo = parseVideo(playing?.videoUrl);
@@ -517,10 +568,29 @@ export default function FilmlarPage() {
           </h3>
           <div className="mt-5">
             <FilmQuiz
-              key={quiz.questions.map((q) => q.id).join("-")}
+              key={`${quizAttempt}-${quiz.questions.map((q) => q.id).join("-")}`}
               filmId={selected.id}
               questions={quiz.questions}
               onRestart={() => startQuiz(selected.id)}
+              renderNext={(r) => {
+                const era = eras.find((e) => e.id === selected.eraId);
+                return (
+                  <QuizNextSteps
+                    score={r.score}
+                    total={r.total}
+                    eraCode={era?.code}
+                    eraNameUz={era?.nameUz}
+                    eraNameRu={era?.nameRu}
+                    onRetry={() => startQuiz(selected.id)}
+                    otherHref="/filmlar"
+                    onOtherEra={() => {
+                      // Sahifa o'zi /filmlar da — filmni va testni yopib, afishaga qaytaramiz
+                      selectFilm(null);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  />
+                );
+              }}
               onFinished={(res) => {
                 if (res.xpEarned > 0) {
                   setWatches((prev) => ({

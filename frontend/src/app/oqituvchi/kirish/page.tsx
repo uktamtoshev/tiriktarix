@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { teacherLogin } from "@/lib/teacher";
+import { useEffect, useState } from "react";
+import { adoptSiteSession, teacherLogin } from "@/lib/teacher";
 import { useT } from "@/lib/lang";
 import { AdminButton, Notice } from "@/components/admin/ui";
 import Logo from "@/components/ui/Logo";
@@ -15,7 +15,7 @@ const TXT = {
     password: "Parol",
     wait: "Kuting…",
     signIn: "Kirish",
-    note: "Hisob saytdagi bilan bir xil. O'qituvchi ruxsatini metodist beradi.",
+    note: "Hisob saytdagi bilan bir xil. O'qituvchi ruxsatini metodist beradi. Saytga o'qituvchi hisobi bilan kirgan bo'lsangiz — panel o'zi ochiladi.",
     failed: "Kirib bo'lmadi",
   },
   ru: {
@@ -24,7 +24,7 @@ const TXT = {
     password: "Пароль",
     wait: "Подождите…",
     signIn: "Войти",
-    note: "Аккаунт тот же, что на сайте. Доступ учителя выдаёт методист.",
+    note: "Аккаунт тот же, что на сайте. Доступ учителя выдаёт методист. Если вы вошли на сайт учительским аккаунтом — панель откроется сама.",
     failed: "Не удалось войти",
   },
 };
@@ -37,6 +37,11 @@ export default function OqituvchiKirishPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Saytda o'qituvchi/admin sessiyasi tirik bo'lsa — forma kerak emas (B51)
+  useEffect(() => {
+    if (adoptSiteSession()) router.replace("/oqituvchi");
+  }, [router]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

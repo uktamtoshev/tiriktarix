@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, Gender, getClientId, getToken, logout, ProfileStats, Rank } from "@/lib/api";
+import { api, authApi, AvatarState, Gender, getClientId, getRole, getToken, logout, ProfileStats, Rank, Role } from "@/lib/api";
 import { Archetype, archetypeName, archetypesOf, fetchArchetypes } from "@/lib/archetypes";
 import Character from "@/components/art/Character";
 import { ButtonLink } from "@/components/ui/Button";
@@ -21,6 +21,9 @@ import { useLang, useT } from "@/lib/lang";
 const TXT = {
   ru: {
     loading: "Загрузка…",
+    statsFailed: "Не удалось загрузить достижения",
+    statsFailedHint: "Нет связи с сервером или пропал интернет.",
+    retry: "Повторить",
     error: "Ошибка",
     overline: "Достижения",
     title: "Зал достижений",
@@ -58,9 +61,15 @@ const TXT = {
     historyTitle: "Какая история открыта",
     historyHint:
       "Флаг переключает весь каталог: эпохи, предков, события, карты, фильмы и карточки. Язык интерфейса при этом не меняется — он выбирается отдельно.",
+    teacherTitle: "Учитель",
+    teacherHint: "Это учительский аккаунт. Классы и отчёты — в панели.",
+    teacherOpen: "Открыть панель учителя →",
   },
   uz: {
     loading: "Yuklanmoqda…",
+    statsFailed: "Yutuqlarni yuklab bo'lmadi",
+    statsFailedHint: "Server bilan aloqa yo'q yoki internet uzildi.",
+    retry: "Qayta urinish",
     error: "Xatolik",
     overline: "Yutuqlar",
     title: "Yutuqlar zali",
@@ -99,6 +108,9 @@ const TXT = {
     historyTitle: "Qaysi tarix ochiq",
     historyHint:
       "Bayroq butun katalogni almashtiradi: davrlar, ajdodlar, voqealar, xaritalar, filmlar va kartochkalar. Interfeys tili esa o'zgarmaydi — u alohida tanlanadi.",
+    teacherTitle: "O'qituvchi",
+    teacherHint: "Bu hisob — o'qituvchi hisobi. Sinflaringiz va hisobotlar panelda.",
+    teacherOpen: "O'qituvchi paneliga o'tish →",
   },
   uk: {
     ranks: {
@@ -111,6 +123,9 @@ const TXT = {
       Sohibqiron: "Сохібкіран",
     } as Record<string, string>,
     loading: "Завантаження…",
+    statsFailed: "Не вдалося завантажити досягнення",
+    statsFailedHint: "Немає зв'язку із сервером або зник інтернет.",
+    retry: "Повторити",
     error: "Помилка",
     overline: "Досягнення",
     title: "Зала досягнень",
@@ -148,6 +163,9 @@ const TXT = {
     historyTitle: "Яка історія відкрита",
     historyHint:
       "Прапор перемикає весь каталог: епохи, предків, події, карти, фільми й картки. Мова інтерфейсу при цьому не змінюється — вона обирається окремо.",
+    teacherTitle: "Учитель",
+    teacherHint: "Це вчительський акаунт. Класи та звіти — у панелі.",
+    teacherOpen: "Відкрити панель учителя →",
   },
 };
 
@@ -194,6 +212,8 @@ export default function ProfilePage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const [real, setReal] = useState<ProfileStats | null>(null);
+  /* /stats yiqilsa — «Yuklanmoqda…» abadiy turmasin, «Qayta urinish» chiqsin */
+  const [statsError, setStatsError] = useState(false);
   const [demo, setDemo] = useState(false);
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
   const [pickingMascot, setPickingMascot] = useState(false);
@@ -205,13 +225,26 @@ export default function ProfilePage() {
   const [archetypes, setArchetypes] = useState<Archetype[]>([]);
   /* Unvonlar zinapoyasi bazadan (V107). Kelmasa — lenta ko'rsatilmaydi. */
   const [ranks, setRanks] = useState<Rank[]>([]);
+  /* Sessiya roli — o'qituvchi/admin bo'lsa panelga kartochka (B51). Faqat ko'rsatish uchun. */
+  const [role, setRole] = useState<Role>("USER");
 
-  useEffect(() => {
-    fetchArchetypes().then(setArchetypes);
-    api<Rank[]>("/api/ranks").then(setRanks).catch(() => setRanks([]));
+  /** Yutuqlar statistikasi: birinchi yuklash ham, «Qayta urinish» ham shu. */
+  const load = useCallback(() => {
+    setStatsError(false);
     api<ProfileStats>(`/api/profile/${getClientId()}/stats`)
       .then(setReal)
-      .catch(() => setReal(null));
+      .catch(() => {
+        setReal(null);
+        setStatsError(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    // Promise ichida — effekt tanasida sinxron setState chaqirilmasin
+    Promise.resolve().then(() => setRole(getRole()));
+    fetchArchetypes().then(setArchetypes);
+    api<Rank[]>("/api/ranks").then(setRanks).catch(() => setRanks([]));
+    Promise.resolve().then(load);
     if (getToken()) {
       authApi<AvatarState>("/api/avatar")
         .then((next) => {
@@ -220,7 +253,7 @@ export default function ProfilePage() {
         })
         .catch(() => setAvatar(null));
     }
-  }, []);
+  }, [load]);
 
   /** Tipni almashtirish bepul: jihozlar joyida qoladi, faqat qiyofa o'zgaradi. */
   async function chooseArchetype(code: string) {
@@ -240,6 +273,22 @@ export default function ProfilePage() {
   /* Demo yutuq ta'riflarini serverdan oladi — shuning uchun u haqiqiy
      javob kelgandagina ishlaydi. */
   const stats = demo && real ? demoStatsFrom(real) : real;
+
+  if (!stats && statsError) {
+    return (
+      <Panel tone="hollow" className="space-y-4 p-8 text-center">
+        <h1 className="font-display text-lg font-bold uppercase tracking-[0.08em] text-marble">
+          {t.statsFailed}
+        </h1>
+        <p role="alert" className="text-sm text-dust">
+          {t.statsFailedHint}
+        </p>
+        <Button variant="zar" size="sm" className="min-h-[44px]" onClick={load}>
+          {t.retry}
+        </Button>
+      </Panel>
+    );
+  }
 
   if (!stats) {
     return (
@@ -486,6 +535,21 @@ export default function ProfilePage() {
                 />
               </div>
             )}
+          </Panel>
+        </section>
+      )}
+
+      {/* ===================== O'qituvchi (B51) ===================== */}
+      {role !== "USER" && (
+        <section>
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">{t.teacherTitle}</h2>
+          <Panel corners className="mt-3 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p className="min-w-[12rem] flex-1 text-sm leading-relaxed text-dust">{t.teacherHint}</p>
+              <ButtonLink href="/oqituvchi" variant="zar" size="sm">
+                {t.teacherOpen}
+              </ButtonLink>
+            </div>
           </Panel>
         </section>
       )}

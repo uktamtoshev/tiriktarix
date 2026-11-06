@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, Era, QuizDifficulty, QuizQuestion } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, Era, fetchProgressSummary, getClientId, ProgressSummary, QuizDifficulty, QuizQuestion } from "@/lib/api";
 import { eraEmoji, formatYear } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import QuizRunner from "@/components/QuizRunner";
+import Button from "@/components/ui/Button";
+import { clearQuiz, listSavedQuizzes, loadQuiz, quizKey, SavedQuiz } from "@/lib/quizStorage";
+import { ruPlural } from "@/lib/teacher";
+import QuizNextSteps from "@/components/QuizNextSteps";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
+import { EraProgressBadge } from "@/components/ui/ProgressMarks";
 import { CornerFrame } from "@/components/ui/Ornament";
-import { useLang, useT } from "@/lib/lang";
+import { pick, useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
 
@@ -19,17 +24,17 @@ const TXT = {
       EASY: {
         label: "Лёгкий",
         desc: "Без таймера — думай спокойно.",
-        xp: "16–20 верных: +15 XP · 10–15: +5 XP",
+        xp: "80 %+ верных: +15 XP · 50 %+: +5 XP",
       },
       MEDIUM: {
         label: "Средний",
         desc: "На всё даётся две минуты.",
-        xp: "16–20 верных: +25 XP · 10–15: +15 XP",
+        xp: "80 %+ верных: +25 XP · 50 %+: +15 XP",
       },
       HARD: {
         label: "Сложный",
         desc: "Всего одна минута — будь быстрым!",
-        xp: "16–20 верных: +35 XP · 10–15: +20 XP",
+        xp: "80 %+ верных: +35 XP · 50 %+: +20 XP",
       },
     },
     otherEra: "Другая эпоха",
@@ -37,7 +42,7 @@ const TXT = {
     loadingQuestions: "Вопросы загружаются…",
     pickWeapon: "Выбери своё оружие",
     pickWeaponSubtitle:
-      "Чем тяжелее уровень, тем больше XP. В каждом испытании 20 вопросов, ошибки разбираются в конце.",
+      "Чем тяжелее уровень, тем больше XP. Вопросы берутся из банка эпохи случайно, ошибки разбираются в конце.",
     seconds: (n: number) => `${n} секунд`,
     noTimer: "Без таймера",
     overline: "Врата V",
@@ -46,23 +51,30 @@ const TXT = {
       "Выбери эпоху и оружие, проверь свои знания и набери XP. К каждой ошибке даётся пояснение.",
     offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     startTest: "Начать испытание",
+    questionsN: (n: number) => `${n} ${ruPlural(n, "вопрос", "вопроса", "вопросов")}`,
+    loadFailed: "Не удалось загрузить вопросы. Проверь интернет и попробуй снова.",
+    retry: "Повторить",
+    back: "Назад",
+    resumeTitle: (era: string, level: string) => `Незаконченное испытание: ${era} · ${level}`,
+    resumeGo: "Продолжить",
+    resumeCancel: "Удалить черновик",
   },
   uz: {
     difficulty: {
       EASY: {
         label: "Oson",
         desc: "Taymersiz — bemalol o'ylab yech.",
-        xp: "16–20 to'g'ri: +15 XP · 10–15: +5 XP",
+        xp: "80%+ to'g'ri: +15 XP · 50%+: +5 XP",
       },
       MEDIUM: {
         label: "O'rta",
         desc: "Ikki daqiqa vaqt beriladi.",
-        xp: "16–20 to'g'ri: +25 XP · 10–15: +15 XP",
+        xp: "80%+ to'g'ri: +25 XP · 50%+: +15 XP",
       },
       HARD: {
         label: "Qiyin",
         desc: "Atigi bir daqiqa — chaqqon bo'l!",
-        xp: "16–20 to'g'ri: +35 XP · 10–15: +20 XP",
+        xp: "80%+ to'g'ri: +35 XP · 50%+: +20 XP",
       },
     },
     otherEra: "Boshqa davr",
@@ -70,7 +82,7 @@ const TXT = {
     loadingQuestions: "Savollar yuklanmoqda…",
     pickWeapon: "Qurolingni tanla",
     pickWeaponSubtitle:
-      "Daraja qanchalik og'ir bo'lsa, XP shuncha ko'p. Har bir sinov — 20 savol, xatolar oxirida tahlil qilinadi.",
+      "Daraja qanchalik og'ir bo'lsa, XP shuncha ko'p. Savollar davr bankidan tasodifiy tanlanadi, xatolar oxirida tahlil qilinadi.",
     seconds: (n: number) => `${n} soniya`,
     noTimer: "Taymersiz",
     overline: "Darvoza V",
@@ -79,23 +91,30 @@ const TXT = {
       "Davrni va qurolingni tanla, bilimingni sinovdan o'tkaz va XP to'pla. Har bir xatoga izoh beriladi.",
     offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     startTest: "Sinovni boshlash",
+    questionsN: (n: number) => `${n} savol`,
+    loadFailed: "Savollarni yuklab bo'lmadi. Internetni tekshirib, yana urinib ko'r.",
+    retry: "Qayta urinish",
+    back: "Orqaga",
+    resumeTitle: (era: string, level: string) => `Tugallanmagan sinov: ${era} · ${level}`,
+    resumeGo: "Davom ettirish",
+    resumeCancel: "Qoralamani o'chirish",
   },
   uk: {
     difficulty: {
       EASY: {
         label: "Легкий",
         desc: "Без таймера — думай спокійно.",
-        xp: "16–20 правильних: +15 XP · 10–15: +5 XP",
+        xp: "80 %+ правильних: +15 XP · 50 %+: +5 XP",
       },
       MEDIUM: {
         label: "Середній",
         desc: "На все дається дві хвилини.",
-        xp: "16–20 правильних: +25 XP · 10–15: +15 XP",
+        xp: "80 %+ правильних: +25 XP · 50 %+: +15 XP",
       },
       HARD: {
         label: "Складний",
         desc: "Лише одна хвилина — будь швидким!",
-        xp: "16–20 правильних: +35 XP · 10–15: +20 XP",
+        xp: "80 %+ правильних: +35 XP · 50 %+: +20 XP",
       },
     },
     otherEra: "Інша епоха",
@@ -103,7 +122,7 @@ const TXT = {
     loadingQuestions: "Питання завантажуються…",
     pickWeapon: "Обери свою зброю",
     pickWeaponSubtitle:
-      "Що важчий рівень, то більше XP. У кожному випробуванні 20 питань, помилки розбираються наприкінці.",
+      "Що важчий рівень, то більше XP. Питання беруться з банку епохи випадково, помилки розбираються наприкінці.",
     seconds: (n: number) => `${n} секунд`,
     noTimer: "Без таймера",
     overline: "Брама V",
@@ -112,9 +131,19 @@ const TXT = {
       "Обери епоху і зброю, перевір свої знання та набери XP. До кожної помилки дається пояснення.",
     offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     startTest: "Почати випробування",
+    questionsN: (n: number) => `${n} питань`,
+    loadFailed: "Не вдалося завантажити питання. Перевір інтернет і спробуй знову.",
+    retry: "Повторити",
+    back: "Назад",
+    resumeTitle: (era: string, level: string) => `Незавершене випробування: ${era} · ${level}`,
+    resumeGo: "Продовжити",
+    resumeCancel: "Видалити чернетку",
   },
 };
 
+
+/** Savollar shuncha vaqtda kelmasa — «Qayta urinish» paneli chiqadi. */
+const QUESTIONS_TIMEOUT_MS = 15_000;
 
 type DifficultyOption = {
   code: QuizDifficulty;
@@ -200,9 +229,55 @@ export default function TestsPage() {
   const [selected, setSelected] = useState<Era | null>(null);
   const [difficulty, setDifficulty] = useState<DifficultyOption | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null);
+  /* Har yangi ishga tushirishda oshadi: QuizRunner kaliti o'zgarib, holati (javoblar, natija) tozalansin */
+  const [attempt, setAttempt] = useState(0);
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(selected?.code ?? null);
   const [error, setError] = useState(false);
+  /* Davr kartalaridagi «Eng yaxshi» belgisi. null — javob hali kelmagan yoki
+     xato: u holda belgi chizilmaydi («Hali yechilmagan» yolg'on bo'lib qolmasin). */
+  const [progress, setProgress] = useState<ProgressSummary | null>(null);
+  /* 3-bosqichda savollar kelmadi (xato yoki 15 soniya kutish) — davr ro'yxati
+     xatosi (`error`) bilan aralashmasin. */
+  const [questionsError, setQuestionsError] = useState(false);
+  /* F5 dan keyin qaytariladigan tugallanmagan sinovlar (lib/quizStorage.ts) */
+  const [savedQuizzes, setSavedQuizzes] = useState<SavedQuiz[]>([]);
+  /* Eskirgan javob yangi so'rovning ustiga yozilib qolmasin */
+  const requestRef = useRef(0);
+
+  /* Saqlangan sinovlarni xotiradan qayta o'qish: davr ro'yxatiga har qaytganda
+     (sinov yakunlangan, tashlab ketilgan yoki yangisi boshlangan bo'lishi mumkin)
+     banner eskirib qolmasin. Faqat shu bolaning (clientId) yozuvlari. */
+  function refreshSaved() {
+    setSavedQuizzes(listSavedQuizzes(getClientId()));
+  }
+
+  useEffect(() => {
+    // Promise ichida — effekt tanasida sinxron setState chaqirilmasin
+    Promise.resolve().then(() => setSavedQuizzes(listSavedQuizzes(getClientId())));
+  }, []);
+
+  /* Savollar 15 soniyada kelmasa — «Qayta urinish» paneli chiqadi, ekran qotib qolmaydi */
+  const loadingQuestions = difficulty !== null && questions === null;
+  useEffect(() => {
+    if (!loadingQuestions) return;
+    const timer = setTimeout(() => setQuestionsError(true), QUESTIONS_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [loadingQuestions, attempt]);
+
+  useEffect(() => {
+    let live = true;
+    fetchProgressSummary()
+      .then((p) => {
+        if (live) setProgress(p);
+      })
+      .catch(() => {
+        if (live) setProgress(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -223,20 +298,65 @@ export default function TestsPage() {
   }, [country]);
 
   function reset() {
+    requestRef.current++;
     setSelected(null);
     setDifficulty(null);
     setQuestions(null);
+    setQuestionsError(false);
+    refreshSaved();
+  }
+
+  /** «Boshqa daraja»: shu davrda qolamiz, qurol tanlash bosqichiga qaytamiz. */
+  function changeLevel() {
+    requestRef.current++;
+    setQuestions(null);
+    setDifficulty(null);
+    setQuestionsError(false);
+    refreshSaved();
   }
 
   async function startTest(era: Era, level: DifficultyOption) {
+    const request = ++requestRef.current;
     setDifficulty(level);
     setQuestions(null);
+    setQuestionsError(false);
+    setAttempt((n) => n + 1);
     try {
       const qs = await api<QuizQuestion[]>(`/api/quiz/era/${era.code}`);
-      setQuestions(qs);
+      if (request === requestRef.current) setQuestions(qs);
     } catch {
-      setError(true);
+      if (request === requestRef.current) setQuestionsError(true);
     }
+  }
+
+  /** Tugallanmagan davr sinovi: davr ro'yxatida bor bo'lsa, banner shu yerdan chiziladi. */
+  const resumable = savedQuizzes.find(
+    (s) => s.scope.startsWith("era:") && eras.some((e) => e.code === s.scope.slice(4)),
+  );
+  const resumableEra = resumable ? eras.find((e) => e.code === resumable.scope.slice(4)) : undefined;
+  const resumableLevel = resumable ? DIFFICULTIES.find((d) => d.code === resumable.difficulty) : undefined;
+
+  /** «Davom ettirish»: savollar saqlangan nusxadan olinadi — serverga so'rov yo'q. */
+  function resumeSaved() {
+    if (!resumable || !resumableEra || !resumableLevel) return;
+    // Yozuv hali tirikmi (boshqa tabda yakunlangan yoki muddati o'tgan bo'lishi mumkin)
+    const fresh = loadQuiz(quizKey(resumable.scope, resumable.difficulty, resumable.clientId), getClientId());
+    if (!fresh) {
+      refreshSaved();
+      return;
+    }
+    requestRef.current++;
+    setSelected(resumableEra);
+    setDifficulty(resumableLevel);
+    setQuestions(fresh.questions);
+    setQuestionsError(false);
+    setAttempt((n) => n + 1);
+  }
+
+  function discardSaved() {
+    if (!resumable) return;
+    clearQuiz(quizKey(resumable.scope, resumable.difficulty, resumable.clientId));
+    setSavedQuizzes((all) => all.filter((s) => s !== resumable));
   }
 
   const backLink = (
@@ -259,20 +379,60 @@ export default function TestsPage() {
           </p>
           <h1 className="mt-3 font-display text-2xl font-bold uppercase tracking-[0.06em] text-marble sm:text-3xl">
             {t.test} · {t.difficulty[difficulty.code].label}
+            {questions ? ` · ${t.questionsN(questions.length)}` : ""}
           </h1>
         </div>
         <Panel corners girih className="p-6 sm:p-8">
-          {questions === null ? (
+          {questions === null && questionsError ? (
+            <Panel tone="hollow" className="space-y-5 p-6 text-center">
+              <p role="alert" className="text-sm text-[#e8a99f]">
+                {t.loadFailed}
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button
+                  variant="zar"
+                  size="sm"
+                  className="min-h-[44px]"
+                  onClick={() => startTest(selected, difficulty)}
+                >
+                  {t.retry}
+                </Button>
+                <Button variant="steel" size="sm" className="min-h-[44px]" onClick={changeLevel}>
+                  {t.back}
+                </Button>
+              </div>
+            </Panel>
+          ) : questions === null ? (
             <p className="py-10 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
               {t.loadingQuestions}
             </p>
           ) : (
             <QuizRunner
-              key={`${selected.code}-${difficulty.code}`}
+              key={`${selected.code}-${difficulty.code}-${attempt}`}
               questions={questions}
               scope={`era:${selected.code}`}
               difficulty={difficulty.code}
               timerSeconds={difficulty.timer}
+              renderNext={(r) => (
+                <QuizNextSteps
+                  score={r.score}
+                  total={r.total}
+                  eraCode={selected.code}
+                  eraNameUz={selected.nameUz}
+                  eraNameRu={selected.nameRu}
+                  onRetry={() => startTest(selected, difficulty)}
+                  onChangeLevel={changeLevel}
+                  otherHref="/testlar"
+                  onOtherEra={reset}
+                />
+              )}
+              /* Bosh sahifadagi «Davom etish»: «<Davr> · <Oson/O'rta/Qiyin>»,
+                 ikki tilda ham — karta tilni o'zi tanlaydi */
+              resume={{
+                href: "/testlar",
+                labelUz: `${eraName(selected, "uz")} · ${pick(TXT, "uz").difficulty[difficulty.code].label}`,
+                labelRu: `${eraName(selected, "ru")} · ${pick(TXT, "ru").difficulty[difficulty.code].label}`,
+              }}
             />
           )}
         </Panel>
@@ -344,6 +504,22 @@ export default function TestsPage() {
         </Panel>
       )}
 
+      {resumable && resumableEra && resumableLevel && (
+        <Panel corners className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <p className="min-w-[12rem] flex-1 text-sm font-semibold text-marble">
+            {t.resumeTitle(eraName(resumableEra, lang), t.difficulty[resumableLevel.code].label)}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="zar" size="sm" className="min-h-[44px]" onClick={resumeSaved}>
+              {t.resumeGo}
+            </Button>
+            <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={discardSaved}>
+              {t.resumeCancel}
+            </Button>
+          </div>
+        </Panel>
+      )}
+
       <div className="grid gap-5 sm:grid-cols-2">
         {eras.map((era, i) => (
           <button
@@ -366,6 +542,7 @@ export default function TestsPage() {
                     {eraName(era, lang)}
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-dust">{eraDescription(era, lang)}</p>
+                  {progress && <EraProgressBadge entry={progress.eras[era.code]} />}
                   <span className="mt-4 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-zar opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100">
                     {t.startTest}
                     <span aria-hidden className="text-base leading-none">

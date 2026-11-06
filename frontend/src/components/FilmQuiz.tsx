@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
@@ -102,12 +102,18 @@ export default function FilmQuiz({
   questions,
   onFinished,
   onRestart,
+  renderNext,
 }: {
   filmId: number;
   questions: QuizQuestion[];
   onFinished?: (result: SubmitResult) => void;
   /** «Yana urinish» — ota komponent savollarni qaytadan so'raydi. */
   onRestart?: () => void;
+  /**
+   * Natija panelidan keyin chiqadigan blok (odatda `QuizNextSteps`). Berilsa,
+   * ichki «Yana urinish» tugmasi ko'rsatilmaydi — qayta urinish o'sha blokda.
+   */
+  renderNext?: (result: SubmitResult) => ReactNode;
 }) {
   const t = useT(TXT);
   const { lang } = useLang();
@@ -223,7 +229,7 @@ export default function FilmQuiz({
           {encourage && (
             <p className="mt-4 text-sm text-dust">{t.needed(midAt)}</p>
           )}
-          {onRestart && (
+          {onRestart && !renderNext && (
             <div className="mt-6">
               <Button variant="steel" size="sm" onClick={onRestart}>
                 {t.retry}
@@ -231,6 +237,9 @@ export default function FilmQuiz({
             </div>
           )}
         </Panel>
+
+        {/* Keyingi qadam: qayta urinish, kartochkalar, ajdod bilan suhbat */}
+        {renderNext?.(result)}
       </div>
     );
   }

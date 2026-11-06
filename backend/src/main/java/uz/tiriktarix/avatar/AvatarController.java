@@ -28,6 +28,9 @@ public class AvatarController {
     public record MascotRequest(String mascot) {
     }
 
+    public record NicknameRequest(String displayName) {
+    }
+
     private final AvatarService avatarService;
 
     public AvatarController(AvatarService avatarService) {
@@ -63,6 +66,13 @@ public class AvatarController {
     public AvatarService.AvatarState mascot(@AuthenticationPrincipal AuthPrincipal principal,
                                             @RequestBody MascotRequest request) {
         return avatarService.setMascot(clientId(principal), request.mascot());
+    }
+
+    /** Taxallus (reytingda ko'rinadi) — o'qituvchi yaratgan bola birinchi kirishda tanlaydi (B53). */
+    @PatchMapping("/nickname")
+    public AvatarService.AvatarState nickname(@AuthenticationPrincipal AuthPrincipal principal,
+                                              @RequestBody NicknameRequest request) {
+        return avatarService.setDisplayName(clientId(principal), request.displayName());
     }
 
     private String clientId(AuthPrincipal principal) {

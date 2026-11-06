@@ -5,12 +5,14 @@ import { use, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEraId } from "@/lib/backdrop";
-import { api, API_URL, ChatAnswer, FactCard, getClientId, Hero, QuizQuestion, tellMascot } from "@/lib/api";
+import { api, API_URL, ChatAnswer, Era, FactCard, getClientId, Hero, QuizQuestion, tellMascot } from "@/lib/api";
+import { rememberLast } from "@/lib/lastActivity";
 import QuizRunner from "@/components/QuizRunner";
+import QuizNextSteps from "@/components/QuizNextSteps";
 import Panel from "@/components/ui/Panel";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Badge from "@/components/ui/Badge";
-import Button from "@/components/ui/Button";
+import Button, { ButtonLink } from "@/components/ui/Button";
 import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import FactDetail from "@/components/ui/FactDetail";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
@@ -40,6 +42,9 @@ const TXT = {
       "Предок сейчас говорит голосом браузера — когда его собственный голос будет готов, он сменится.",
     connectionLost: "Извините, связь прервалась. Попробуйте ещё раз.",
     loading: "Загрузка…",
+    notFound: "Такой предок не найден",
+    notFoundHint: "Ссылка могла устареть или имя написано с ошибкой.",
+    quizFailed: "Вопросы не пришли. Попробуй чуть позже.",
     backToHall: "Зал предков",
     microQuiz: "Мини-тест",
     microQuizTitle: "Мини-тест — что ты запомнил из беседы?",
@@ -70,6 +75,9 @@ const TXT = {
       "Ajdod hozir brauzer ovozi bilan gapiryapti — o'z ovozi tayyor bo'lganda almashadi.",
     connectionLost: "Kechirasiz, aloqa uzildi. Yana urinib ko'ring.",
     loading: "Yuklanmoqda…",
+    notFound: "Bunday ajdod topilmadi",
+    notFoundHint: "Havola eskirgan yoki ism noto'g'ri yozilgan bo'lishi mumkin.",
+    quizFailed: "Savollar kelmadi. Birozdan keyin yana urinib ko'r.",
     backToHall: "Ajdodlar zali",
     microQuiz: "Mikro-sinov",
     microQuizTitle: "Mikro-sinov — suhbatdan nimani esladingiz?",
@@ -99,6 +107,9 @@ const TXT = {
       "Предок зараз говорить голосом браузера — коли його власний голос буде готовий, він зміниться.",
     connectionLost: "Вибачте, зв'язок урвався. Спробуйте ще раз.",
     loading: "Завантаження…",
+    notFound: "Такого предка не знайдено",
+    notFoundHint: "Посилання могло застаріти або ім'я написано з помилкою.",
+    quizFailed: "Питання не надійшли. Спробуй трохи пізніше.",
     backToHall: "Зала предків",
     microQuiz: "Міні-тест",
     microQuizTitle: "Міні-тест — що ти запам'ятав із бесіди?",
@@ -186,6 +197,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const { lang } = useLang();
   const { slug } = use(params);
   const [hero, setHero] = useState<Hero | null>(null);
+  /* Ajdod topilmasa (eski havola, noto'g'ri slug) — «Yuklanmoqda…» abadiy turmasin */
+  const [notFound, setNotFound] = useState(false);
   // Fon: ajdodning davri manzarasi (lib/backdrop.tsx)
   useBackdropEraId(hero?.eraId ?? null);
   /** Tarjimai hol bo'limi shu kartochkalardan yig'iladi — boshqa manba yo'q. */
@@ -201,7 +214,12 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
+  /* Har yangi urinishda oshadi: QuizRunner kaliti o'zgarib, holati tozalansin */
+  const [quizAttempt, setQuizAttempt] = useState(0);
+  // Davrlar — «keyingi qadam» blokidagi «shu davr» havolasi uchun; yiqilsa blok shunchaki davrsiz qoladi
+  const [eras, setEras] = useState<Era[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
 
   // ===== Ajdod ovozi (TTS/STT) — server qaysi ajdodlarga ruxsat berganini aytadi =====
   const [voice, setVoice] = useState({ tts: false, stt: false });
@@ -218,10 +236,23 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const accent: MedallionAccent = hero?.accent ?? "zar";
 
   useEffect(() => {
-    api<Hero>(`/api/heroes/${slug}`).then((h) => {
-      setHero(h);
-      setMessages([{ role: "hero", text: h.greetingUz, greeting: true }]);
-    });
+    api<Hero>(`/api/heroes/${slug}`)
+      .then((h) => {
+        setHero(h);
+        setNotFound(false);
+        setMessages([{ role: "hero", text: h.greetingUz, greeting: true }]);
+        // Bosh sahifadagi «Davom etish» kartasi shu ajdodga qaytaradi
+        rememberLast({
+          kind: "hero",
+          href: `/qahramonlar/${slug}`,
+          labelUz: h.nameUz,
+          labelRu: h.nameRu ?? null,
+        });
+      })
+      .catch(() => setNotFound(true));
+    api<Era[]>("/api/eras")
+      .then(setEras)
+      .catch(() => setEras([]));
     api<FactCard[]>(`/api/library/factcards?heroSlug=${slug}`)
       .then((cards) => {
         setFacts(cards);
@@ -470,8 +501,27 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   }
 
   async function startQuiz() {
-    const questions = await api<QuizQuestion[]>(`/api/quiz/hero/${slug}`);
-    setQuiz(questions);
+    try {
+      const questions = await api<QuizQuestion[]>(`/api/quiz/hero/${slug}`);
+      setQuiz(questions);
+      setQuizAttempt((n) => n + 1);
+    } catch {
+      tellMascot("sad", t.quizFailed);
+    }
+  }
+
+  if (!hero && notFound) {
+    return (
+      <Panel tone="hollow" className="space-y-4 p-8 text-center">
+        <h1 className="font-display text-xl font-bold uppercase tracking-[0.08em] text-marble">
+          {t.notFound}
+        </h1>
+        <p className="text-sm text-dust">{t.notFoundHint}</p>
+        <ButtonLink href="/qahramonlar" variant="zar" size="sm" className="min-h-[44px]">
+          <span aria-hidden>←</span> {t.backToHall}
+        </ButtonLink>
+      </Panel>
+    );
   }
 
   if (!hero) {
@@ -618,10 +668,35 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 <p className="mt-1.5 text-xs text-dust">{t.microQuizHint}</p>
                 <div className="mt-4">
                   <QuizRunner
+                    key={quizAttempt}
                     questions={quiz}
                     scope={`hero:${slug}`}
                     difficulty="MEDIUM"
                     timerSeconds={60}
+                    renderNext={(r) => {
+                      const era = eras.find((e) => e.id === hero.eraId);
+                      return (
+                        <QuizNextSteps
+                          score={r.score}
+                          total={r.total}
+                          heroSlug={slug}
+                          heroNameUz={hero.nameUz}
+                          heroNameRu={hero.nameRu}
+                          eraCode={era?.code}
+                          eraNameUz={era?.nameUz}
+                          eraNameRu={era?.nameRu}
+                          onRetry={startQuiz}
+                          otherHref="/testlar"
+                          onTalk={() => {
+                            // Bola allaqachon shu ajdodning sahifasida — chat maydoniga o'tkazamiz
+                            const el = chatInputRef.current;
+                            if (!el) return;
+                            el.scrollIntoView({ behavior: "smooth", block: "center" });
+                            el.focus({ preventScroll: true });
+                          }}
+                        />
+                      );
+                    }}
                   />
                 </div>
               </div>
@@ -672,6 +747,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             className="flex gap-2.5"
           >
             <input
+              ref={chatInputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={

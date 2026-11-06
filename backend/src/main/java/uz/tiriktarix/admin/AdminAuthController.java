@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.auth.JwtService;
+import uz.tiriktarix.auth.LoginThrottle;
 import uz.tiriktarix.auth.User;
 import uz.tiriktarix.auth.UserRepository;
 
@@ -38,9 +39,12 @@ public class AdminAuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AdminAuditService audit;
+    private final LoginThrottle loginThrottle;
 
     public AdminAuthController(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                               JwtService jwtService, AdminAuditService audit) {
+                               JwtService jwtService, AdminAuditService audit,
+                               LoginThrottle loginThrottle) {
+        this.loginThrottle = loginThrottle;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -50,6 +54,7 @@ public class AdminAuthController {
     @PostMapping("/login")
     @Transactional
     public LoginResponse login(@RequestBody LoginRequest request) {
+        loginThrottle.check(request.username());
         User user = userRepository.findByUsernameIgnoreCase(
                         request.username() == null ? "" : request.username())
                 .filter(u -> passwordEncoder.matches(
@@ -57,8 +62,12 @@ public class AdminAuthController {
                 // Rol xatosi ham «login yoki parol noto'g'ri» deb qaytadi: aks holda
                 // tashqaridan qaysi loginlar admin ekanini aniqlash mumkin bo'lardi.
                 .filter(User::isAdmin)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "Неверный логин или пароль"));
+                .orElseThrow(() -> {
+                    loginThrottle.failed(request.username());
+                    return new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                            "Неверный логин или пароль");
+                });
+        loginThrottle.succeeded(request.username());
 
         audit.logLogin(user.getId(), user.getUsername());
         return new LoginResponse(jwtService.issue(user.getId(), null, user.getRole()),

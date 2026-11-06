@@ -519,7 +519,7 @@ public class ClassroomService {
     // ============================== Yordamchilar ==============================
 
     /** Faqat egasiga: begona sinf so'ralsa — 404, «bor, lekin sizniki emas» deb aytilmaydi. */
-    private Classroom owned(AuthPrincipal teacher, Long classroomId) {
+    Classroom owned(AuthPrincipal teacher, Long classroomId) {
         return classrooms.findById(classroomId)
                 .filter(c -> c.ownedBy(teacher.userId()) || teacher.isAdmin())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sinf topilmadi"));

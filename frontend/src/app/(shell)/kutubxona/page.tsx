@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, Era, FactCard, Hero } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
@@ -16,6 +16,7 @@ import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
 import { eraName, factCard } from "@/lib/content.ru";
+import { rememberLast } from "@/lib/lastActivity";
 
 const TXT = {
   ru: {
@@ -74,6 +75,28 @@ function HeroAvatar({ hero, size = 20 }: { hero: Hero; size?: number }) {
   );
 }
 
+/*
+  Filtr manzildan o'qiladi: ?davr=<kod> → `era:<kod>`, ?ajdod=<slug> →
+  `hero:<slug>`, aks holda «all». Test natijasidagi «kartochkalari» tugmalari
+  shu yerga olib keladi. useSearchParams() ishlatilmaydi (Suspense chegarasi
+  Next 16 dev rejimida sahifani bo'sh qoldirardi — voqealar/page.tsx ga qarang):
+  manzil tashqi do'kon sifatida o'qiladi, serverda va gidratatsiyada — «all».
+*/
+const NO_SUBSCRIBE = () => () => {};
+
+function readFilterFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  const era = params.get("davr");
+  if (era) return `era:${era}`;
+  const hero = params.get("ajdod");
+  if (hero) return `hero:${hero}`;
+  return "all";
+}
+
+function serverFilter(): string {
+  return "all";
+}
+
 export default function LibraryPage() {
   const t = useT(TXT);
   const { lang } = useLang();
@@ -81,7 +104,12 @@ export default function LibraryPage() {
   const [heroes, setHeroes] = useState<Hero[]>([]);
   const [eras, setEras] = useState<Era[]>([]);
   const [cards, setCards] = useState<FactCard[]>([]);
-  const [filter, setFilter] = useState<string>("all");
+  const urlFilter = useSyncExternalStore(NO_SUBSCRIBE, readFilterFromUrl, serverFilter);
+  /* Manzil faqat BOSHLANG'ICH qiymatni beradi: bola chipni bosgach, uning
+     tanlovi ustun turadi va manzil uni qaytarib qo'ymaydi. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const filter = picked ?? urlFilter;
+  const setFilter = setPicked;
   const [error, setError] = useState(false);
   // Flesh-kartalar — sahifa ustidagi qatlam. Oddiy Xazina ko'rinishi tegilmaydi.
   const [flashcards, setFlashcards] = useState(false);
@@ -186,6 +214,36 @@ export default function LibraryPage() {
     return null;
   }, [filter, heroes, eraById]);
   useBackdropEra(backdropEra);
+
+  /*
+    Bosh sahifadagi «Davom etish» kartasi: davr yoki ajdod filtri tanlanganda
+    shu filtr eslab qolinadi. «Barchasi» yozilmaydi — unga qaytishning ma'nosi
+    yo'q. Yorliq — faqat davr/ajdod nomi: «Kutubxona» so'zini karta o'zi
+    tur sifatida qo'shadi.
+  */
+  useEffect(() => {
+    if (filter.startsWith("era:")) {
+      const code = filter.slice(4);
+      const era = eras.find((e) => e.code === code);
+      if (!era) return;
+      rememberLast({
+        kind: "library",
+        href: `/kutubxona?davr=${encodeURIComponent(code)}`,
+        labelUz: eraName(era, "uz"),
+        labelRu: eraName(era, "ru"),
+      });
+    } else if (filter.startsWith("hero:")) {
+      const slug = filter.slice(5);
+      const hero = heroes.find((h) => h.slug === slug);
+      if (!hero) return;
+      rememberLast({
+        kind: "library",
+        href: `/kutubxona?ajdod=${encodeURIComponent(slug)}`,
+        labelUz: heroName(hero, "uz"),
+        labelRu: heroName(hero, "ru"),
+      });
+    }
+  }, [filter, eras, heroes]);
 
   return (
     <>

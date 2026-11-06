@@ -19,10 +19,16 @@ public class TeacherController {
     public record CreateRequest(String nameUz) {
     }
 
-    private final ClassroomService service;
+    /** O'quvchilarni ommaviy qo'shish (B53): bir so'rovda ≤60 qator. */
+    public record BulkRequest(List<PupilProvisioningService.PupilInput> pupils) {
+    }
 
-    public TeacherController(ClassroomService service) {
+    private final ClassroomService service;
+    private final PupilProvisioningService provisioning;
+
+    public TeacherController(ClassroomService service, PupilProvisioningService provisioning) {
         this.service = service;
+        this.provisioning = provisioning;
     }
 
     @GetMapping("/classes")
@@ -64,5 +70,27 @@ public class TeacherController {
     public void removePupil(@AuthenticationPrincipal AuthPrincipal teacher,
                             @PathVariable Long id, @PathVariable Long profileId) {
         service.removePupil(teacher, id, profileId);
+    }
+
+    /** «Ism Familiya» ro'yxatidan hisoblar yaratish — login va bir martalik parollar javobda. */
+    @PostMapping("/classes/{id}/pupils/bulk")
+    public PupilProvisioningService.BulkResult bulkCreate(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                         @PathVariable Long id,
+                                                         @RequestBody BulkRequest request) {
+        return provisioning.createPupils(teacher, id, request == null ? null : request.pupils());
+    }
+
+    /** Parolni tiklash — yangi parol faqat shu javobda ko'rinadi. */
+    @PostMapping("/classes/{id}/pupils/{profileId}/password")
+    public PupilProvisioningService.Credential resetPassword(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                            @PathVariable Long id, @PathVariable Long profileId) {
+        return provisioning.resetPassword(teacher, id, profileId);
+    }
+
+    /** Sinfdagi o'quvchilar loginlari (parolsiz) va taxallus tanlanganmi. */
+    @GetMapping("/classes/{id}/pupils/logins")
+    public List<PupilProvisioningService.PupilLogin> logins(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                           @PathVariable Long id) {
+        return provisioning.logins(teacher, id);
     }
 }

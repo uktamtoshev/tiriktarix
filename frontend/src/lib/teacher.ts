@@ -5,11 +5,12 @@
 // /api/auth/login orqali, lekin rol TEACHER yoki ADMIN bo'lmasa — qabul
 // qilinmaydi: bu platforma bolalar uchun emas.
 
-import { API_URL, AuthResponse, ClassPupil, ClassReport, HeroTalk, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
+import { API_URL, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
 import { currentLang, Lang, Texts } from "@/lib/lang";
+import { suggestUsername } from "@/lib/username";
 
-const TOKEN_KEY = "tirik-tarix-teacher-token";
-const NAME_KEY = "tirik-tarix-teacher-name";
+const TOKEN_KEY = TEACHER_TOKEN_KEY;
+const NAME_KEY = TEACHER_NAME_KEY;
 
 export function getTeacherToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -21,9 +22,58 @@ export function getTeacherName(): string {
   return localStorage.getItem(NAME_KEY) ?? "";
 }
 
+/** Faqat panel sessiyasi o'chadi — saytdagi (bola) sessiyasiga tegilmaydi. */
 export function teacherLogout() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(NAME_KEY);
+}
+
+/**
+ * Paneldan chiqish. Panel sayt tokenini «qarz olgan» bo'lsa (B51), faqat
+ * panel kalitini o'chirish yetmaydi: /oqituvchi/kirish sayt sessiyasini darrov
+ * qayta qarz olib, panel ochilib qolardi. Shuning uchun bu holda sayt sessiyasi
+ * ham yopiladi. Alohida kirilgan panel sessiyasida saytdagi bola sessiyasiga
+ * tegilmaydi.
+ */
+export function teacherSignOut() {
+  const own = getTeacherToken();
+  const borrowed = !!own && own === getToken();
+  teacherLogout();
+  if (borrowed) logout();
+}
+
+/**
+ * Sayt sessiyasini panelga «qarz olish» (B51).
+ *
+ * O'qituvchi saytga o'z hisobi bilan kirgan bo'lsa, panelga qayta login
+ * qilmaydi: sayt tokeni TEACHER/ADMIN rolini JWT ichida olib yuradi va server
+ * uni /api/teacher/** ga qo'yadi. Panel tokeni allaqachon bor bo'lsa — hech
+ * narsa o'zgarmaydi (false). Ism keyin fetchTeacherName() bilan olinadi.
+ */
+export function adoptSiteSession(): boolean {
+  if (typeof window === "undefined") return false;
+  if (getTeacherToken()) return false;
+  const siteToken = getToken();
+  if (!siteToken) return false;
+  const role = getRole();
+  if (role !== "TEACHER" && role !== "ADMIN") return false;
+  localStorage.setItem(TOKEN_KEY, siteToken);
+  return true;
+}
+
+/**
+ * Panel sarlavhasi uchun ism — qarz olingan token bilan /api/auth/me dan.
+ * ADMIN da o'quvchi profili yo'q (404) — bo'sh qaytadi, hech narsa yozilmaydi.
+ */
+export async function fetchTeacherName(): Promise<string> {
+  try {
+    const me = await teacherApi<AuthResponse>("/api/auth/me");
+    const name = me.username ?? "";
+    if (name) localStorage.setItem(NAME_KEY, name);
+    return name;
+  } catch {
+    return "";
+  }
 }
 
 /** 401/403 — sessiya tugagan yoki rol yetmaydi: qayta kirish sahifasiga. */
@@ -65,11 +115,37 @@ export async function teacherApi<T>(path: string, init?: RequestInit): Promise<T
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export async function teacherLogin(username: string, password: string): Promise<AuthResponse> {
-  const auth = await teacherApi<AuthResponse>("/api/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ username, password }),
-  });
+/** Panelga kirgan hisob — faqat sarlavhaga kerak bo'lgan qismi. */
+export type TeacherSession = { username: string; role: Role };
+
+/** /api/admin/auth/login javobi (AdminAuthController.LoginResponse). */
+type AdminLoginResponse = { token: string | null; username: string; role: string };
+
+/**
+ * Panelga kirish. Oddiy /api/auth/login orqali; administrator uchun server u
+ * yerda 403 qaytaradi («Bu hisob boshqaruv paneli uchun») — unda o'sha
+ * ma'lumotlar bilan /api/admin/auth/login sinab ko'riladi (B51): server
+ * ADMIN ni /api/teacher/** ga qo'yadi, demak panel unga ham ochiq.
+ */
+export async function teacherLogin(username: string, password: string): Promise<TeacherSession> {
+  const body = JSON.stringify({ username, password });
+  let auth: AuthResponse;
+  try {
+    auth = await teacherApi<AuthResponse>("/api/auth/login", { method: "POST", body });
+  } catch (err) {
+    if (!(err instanceof TeacherApiError) || err.status !== 403) throw err;
+    let admin: AdminLoginResponse;
+    try {
+      admin = await teacherApi<AdminLoginResponse>("/api/admin/auth/login", { method: "POST", body });
+    } catch {
+      // Admin ham emas — asl xabar («boshqaruv paneli uchun») ko'rsatiladi
+      throw err;
+    }
+    if (admin.role !== "ADMIN" || !admin.token) throw err;
+    localStorage.setItem(TOKEN_KEY, admin.token);
+    localStorage.setItem(NAME_KEY, admin.username || username);
+    return { username: admin.username || username, role: "ADMIN" };
+  }
   if (auth.role !== "TEACHER" && auth.role !== "ADMIN") {
     throw new TeacherApiError(
       currentLang() === "ru"
@@ -78,11 +154,12 @@ export async function teacherLogin(username: string, password: string): Promise<
       403,
     );
   }
+  const name = auth.username ?? username;
   if (auth.token) {
     localStorage.setItem(TOKEN_KEY, auth.token);
-    localStorage.setItem(NAME_KEY, auth.username ?? username);
+    localStorage.setItem(NAME_KEY, name);
   }
-  return auth;
+  return { username: name, role: auth.role };
 }
 
 // ============================ Turlar ============================
@@ -253,4 +330,108 @@ export function pupilsCsv(pupils: ClassPupil[], lang: Lang = "uz"): string {
     p.streakDays, p.quizzesTotal, p.quizzesWeek, p.avgScorePct ?? "", p.perfectQuizzes, p.chatsTotal, p.heroesTalked,
     p.filmsCompleted, `${p.achievementsEarned}/${p.achievementsTotal}`, p.lastActiveDate ?? ""].map(q).join(";"));
   return "\ufeff" + [head.map(q).join(";"), ...rows].join("\r\n");
+}
+
+// ============================ O'quvchilarni ommaviy qo'shish (B53) ============================
+
+/** Serverdagi `PupilProvisioningService` yozuvlari bilan bir xil. */
+export type PupilInput = {
+  firstName: string;
+  lastName: string;
+  /** Matn maydonidagi ASL qator raqami (1 dan) — server «o'tkazib yuborildi» ro'yxatida shuni qaytaradi. */
+  line?: number;
+};
+export type Credential = { profileId: number; firstName: string; lastName: string; username: string; password: string };
+/** `code` — mashina kodi (uz/ru matnni mijoz tanlaydi); `reason` — zaxira o'zbekcha matn. */
+export type SkipCode = "BAD_NAME" | "DUPLICATE_IN_LIST" | "ALREADY_IN_CLASS";
+export type Skipped = { line: number; firstName: string; lastName: string; code?: SkipCode | string; reason: string };
+export type BulkResult = { created: Credential[]; skipped: Skipped[] };
+export type PupilLogin = {
+  profileId: number;
+  firstName: string;
+  lastName: string;
+  displayName: string | null;
+  username: string;
+  nicknameChosen: boolean;
+};
+
+/** Server bir so'rovda shuncha qatorni qabul qiladi (`PupilProvisioningService.MAX_BULK`). */
+export const MAX_BULK_PUPILS = 60;
+
+/**
+ * «Ism Familiya» ro'yxatini qatorlarga ajratish. Ajratuvchi: bo'sh joy, «,» yoki
+ * «;» — birinchi so'z ism, qolgani familiya («Ali Valiyev Karimovich» → familiya
+ * «Valiyev Karimovich»). Boshidagi raqam («1.», «2)») tashlanadi — o'qituvchi
+ * raqamlangan ro'yxatni ham tashlay oladi. Bo'sh qatorlar o'tkazib yuboriladi;
+ * bir so'zli qator `bad` ga tushadi (qator raqami 1 dan, bo'sh qatorlar bilan).
+ * `ok` dagi har yozuvda ham asl qator raqami (`line`) bor — server uni javobda qaytaradi.
+ */
+export function parsePupilLines(text: string): { ok: PupilInput[]; bad: { line: number; text: string }[] } {
+  const ok: PupilInput[] = [];
+  const bad: { line: number; text: string }[] = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const words = line
+      .replace(/^\d+\s*[.)]\s*/, "")
+      .split(/[\s,;]+/)
+      .filter(Boolean);
+    if (words.length < 2) {
+      bad.push({ line: i + 1, text: line });
+      return;
+    }
+    ok.push({ firstName: words[0], lastName: words.slice(1).join(" "), line: i + 1 });
+  });
+  return { ok, bad };
+}
+
+/**
+ * Taxminiy login — ko'rsatma uchun (haqiqiyini server beradi: band bo'lsa
+ * «2», «3» qo'shiladi). Qoida serverdagi `baseUsername` bilan bir xil.
+ */
+export function previewUsername(first: string, last: string): string {
+  let base = `${suggestUsername(first)}_${suggestUsername(last)}`.slice(0, 20);
+  while (base.length < 3) base += "_o";
+  return base;
+}
+
+/**
+ * Yaratishdan keyin matn maydonida nima qoladi: o'tkazib yuborilgan va yaroqsiz
+ * qatorlar (o'qituvchi tuzatib qayta yuborsin); yaratilganlar va bo'sh qatorlar tushadi.
+ */
+export function remainingText(text: string, skippedLines: number[], badLines: number[]): string {
+  const keep = new Set([...skippedLines, ...badLines]);
+  return text
+    .split(/\r?\n/)
+    .filter((raw, i) => raw.trim() !== "" && keep.has(i + 1))
+    .join("\n");
+}
+
+export const bulkCreatePupils = (classId: number | string, pupils: PupilInput[]) =>
+  teacherApi<BulkResult>(`/api/teacher/classes/${classId}/pupils/bulk`, {
+    method: "POST",
+    body: JSON.stringify({ pupils }),
+  });
+
+export const resetPupilPassword = (classId: number | string, profileId: number) =>
+  teacherApi<Credential>(`/api/teacher/classes/${classId}/pupils/${profileId}/password`, { method: "POST" });
+
+export const fetchPupilLogins = (classId: number | string) =>
+  teacherApi<PupilLogin[]>(`/api/teacher/classes/${classId}/pupils/logins`);
+
+const CARD_TEXT: Texts<{ site: string; login: string; password: string; code: string }> = {
+  uz: { site: "Sayt", login: "Login", password: "Parol", code: "Sinf kodi" },
+  ru: { site: "Сайт", login: "Логин", password: "Пароль", code: "Код класса" },
+};
+
+/** Bitta kartochka matni — «Nusxa olish» tugmasi uchun. */
+export function loginCardText(c: Credential, code: string, lang: Lang = "uz", siteUrl = "https://tiriktarix.uz"): string {
+  const l = CARD_TEXT[lang] ?? CARD_TEXT.uz;
+  return [
+    `${c.firstName} ${c.lastName}`,
+    `${l.site}: ${siteUrl.replace(/^https?:\/\//, "")}`,
+    `${l.login}: ${c.username}`,
+    `${l.password}: ${c.password}`,
+    `${l.code}: ${code}`,
+  ].join("\n");
 }

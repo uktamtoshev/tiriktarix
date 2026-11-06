@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, getClientId, getToken, logout, Profile } from "@/lib/api";
+import { api, authApi, AvatarState, getClientId, getRole, getToken, logout, Profile, Role } from "@/lib/api";
 import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
@@ -47,6 +47,7 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Достижения",
     myClass: "Мой класс",
+    teacherPanel: "Панель учителя",
     days: "дн.",
     level: (n: number) => `${n}-й уровень`,
     myHero: "Мой герой",
@@ -72,6 +73,7 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Yutuqlar",
     myClass: "Mening sinfim",
+    teacherPanel: "O'qituvchi paneli",
     days: "kun",
     level: (n: number) => `${n}-daraja`,
     myHero: "Mening qahramonim",
@@ -97,6 +99,7 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Досягнення",
     myClass: "Мій клас",
+    teacherPanel: "Панель учителя",
     days: "дн.",
     level: (n: number) => `${n}-й рівень`,
     myHero: "Мій герой",
@@ -137,6 +140,8 @@ export default function Header() {
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
   /** Hisobga kirganmi — «Chiqish» yoki «Ro'yxatdan o'tish» ko'rsatiladi. */
   const [signedIn, setSignedIn] = useState(false);
+  /** Sessiya roli — TEACHER/ADMIN bo'lsa «O'qituvchi paneli» havolasi (B51). Faqat ko'rsatish uchun. */
+  const [role, setRole] = useState<Role>("USER");
   const prevXp = useRef(0);
   const [xpBumped, setXpBumped] = useState(false);
   const [vaultSpinning, setVaultSpinning] = useState(false);
@@ -218,10 +223,12 @@ export default function Header() {
       .then((state) => {
         setAvatar(state);
         setSignedIn(Boolean(getToken()));
+        setRole(getRole());
       })
       .catch(() => {
         setAvatar(null);
         setSignedIn(Boolean(getToken()));
+        setRole(getRole());
       });
   }, [pathname]);
 
@@ -369,6 +376,20 @@ export default function Header() {
             </Link>
           )}
 
+          {/* O'qituvchi/admin hisobida — panelga havola; bolaga ko'rinmaydi (B51) */}
+          {role !== "USER" && (
+            <Link
+              href="/oqituvchi"
+              aria-label={t.teacherPanel}
+              title={t.teacherPanel}
+              className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden lg:block`}
+            >
+              {/* 1024–1280 px da navigatsiya siqilmasin: faqat belgi, matn — xl dan */}
+              <span aria-hidden className="xl:hidden">🎓</span>
+              <span className="hidden xl:inline">{t.teacherPanel}</span>
+            </Link>
+          )}
+
           {/* Til tanlagich — UZ | RU; telefonda menyuning ichida, u yerda joy kengroq */}
           <LangSwitch className="hidden sm:flex" />
 
@@ -421,6 +442,8 @@ export default function Header() {
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
               { href: "/sinfim", label: t.myClass },
+              // Panel havolasi faqat o'qituvchi/admin hisobida (B51)
+              ...(role !== "USER" ? [{ href: "/oqituvchi", label: t.teacherPanel }] : []),
             ].map((item, i) => {
               const active = isActive(item.href, pathname);
               return (

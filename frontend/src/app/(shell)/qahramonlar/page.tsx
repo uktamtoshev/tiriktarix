@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
-import { api, Era, Hero } from "@/lib/api";
+import { api, Era, fetchProgressSummary, Hero, HeroProgress, ProgressSummary } from "@/lib/api";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
+import { HeroProgressDots } from "@/components/ui/ProgressMarks";
 import FilterChip from "@/components/ui/FilterChip";
 import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import { CornerFrame } from "@/components/ui/Ornament";
@@ -129,16 +130,45 @@ type SortMode = "fame" | "davr" | "alifbo";
 /** Bir bosishda shuncha karta qo'shiladi — 120 ta kartani birdan chizmaymiz. */
 const TAIL_PAGE = 24;
 
+/*
+  Davr filtri manzildan: /qahramonlar?davr=<kod> (test natijasidagi «Ajdod
+  bilan gaplash» tugmasi). useSearchParams() o'rniga manzil tashqi do'kon
+  sifatida o'qiladi — sabab voqealar/page.tsx da; serverda va gidratatsiyada
+  null qaytadi.
+*/
+const NO_SUBSCRIBE = () => () => {};
+
+function readEraFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("davr");
+}
+
+function serverEra(): string | null {
+  return null;
+}
+
 export default function HeroesPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
   const [heroes, setHeroes] = useState<Hero[]>([]);
-  const [eras, setEras] = useState<Era[]>([]);
   const [error, setError] = useState(false);
+  /* Ajdod medalyonlaridagi nuqtalar. null — javob hali kelmagan yoki xato:
+     u holda nuqtalar chizilmaydi, zal oldingidek ishlayveradi. */
+  const [progress, setProgress] = useState<ProgressSummary | null>(null);
   /* Zal katta bo'lib ketdi (120+ ajdod) — davr filtri va qidiruvsiz kerakli
      ajdodni topish qiyin. null — barcha davrlar. */
-  const [eraFilter, setEraFilter] = useState<number | null>(null);
+  const urlEra = useSyncExternalStore(NO_SUBSCRIBE, readEraFromUrl, serverEra);
+  /* undefined — bola chipga hali tegmagan: filtr manzildagi davrdan olinadi.
+     Chipni bosgach (null yoki id) uning tanlovi manzildan ustun turadi. */
+  const [pickedEra, setPickedEra] = useState<number | null | undefined>(undefined);
+  const [eras, setEras] = useState<Era[]>([]);
+  const eraFilter: number | null =
+    pickedEra !== undefined
+      ? pickedEra
+      : urlEra
+        ? (eras.find((e) => e.code === urlEra)?.id ?? null)
+        : null;
+  const setEraFilter = setPickedEra;
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("fame");
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
@@ -153,6 +183,20 @@ export default function HeroesPage() {
   const [tail, setTail] = useState({ key: pagingKey, count: TAIL_PAGE });
   if (tail.key !== pagingKey) setTail({ key: pagingKey, count: TAIL_PAGE });
   const tailCount = tail.key === pagingKey ? tail.count : TAIL_PAGE;
+
+  useEffect(() => {
+    let live = true;
+    fetchProgressSummary()
+      .then((p) => {
+        if (live) setProgress(p);
+      })
+      .catch(() => {
+        if (live) setProgress(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -285,7 +329,8 @@ export default function HeroesPage() {
           <div className="grid gap-6 md:grid-cols-2">
             {great.map((h, i) => (
               <HeroCard key={h.slug} hero={h} index={i} lang={lang}
-                startChat={t.startChat} greatBadge={t.greatBadge} />
+                startChat={t.startChat} greatBadge={t.greatBadge}
+                progress={progress ? (progress.heroes[h.slug] ?? null) : undefined} />
             ))}
           </div>
         </section>
@@ -301,7 +346,8 @@ export default function HeroesPage() {
         <div className="grid gap-6 md:grid-cols-3">
           {restShown.map((h, i) => (
             <HeroCard key={h.slug} hero={h} index={i} lang={lang}
-              startChat={t.startChat} greatBadge={t.greatBadge} />
+              startChat={t.startChat} greatBadge={t.greatBadge}
+              progress={progress ? (progress.heroes[h.slug] ?? null) : undefined} />
           ))}
         </div>
         {rest.length > tailCount && (
@@ -346,12 +392,15 @@ function HeroCard({
   lang,
   startChat,
   greatBadge,
+  progress,
 }: {
   hero: Hero;
   index: number;
   lang: Lang;
   startChat: string;
   greatBadge: string;
+  /** undefined — progress hali yuklanmagan (nuqtalar chizilmaydi); null — ajdod bo'yicha ma'lumot yo'q. */
+  progress?: HeroProgress | null;
 }) {
   const accent = accentOf(h);
   const card = heroCard(h, lang);
@@ -404,6 +453,7 @@ function HeroCard({
             caption={portraitCaption(h, lang)}
             className="mt-3"
           />
+          {progress !== undefined && <HeroProgressDots entry={progress} />}
 
           <h2 className="mt-6 font-display text-xl font-bold uppercase tracking-[0.08em] text-marble">
             {card.name}

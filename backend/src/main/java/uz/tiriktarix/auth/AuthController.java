@@ -60,10 +60,13 @@ public class AuthController {
 
     private final AuthService authService;
     private final AvatarService avatarService;
+    private final LoginThrottle loginThrottle;
 
-    public AuthController(AuthService authService, AvatarService avatarService) {
+    public AuthController(AuthService authService, AvatarService avatarService,
+                          LoginThrottle loginThrottle) {
         this.authService = authService;
         this.avatarService = avatarService;
+        this.loginThrottle = loginThrottle;
     }
 
     /**
@@ -90,7 +93,18 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthResponse login(@RequestBody LoginRequest request) {
-        var result = authService.login(request.username(), request.password());
+        loginThrottle.check(request.username());
+        AuthService.AuthResult result;
+        try {
+            result = authService.login(request.username(), request.password());
+        } catch (ResponseStatusException e) {
+            // Faqat noto'g'ri taxallus/parol (401) sanaladi; 403/404 parol to'g'ri bo'lgandan keyin keladi
+            if (e.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                loginThrottle.failed(request.username());
+            }
+            throw e;
+        }
+        loginThrottle.succeeded(request.username());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
                 ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
                 result.role());
