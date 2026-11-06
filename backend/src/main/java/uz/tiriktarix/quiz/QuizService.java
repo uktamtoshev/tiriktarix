@@ -32,6 +32,12 @@ public class QuizService {
     /** Bitta submit dagi javoblarning yuqori chegarasi (haqiqiy sinovlar 10 tagacha). */
     public static final int MAX_ANSWERS = 50;
 
+    /**
+     * GET ...?size= uchun yuqori chegara. «Sinf jangi» 4x4 doska uchun 16 ta
+     * savol so'raydi; boshqa mijoz butun bankni bir so'rovda tortib ketmasin.
+     */
+    public static final int MAX_QUIZ_SIZE = 40;
+
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     public record QuestionDto(Long id, String questionUz, List<String> options,
@@ -144,26 +150,47 @@ public class QuizService {
         this.properties = properties;
     }
 
+    /**
+     * So'ralgan savollar sonini chegaralaydi: bo'sh (null) — odatiy son,
+     * aks holda 1..{@link #MAX_QUIZ_SIZE} oralig'iga keltiriladi.
+     */
+    static int clampSize(Integer size, int fallback) {
+        if (size == null) {
+            return fallback;
+        }
+        return Math.max(1, Math.min(size, MAX_QUIZ_SIZE));
+    }
+
     /** M1 mikro-viktorina: qahramon puldan tasodifiy tanlab olingan savollar. */
     public List<QuestionDto> heroQuiz(String heroSlug) {
+        return heroQuiz(heroSlug, properties.quiz().microQuizSize());
+    }
+
+    /** Qahramon bo'yicha savollar, {@code limit} tagacha (Sinf jangi — doska uchun). */
+    public List<QuestionDto> heroQuiz(String heroSlug, int limit) {
         var hero = heroRepository.findBySlug(heroSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Qahramon topilmadi"));
         List<QuizQuestion> questions = new ArrayList<>(questionRepository.findByHeroId(hero.getId()));
         Collections.shuffle(questions);
         return questions.stream()
-                .limit(properties.quiz().microQuizSize())
+                .limit(limit)
                 .map(QuestionDto::from)
                 .toList();
     }
 
     /** M4. Davr testi: bankdan tasodifiy tanlab olingan savollar. */
     public List<QuestionDto> eraQuiz(String eraCode) {
+        return eraQuiz(eraCode, properties.quiz().eraTestSize());
+    }
+
+    /** Davr bo'yicha savollar, {@code limit} tagacha (bank kichik bo'lsa — borichasi). */
+    public List<QuestionDto> eraQuiz(String eraCode, int limit) {
         var era = eraRepository.findByCode(eraCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Davr topilmadi"));
         List<QuizQuestion> questions = new ArrayList<>(questionRepository.findByEraId(era.getId()));
         Collections.shuffle(questions);
         return questions.stream()
-                .limit(properties.quiz().eraTestSize())
+                .limit(limit)
                 .map(QuestionDto::from)
                 .toList();
     }
@@ -173,6 +200,11 @@ public class QuizService {
      * Film uchun alohida savol yozilmaydi — ishonchlilik konturi bitta (M1).
      */
     public List<QuestionDto> filmQuiz(Long filmId) {
+        return filmQuiz(filmId, properties.quiz().filmQuizSize());
+    }
+
+    /** Film bo'yicha savollar, {@code limit} tagacha. */
+    public List<QuestionDto> filmQuiz(Long filmId, int limit) {
         Film film = filmRepository.findById(filmId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Film topilmadi"));
         List<QuizQuestion> pool = filmPool(film);
@@ -181,7 +213,7 @@ public class QuizService {
         }
         Collections.shuffle(pool);
         return pool.stream()
-                .limit(properties.quiz().filmQuizSize())
+                .limit(limit)
                 .map(QuestionDto::from)
                 .toList();
     }
@@ -261,8 +293,11 @@ public class QuizService {
         return order.get((int) Math.floorMod(epochDay, (long) order.size()));
     }
 
-    /** SplitMix64 yakunlovchisi — id ni bir tekis tarqalgan songa aylantiradi (JVM ga bog'liq emas). */
-    static long mix(long x) {
+    /**
+     * SplitMix64 yakunlovchisi — id ni bir tekis tarqalgan songa aylantiradi (JVM ga bog'liq emas).
+     * Ochiq: «Bugun» bloki ({@code DailyQuestService}) ham kunlik to'plamni shu bilan tanlaydi.
+     */
+    public static long mix(long x) {
         x = (x ^ (x >>> 30)) * 0xBF58476D1CE4E5B9L;
         x = (x ^ (x >>> 27)) * 0x94D049BB133111EBL;
         return x ^ (x >>> 31);

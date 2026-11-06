@@ -12,6 +12,7 @@ import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
 import { eraName, quizQuestion } from "@/lib/content.ru";
+import { matchesQuery } from "@/lib/search";
 import WarriorFigure from "@/components/art/WarriorFigure";
 
 const TXT = {
@@ -39,6 +40,8 @@ const TXT = {
     yourName: "Твоё имя",
     yourTopic: "Твоя тема",
     topicHint: "Вопросы придут из этой темы. У соперника она может быть другой.",
+    topicSearch: "Найти тему…",
+    topicNone: "Такой темы нет",
     waiting: "Ожидание…",
     join: "Войти",
     getCode: "Получить код",
@@ -103,6 +106,8 @@ const TXT = {
     yourName: "Isming",
     yourTopic: "Mavzung",
     topicHint: "Savollar shu mavzudan keladi. Raqibingniki boshqa bo'lishi mumkin.",
+    topicSearch: "Mavzuni qidir…",
+    topicNone: "Bunday mavzu yo'q",
     waiting: "Kutilmoqda…",
     join: "Qo'shilish",
     getCode: "Kod olish",
@@ -167,6 +172,8 @@ const TXT = {
     yourName: "Твоє ім'я",
     yourTopic: "Твоя тема",
     topicHint: "Питання прийдуть із цієї теми. У суперника вона може бути іншою.",
+    topicSearch: "Знайти тему…",
+    topicNone: "Такої теми немає",
     waiting: "Очікування…",
     join: "Увійти",
     getCode: "Отримати код",
@@ -245,6 +252,8 @@ export default function DuelPage() {
   const [eras, setEras] = useState<Era[]>([]);
   const [nickname, setNickname] = useState("");
   const [topic, setTopic] = useState<Topic | null>(null);
+  // Mavzu chiplarini toraytiruvchi qidiruv (≈130 ta chip)
+  const [topicQuery, setTopicQuery] = useState("");
   // Fon: davr bo'yicha bellashuvda o'sha davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(topic?.scope.startsWith("era:") ? topic.scope.slice(4) : null);
   const [codeInput, setCodeInput] = useState("");
@@ -410,6 +419,7 @@ export default function DuelPage() {
     setQueue(null);
     setTopic(null);
     setCodeInput("");
+    setTopicQuery("");
     setError(null);
     setStep("mode");
   }
@@ -501,10 +511,13 @@ export default function DuelPage() {
     const quick = step === "quick";
     const ai = step === "ai";
     const ready = topic !== null && (!joining || codeInput.trim().length === 4);
+    // scope (era:temuriylar / hero:amir-temur) — ruscha interfeysda ham lotincha qidirish imkonini beradi
+    const shownTopics = topics.filter((item) => matchesQuery([item.label, item.scope.slice(item.scope.indexOf(":") + 1)], topicQuery));
     return (
       <div className="space-y-8">
         {backButton(() => {
           setStep("mode");
+          setTopicQuery("");
           setError(null);
         })}
 
@@ -549,9 +562,20 @@ export default function DuelPage() {
               {t.yourTopic}
             </span>
             <p className="mt-1 text-xs text-dust">{t.topicHint}</p>
+            {/* text-base — iOS fokusda zoom qilmasligi uchun (≥16px) */}
+            <input
+              type="search"
+              value={topicQuery}
+              onChange={(e) => setTopicQuery(e.target.value)}
+              placeholder={t.topicSearch}
+              aria-label={t.topicSearch}
+              autoComplete="off"
+              className="mt-3 min-h-[44px] w-full rounded-md border border-steel-2 bg-tun/60 px-4 py-2.5 text-base text-marble outline-none placeholder:text-dust/60 focus:border-zar/60 sm:text-sm"
+            />
             <div className="tt-no-scrollbar mt-3 max-h-64 overflow-y-auto pr-1">
+              {shownTopics.length === 0 && <p className="text-xs text-dust">{t.topicNone}</p>}
               <div className="flex flex-wrap gap-2">
-                {topics.map((item) => (
+                {shownTopics.map((item) => (
                   <button
                     key={item.scope}
                     onClick={() => setTopic(item)}
@@ -656,6 +680,7 @@ export default function DuelPage() {
               onClick={() => {
                 duelApi.dequeue().catch(() => undefined);
                 setQueue(null);
+                setTopicQuery("");
                 setStep("mode");
               }}
             >

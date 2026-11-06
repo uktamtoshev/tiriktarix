@@ -7,6 +7,7 @@ import { heroYears } from "@/lib/eras";
 import { useBackdropEraId } from "@/lib/backdrop";
 import { api, API_URL, ChatAnswer, Era, FactCard, getClientId, Hero, QuizQuestion, tellMascot } from "@/lib/api";
 import { rememberLast } from "@/lib/lastActivity";
+import { clearTranscript, loadTranscript, saveTranscript } from "@/lib/chatHistory";
 import QuizRunner from "@/components/QuizRunner";
 import QuizNextSteps from "@/components/QuizNextSteps";
 import Panel from "@/components/ui/Panel";
@@ -41,6 +42,8 @@ const TXT = {
     browserVoice:
       "Предок сейчас говорит голосом браузера — когда его собственный голос будет готов, он сменится.",
     connectionLost: "Извините, связь прервалась. Попробуйте ещё раз.",
+    clear: "Очистить беседу",
+    restored: "Беседа восстановлена",
     loading: "Загрузка…",
     notFound: "Такой предок не найден",
     notFoundHint: "Ссылка могла устареть или имя написано с ошибкой.",
@@ -74,6 +77,8 @@ const TXT = {
     browserVoice:
       "Ajdod hozir brauzer ovozi bilan gapiryapti — o'z ovozi tayyor bo'lganda almashadi.",
     connectionLost: "Kechirasiz, aloqa uzildi. Yana urinib ko'ring.",
+    clear: "Suhbatni tozalash",
+    restored: "Suhbat tiklandi",
     loading: "Yuklanmoqda…",
     notFound: "Bunday ajdod topilmadi",
     notFoundHint: "Havola eskirgan yoki ism noto'g'ri yozilgan bo'lishi mumkin.",
@@ -106,6 +111,8 @@ const TXT = {
     browserVoice:
       "Предок зараз говорить голосом браузера — коли його власний голос буде готовий, він зміниться.",
     connectionLost: "Вибачте, зв'язок урвався. Спробуйте ще раз.",
+    clear: "Очистити бесіду",
+    restored: "Бесіду відновлено",
     loading: "Завантаження…",
     notFound: "Такого предка не знайдено",
     notFoundHint: "Посилання могло застаріти або ім'я написано з помилкою.",
@@ -148,6 +155,8 @@ type Message = {
   source?: string | null;
   /** NONE — oddiy javob; NO_FACT/OFF_TOPIC — rad javobi, toshga o'yilgandek chiziladi. */
   refusal?: ChatAnswer["refusalType"];
+  /** Aloqa uzilishi kabi vaqtinchalik xabar — suhbat tarixiga saqlanmaydi. */
+  transient?: boolean;
 };
 
 /**
@@ -211,6 +220,11 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   */
   const [allSuggestions, setAllSuggestions] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  /* Suhbat sessionStorage dan tiklandimi — yuqorida tinch yozuv chiqadi */
+  const [restored, setRestored] = useState(false);
+  /* Qaysi ajdodning suhbati hozir `messages` da: ajdod almashganda eski
+     xabarlar yangi ajdodning kaliti ostiga yozilib ketmasin */
+  const loadedSlugRef = useRef<string | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
@@ -236,11 +250,22 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const accent: MedallionAccent = hero?.accent ?? "zar";
 
   useEffect(() => {
+    loadedSlugRef.current = null;
     api<Hero>(`/api/heroes/${slug}`)
       .then((h) => {
         setHero(h);
         setNotFound(false);
-        setMessages([{ role: "hero", text: h.greetingUz, greeting: true }]);
+        // Salomlashuv doim birinchi; saqlangan suhbat bo'lsa — uning ustiga tiklanadi
+        const greeting: Message = { role: "hero", text: h.greetingUz, greeting: true };
+        const saved = loadTranscript(slug);
+        if (saved && saved.length > 1) {
+          setMessages(saved[0].greeting ? saved : [greeting, ...saved]);
+          setRestored(true);
+        } else {
+          setMessages([greeting]);
+          setRestored(false);
+        }
+        loadedSlugRef.current = slug;
         // Bosh sahifadagi «Davom etish» kartasi shu ajdodga qaytaradi
         rememberLast({
           kind: "hero",
@@ -461,6 +486,23 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, quiz]);
 
+  // Suhbat o'zgarganda saqlanadi (yuklanish tugamaguncha — yo'q)
+  useEffect(() => {
+    if (loadedSlugRef.current !== slug) return;
+    if (messages.length > 1) saveTranscript(slug, messages);
+  }, [slug, messages]);
+
+  /** «Suhbatni tozalash»: tarix va mini-sinov boshidan boshlanadi. */
+  function clearChat() {
+    audioRef.current?.pause();
+    window.speechSynthesis?.cancel();
+    setSpeakingIdx(null);
+    clearTranscript(slug);
+    setRestored(false);
+    setQuiz(null);
+    setMessages((m) => m.filter((x) => x.greeting).slice(0, 1));
+  }
+
   async function send(question: string) {
     const text = question.trim();
     if (!text || sending) return;
@@ -493,7 +535,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     } catch {
       setMessages((m) => [
         ...m,
-        { role: "hero", text: t.connectionLost },
+        { role: "hero", text: t.connectionLost, transient: true },
       ]);
     } finally {
       setSending(false);
@@ -638,6 +680,30 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         <div className="space-y-4">
           {/* Xabarlar pastdan yuqoriga to'planadi — suhbat o'ramasi kabi */}
           <Panel className="flex min-h-[52vh] flex-col justify-end gap-4 p-5 sm:p-6">
+            {messages.length > 1 && (
+              <div className="mb-4 flex items-center justify-between gap-3">
+                {restored ? (
+                  <p
+                    role="status"
+                    className="flex-1 text-center text-[10px] uppercase tracking-[0.2em] text-dust/70"
+                  >
+                    {t.restored}
+                  </p>
+                ) : (
+                  <span className="flex-1" />
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearChat}
+                  disabled={sending}
+                  className="min-h-[44px] shrink-0"
+                >
+                  {t.clear}
+                </Button>
+              </div>
+            )}
             {messages.map((m, i) => (
               <Message
                 key={i}

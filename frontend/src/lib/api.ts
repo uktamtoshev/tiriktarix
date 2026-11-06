@@ -1,6 +1,8 @@
 // Tirik tarix backend API mijozi.
 
 import { clearAllQuizzes } from "@/lib/quizStorage";
+import { clearAllTranscripts } from "@/lib/chatHistory";
+import { clearInviteCode } from "@/lib/classInvite";
 
 // Docker sborkasida NEXT_PUBLIC_API_URL berilmaydi, shuning uchun standart
 // qiymat — ishlab chiqarish manzili: aks holda brauzer har bir foydalanuvchi
@@ -235,6 +237,8 @@ export type Profile = {
   rankRu: string;
   /** Maskot kodi (V324), tanlanmagan bo'lsa null. */
   mascot: string | null;
+  /** Kecha faol edi, bugun hali yo'q — seriya bugun kechgacha saqlanadi. */
+  streakAtRisk: boolean;
 };
 
 /** Unvonlar zinapoyasining pog'onasi (V107) — `/api/ranks`. */
@@ -308,6 +312,50 @@ export type ProgressSummary = {
 /** Hisobga bog'langan profilni faqat egasi o'qiydi — token bo'lsa yuboriladi (authApi). */
 export function fetchProgressSummary(): Promise<ProgressSummary> {
   return authApi<ProgressSummary>(`/api/profile/${getClientId()}/progress-summary`);
+}
+
+// ===================== «Bugun» bloki: kunlik topshiriqlar =====================
+
+/** Topshiriq turi. Server ro'yxatni o'zi tuzadi — yangi tur qo'shilsa UI yiqilmasligi kerak. */
+export type DailyQuestKind = "QUIZ" | "CHAT" | "RIDDLE" | "FILM";
+
+export type DailyQuest = {
+  kind: DailyQuestKind;
+  target: number;
+  progress: number;
+  done: boolean;
+  /** Topshiriqni bajarish sahifasi, masalan «/testlar» yoki «/#topishmoq». */
+  href: string;
+};
+
+/** GET /api/profile/{clientId}/daily — bugungi (Toshkent) to'plam va sandiq holati. */
+export type DailyState = {
+  day: string;
+  quests: DailyQuest[];
+  allDone: boolean;
+  chestOpened: boolean;
+  chestXp: number;
+  streakDays: number;
+  activeToday: boolean;
+};
+
+/** POST /api/profile/{clientId}/daily/chest. */
+export type ChestResult = {
+  opened: boolean;
+  alreadyOpened: boolean;
+  xpEarned: number;
+  totalXp: number;
+  streakDays: number;
+  newlyUnlocked: UnlockedItem[];
+};
+
+export function fetchDaily(): Promise<DailyState> {
+  return authApi<DailyState>(`/api/profile/${getClientId()}/daily`);
+}
+
+/** Uchala topshiriq bajarilgach sandiqni ochadi (kuniga bir marta). */
+export function openChest(): Promise<ChestResult> {
+  return authApi<ChestResult>(`/api/profile/${getClientId()}/daily/chest`, { method: "POST" });
 }
 
 // ============================== Reyting jadvali ==============================
@@ -554,6 +602,9 @@ export type AuthResponse = {
 /** O'quvchi ko'radigan o'z sinfi. */
 export type MyClass = { id: number; code: string; nameUz: string; schoolUz: string | null };
 
+/** Qo'shilishdan oldingi qisqa ko'rinish: bola kodni adashtirmasin (GET /api/classroom/preview/{code}). */
+export type ClassPreview = { code: string; nameUz: string; schoolUz: string | null; pupils: number };
+
 /** O'qituvchi ro'yxatidagi sinf. `activeWeek` — oxirgi 7 kunda faol bolalar. */
 export type TeacherClass = MyClass & { pupils: number; activeWeek: number };
 
@@ -699,7 +750,8 @@ export const TEACHER_NAME_KEY = "tirik-tarix-teacher-name";
  * Panel sayt tokenini «qarz olgan» bo'lsa (B51, adoptSiteSession) uning nusxasi ham
  * o'chadi — aks holda o'qituvchi chiqqandan keyin ham shu kompyuterdan /oqituvchi
  * ochiq qolardi. Alohida kirilgan panel sessiyasiga (boshqa token) tegilmaydi.
- * Tugallanmagan sinovlar ham tozalanadi: umumiy kompyuterda keyingi bola ko'rmasin.
+ * Tugallanmagan sinovlar, ajdod bilan suhbat va saqlangan sinf kodi ham tozalanadi:
+ * umumiy kompyuterda keyingi bola ko'rmasin.
  */
 export function logout() {
   const siteToken = localStorage.getItem(TOKEN_KEY);
@@ -710,6 +762,8 @@ export function logout() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(ROLE_KEY);
   clearAllQuizzes();
+  clearAllTranscripts();
+  clearInviteCode();
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */
@@ -731,7 +785,8 @@ export async function authApi<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // javob JSON emas — standart xabar qoladi
     }
-    throw new Error(message);
+    // HTTP kodi — chaqiruvchi «topilmadi» (404) va server/tarmoq xatosini ajrata olishi uchun
+    throw Object.assign(new Error(message), { status: res.status });
   }
   // Ba'zi endpointlar (masalan, DELETE /api/classroom/leave) 200 bilan bo'sh
   // tana qaytaradi — bo'shni JSON deb o'qish «Unexpected end of JSON input»

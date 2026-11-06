@@ -3,6 +3,7 @@ package uz.tiriktarix.quiz;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Modifier;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -53,5 +54,15 @@ class QuizServiceRiddleTest {
         List<Long> bigger = LongStream.rangeClosed(1, 401).boxed().toList();
         long id = QuizService.riddleIdForDay(20_000, bigger);
         assertTrue(id >= 1 && id <= 401);
+    }
+
+    @Test
+    void mixOchiqVaQiymatiOzgarmagan() throws NoSuchMethodException {
+        // «Bugun» bloki (DailyQuestService) mix ni paketdan tashqaridan chaqiradi;
+        // qiymat o'zgarsa topishmoq va kunlik to'plam hamma bolada siljib ketadi.
+        int modifiers = QuizService.class.getDeclaredMethod("mix", long.class).getModifiers();
+        assertTrue(Modifier.isPublic(modifiers) && Modifier.isStatic(modifiers));
+        assertEquals(6238072747940578789L, QuizService.mix(1L));
+        assertEquals(-6387817139659442654L, QuizService.mix(42L));
     }
 }

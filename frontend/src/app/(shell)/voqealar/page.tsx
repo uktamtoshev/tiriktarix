@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, Era, HistoricalEvent } from "@/lib/api";
 import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
@@ -12,6 +12,7 @@ import { CornerFrame } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, eventCard } from "@/lib/content.ru";
+import { matchesQuery } from "@/lib/search";
 
 const TXT = {
   ru: {
@@ -24,6 +25,11 @@ const TXT = {
     offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     all: "Все",
     empty: "Для этой эпохи событий не найдено.",
+    searchPlaceholder: "Название, место или год…",
+    searchAria: "Поиск по событиям",
+    clear: "Очистить",
+    found: (n: number) => `Найдено: ${n}`,
+    emptyQuery: (q: string) => `По запросу «${q}» событий не найдено.`,
   },
   uz: {
     overline: "Darvoza II",
@@ -35,6 +41,11 @@ const TXT = {
     offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     all: "Barchasi",
     empty: "Bu davr uchun voqealar topilmadi.",
+    searchPlaceholder: "Voqea nomi, joy yoki yil…",
+    searchAria: "Voqealarda qidirish",
+    clear: "Tozalash",
+    found: (n: number) => `Topildi: ${n}`,
+    emptyQuery: (q: string) => `«${q}» bo'yicha voqea topilmadi.`,
   },
   uk: {
     overline: "Брама II",
@@ -46,6 +57,11 @@ const TXT = {
     offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     all: "Усі",
     empty: "Для цієї епохи подій не знайдено.",
+    searchPlaceholder: "Назва, місце або рік…",
+    searchAria: "Пошук за подіями",
+    clear: "Очистити",
+    found: (n: number) => `Знайдено: ${n}`,
+    emptyQuery: (q: string) => `За запитом «${q}» подій не знайдено.`,
   },
 };
 
@@ -71,6 +87,15 @@ function serverEra(): string {
   return "all";
 }
 
+/** ?q=<so'z> — qidiruv maydonining boshlang'ich qiymati (ulashiladigan havola uchun). */
+function readQFromUrl(): string {
+  return new URLSearchParams(window.location.search).get("q") ?? "";
+}
+
+function serverQ(): string {
+  return "";
+}
+
 export default function EventsPage() {
   const t = useT(TXT);
   const { lang } = useLang();
@@ -85,6 +110,11 @@ export default function EventsPage() {
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(selected === "all" ? null : selected);
   const setSelected = setPicked;
+  /* Qidiruv: manzil faqat boshlang'ich qiymat; useDeferredValue — taymersiz «debounce». */
+  const urlQ = useSyncExternalStore(NO_SUBSCRIBE, readQFromUrl, serverQ);
+  const [typed, setTyped] = useState<string | null>(null);
+  const query = typed ?? urlQ;
+  const deferred = useDeferredValue(query);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -109,8 +139,28 @@ export default function EventsPage() {
   }, [country]);
 
   const eraById = useMemo(() => new Map(eras.map((e) => [e.id, e])), [eras]);
-  const visible =
-    selected === "all" ? events : events.filter((e) => eraById.get(e.eraId)?.code === selected);
+  const visible = useMemo(
+    () =>
+      events.filter(
+        (e) =>
+          (selected === "all" || eraById.get(e.eraId)?.code === selected) &&
+          matchesQuery(
+            [
+              e.titleUz,
+              e.descriptionUz,
+              e.locationUz,
+              e.titleRu,
+              e.descriptionRu,
+              e.locationRu,
+              String(e.yearFrom),
+              e.yearTo ? String(e.yearTo) : null,
+            ],
+            deferred,
+          ),
+      ),
+    [events, selected, eraById, deferred],
+  );
+  const searching = deferred.trim() !== "";
 
   return (
     <div className="space-y-12">
@@ -129,6 +179,36 @@ export default function EventsPage() {
           <p className="text-sm text-[#e8a99f]">{t.offline}</p>
         </Panel>
       )}
+
+      <div className="space-y-2.5">
+        {/* text-base — iOS fokusda sahifani zoom qilmasligi uchun (≥16px) */}
+        <div className="relative w-full max-w-xl">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchAria}
+            autoComplete="off"
+            className="min-h-[44px] w-full rounded-md border border-zar/25 bg-steel/70 py-2.5 pe-11 ps-4 text-base text-parchment outline-none placeholder:text-dust/60 focus:border-zar/70 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {query !== "" && (
+            <button
+              type="button"
+              onClick={() => setTyped("")}
+              aria-label={t.clear}
+              className="absolute end-0 top-0 flex h-full min-w-[44px] items-center justify-center text-dust transition-colors hover:text-zar focus-visible:text-zar focus-visible:outline-none"
+            >
+              <span aria-hidden>✕</span>
+            </button>
+          )}
+        </div>
+        {searching && (
+          <p className="text-xs text-dust" role="status" aria-live="polite">
+            {t.found(visible.length)}
+          </p>
+        )}
+      </div>
 
       <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <FilterChip active={selected === "all"} onClick={() => setSelected("all")}>
@@ -195,7 +275,7 @@ export default function EventsPage() {
 
       {visible.length === 0 && !error && (
         <Panel tone="hollow" className="p-8 text-center">
-          <p className="text-sm text-dust">{t.empty}</p>
+          <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
         </Panel>
       )}
     </div>

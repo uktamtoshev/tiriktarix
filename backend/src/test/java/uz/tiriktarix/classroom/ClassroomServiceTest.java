@@ -122,6 +122,29 @@ class ClassroomServiceTest {
         verify(profiles, never()).save(any());
     }
 
+    /** Ko'rinish: kod to'g'rilanadi, sinf nomi, maktab va o'quvchilar soni qaytadi. */
+    @Test
+    void previewReturnsNameSchoolAndPupilCount() {
+        when(classrooms.findByCode("K7M3PX")).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.countByClassroomId(any())).thenReturn(12L);
+
+        ClassroomService.ClassPreview preview = service.preview(" k7m3px ");
+
+        assertEquals("K7M3PX", preview.code());
+        assertEquals("7-A", preview.nameUz());
+        assertEquals("45-maktab", preview.schoolUz());
+        assertEquals(12L, preview.pupils());
+    }
+
+    @Test
+    void previewOfUnknownCodeIs404() {
+        when(classrooms.findByCode(any())).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.preview("ZZZZZZ"));
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
     // ======================= O'quvchi haqida batafsil =======================
 
     /** Bola boshqa o'qituvchining sinfida — u haqida hech narsa ko'rinmaydi. */

@@ -155,6 +155,14 @@ public class ClassroomService {
         }
     }
 
+    /**
+     * Qo'shilishdan oldingi qisqa ko'rinish: bola kodni adashtirib boshqa sinfga
+     * tushib qolmasin. O'qituvchining ismi ochilmaydi — faqat sinf nomi, maktab
+     * va o'quvchilar soni.
+     */
+    public record ClassPreview(String code, String nameUz, String schoolUz, long pupils) {
+    }
+
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final ClassroomRepository classrooms;
@@ -501,6 +509,16 @@ public class ClassroomService {
         p.setClassroomId(c.getId());
         profiles.save(p);
         return MyClass.of(c);
+    }
+
+    /** Kod bo'yicha sinfning qisqa ko'rinishi; kod {@link #join} dagidek to'g'rilanadi, topilmasa — 404. */
+    @Transactional(readOnly = true)
+    public ClassPreview preview(String code) {
+        Classroom c = classrooms.findByCode(normalizeCode(code))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Bunday kodli sinf topilmadi. Kodni o'qituvchingdan qayta so'ra."));
+        return new ClassPreview(c.getCode(), c.getNameUz(), c.getSchoolUz(),
+                profiles.countByClassroomId(c.getId()));
     }
 
     @Transactional

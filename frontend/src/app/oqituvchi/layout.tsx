@@ -10,8 +10,8 @@ import LangSwitch from "@/components/ui/LangSwitch";
 import { Spinner } from "@/components/admin/ui";
 
 const TXT = {
-  uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", signOut: "Chiqish" },
-  ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", signOut: "Выйти" },
+  uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", battle: "Sinf jangi", guide: "Qo'llanma", signOut: "Chiqish" },
+  ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", battle: "Битва класса", guide: "Памятка", signOut: "Выйти" },
 };
 
 /**
@@ -25,6 +25,9 @@ const TXT = {
  * Sayt sarlavhasi bu yerda yo'q, shuning uchun til tanlagich (UZ | RU)
  * o'z sarlavhasida turadi — saytdagi bilan bitta saqlangan tanlov (V335).
  */
+/** Nav havolasi: tap-zona >= 44 px, matn bo'linmaydi (ruscha nomlar uzun). */
+const NAV_LINK = "inline-flex min-h-[44px] items-center whitespace-nowrap";
+
 export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   const t = useT(TXT);
   const pathname = usePathname();
@@ -74,8 +77,8 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-obsidian text-parchment">
-      <header className="border-b border-zar/20 bg-basalt/70">
+    <div className="tt-print-bg min-h-screen bg-obsidian text-parchment">
+      <header className="tt-no-print border-b border-zar/20 bg-basalt/70">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
           <Link href="/oqituvchi" className="flex items-center gap-3">
             <Logo size="sm" />
@@ -83,19 +86,31 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
               {t.platform}
             </span>
           </Link>
-          <nav className="ml-auto flex items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.2em]">
-            <Link href="/oqituvchi" className={pathname === "/oqituvchi" ? "text-zar-bright" : "text-dust hover:text-marble"}>
+          <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-3 sm:gap-x-4 text-[11px] font-semibold uppercase tracking-[0.2em]">
+            <Link href="/oqituvchi" className={`${NAV_LINK} ${pathname === "/oqituvchi" ? "text-zar-bright" : "text-dust hover:text-marble"}`}>
               {t.classes}
             </Link>
             <Link
               href="/oqituvchi/statistika"
-              className={pathname === "/oqituvchi/statistika" ? "text-zar-bright" : "text-dust hover:text-marble"}
+              className={`${NAV_LINK} ${pathname === "/oqituvchi/statistika" ? "text-zar-bright" : "text-dust hover:text-marble"}`}
             >
               {t.stats}
             </Link>
+            <Link
+              href="/oqituvchi/jang"
+              className={`${NAV_LINK} ${pathname.startsWith("/oqituvchi/jang") ? "text-zar-bright" : "text-dust hover:text-marble"}`}
+            >
+              {t.battle}
+            </Link>
+            <Link
+              href="/oqituvchi/qollanma"
+              className={`${NAV_LINK} ${pathname.startsWith("/oqituvchi/qollanma") ? "text-zar-bright" : "text-dust hover:text-marble"}`}
+            >
+              {t.guide}
+            </Link>
             <LangSwitch />
             <span className="hidden text-dust/70 sm:inline">{name}</span>
-            <button onClick={signOut} className="text-dust hover:text-marble">{t.signOut}</button>
+            <button onClick={signOut} className={`${NAV_LINK} text-dust hover:text-marble`}>{t.signOut}</button>
           </nav>
         </div>
       </header>

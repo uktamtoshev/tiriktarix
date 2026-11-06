@@ -23,7 +23,7 @@ class ProfileControllerProgressTest {
     private final ProgressSummaryService summaries = mock(ProgressSummaryService.class);
     private final ProfileController controller = new ProfileController(profiles,
             mock(QuizResultRepository.class), mock(ConversationRepository.class),
-            mock(AchievementService.class), summaries);
+            mock(AchievementService.class), summaries, mock(DailyQuestService.class));
 
     private static LearnerProfile profile(String clientId, Long userId) {
         LearnerProfile p = new LearnerProfile(clientId);

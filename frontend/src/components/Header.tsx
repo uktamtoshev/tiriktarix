@@ -14,6 +14,7 @@ import MascotImage from "@/components/mascots/MascotImage";
 import { isMascot } from "@/lib/mascots";
 import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
+import StreakBanner from "@/components/StreakBanner";
 
 /**
  * Bo'limlar tartibi. Yozuvlar TXT dan olinadi — manzillar esa hech qachon
@@ -49,6 +50,9 @@ const TXT = {
     myClass: "Мой класс",
     teacherPanel: "Панель учителя",
     days: "дн.",
+    streakAria: (n: number) => `Серия: ${n} дн.`,
+    streakToday: "Сегодня ты занимался — серия сохранена",
+    streakNotYet: "Сегодня ты ещё не занимался",
     level: (n: number) => `${n}-й уровень`,
     myHero: "Мой герой",
     signOut: "Выйти",
@@ -75,6 +79,9 @@ const TXT = {
     myClass: "Mening sinfim",
     teacherPanel: "O'qituvchi paneli",
     days: "kun",
+    streakAria: (n: number) => `Seriya: ${n} kun`,
+    streakToday: "Bugun shug'ullanding — seriya saqlandi",
+    streakNotYet: "Bugun hali shug'ullanmading",
     level: (n: number) => `${n}-daraja`,
     myHero: "Mening qahramonim",
     signOut: "Chiqish",
@@ -101,6 +108,9 @@ const TXT = {
     myClass: "Мій клас",
     teacherPanel: "Панель учителя",
     days: "дн.",
+    streakAria: (n: number) => `Серія: ${n} дн.`,
+    streakToday: "Сьогодні ти займався — серію збережено",
+    streakNotYet: "Сьогодні ти ще не займався",
     level: (n: number) => `${n}-й рівень`,
     myHero: "Мій герой",
     signOut: "Вийти",
@@ -340,17 +350,34 @@ export default function Header() {
                   href="/profil"
                   onClick={() => setMenuOpen(false)}
                   title={`${profile.rankEmoji} ${lang === "ru" && profile.rankRu ? profile.rankRu : profile.rankUz} — ${t.level(profile.level)}`}
-                  className="flex items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20"
+                  className="flex items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20 sm:px-3 sm:tracking-[0.12em]"
                 >
                   <Star className="h-3 w-3" />
                   {profile.xp} XP
                 </Link>
               </motion.span>
-              {/* Seriya va «Kirish» faqat keng ekranda: 1280 px da ular joyni
-                  yeb qo'yadi va bo'limlar ro'yxati qirqilib qoladi. */}
-              <span className="hidden items-center gap-1.5 rounded-sm border border-qon/45 bg-qon/12 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#e8a99f] sm:flex lg:hidden 2xl:flex">
-                🔥 {profile.streakDays} {t.days}
-              </span>
+              {/* Seriya telefonda ham ko'rinadi: faqat raqam (3 xonali qiymat ham
+                  sig'adi), «kun» so'zi — sm..lg va 2xl dan (lg..2xl da nav siqilmasin).
+                  Faqat tirik seriya: bugun shug'ullangan yoki hali saqlab qolish
+                  mumkin (streakAtRisk); uzilgan seriya belgisi ko'rsatilmaydi.
+                  Bugun shug'ullanmagan bo'lsa olovcha kulrang: ogohlantiradi. */}
+              {(profile.activeToday || profile.streakAtRisk) && (
+                <Link
+                  href="/profil"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label={`${t.streakAria(profile.streakDays)} — ${profile.activeToday ? t.streakToday : t.streakNotYet}`}
+                  title={profile.activeToday ? t.streakToday : t.streakNotYet}
+                  className={`flex min-h-11 items-center gap-1 rounded-sm border px-1.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] transition sm:gap-1.5 sm:px-3 sm:tracking-[0.12em] ${
+                    profile.activeToday
+                      ? "border-qon/45 bg-qon/12 text-[#e8a99f] hover:border-qon/70"
+                      : "border-steel-2 bg-steel/50 text-dust hover:border-zar/40 [&>span]:opacity-60 [&>span]:grayscale"
+                  }`}
+                >
+                  <span aria-hidden>🔥</span>
+                  {profile.streakDays}
+                  <span className="hidden sm:inline lg:hidden 2xl:inline">{t.days}</span>
+                </Link>
+              )}
             </>
           )}
 
@@ -496,6 +523,7 @@ export default function Header() {
         </nav>
       )}
       </header>
+      <StreakBanner profile={profile} />
     </>
   );
 }

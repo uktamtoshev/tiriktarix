@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { api, Era, QuizQuestion } from "@/lib/api";
 import QuizRunner from "@/components/QuizRunner";
 import ContinueCard from "@/components/ContinueCard";
+import DailyQuests from "@/components/DailyQuests";
 import HeroScene from "@/components/art/HeroScene";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
@@ -218,6 +219,14 @@ export default function Home() {
   const [eras, setEras] = useState<Era[]>([]);
   const [counts, setCounts] = useState<PublicStats | null>(null);
 
+  // Boshqa sahifadan /#topishmoq bilan kelinsa: bo'lim topishmoq yuklangach paydo bo'ladi —
+  // brauzer yozuvni o'sha paytda topa olmaydi, shuning uchun o'zimiz o'tkazamiz.
+  useEffect(() => {
+    if (riddle && window.location.hash === "#topishmoq") {
+      document.getElementById("topishmoq")?.scrollIntoView();
+    }
+  }, [riddle]);
+
   const gates: Gate[] = GATE_SHAPE.map((g) => ({ ...g, ...t.gates[g.href] }));
   // Tartib `statLabels` bilan bir xil: kartochka, davr, voqea, sinov savoli.
   const stats = [
@@ -325,6 +334,16 @@ export default function Home() {
         </Container>
       </section>
 
+      {/* ============================== BUGUN ============================== */}
+      {/* Kunning uchta topshirig'i va sandiq (server hisoblaydi). XP siz yangi
+          mehmonga blok chizilmaydi; bo'shliq blokning o'zida. «Topishmoq»
+          topshirig'i quyidagi #topishmoq bo'limiga olib boradi. */}
+      <section className="relative">
+        <Container width="wide">
+          <DailyQuests />
+        </Container>
+      </section>
+
       {/* ============================= DARVOZALAR ============================= */}
       <section id="darvozalar" className="relative scroll-mt-24 py-24">
         <Container width="wide">
@@ -394,7 +413,7 @@ export default function Home() {
 
       {/* ========================== KUNLIK TOPISHMOQ ========================== */}
       {riddle && (
-        <section className="relative py-16">
+        <section id="topishmoq" className="relative scroll-mt-24 py-16">
           <Container>
             <Panel tone="steel" corners girih className="p-7 sm:p-10">
               <div className="flex flex-col items-center gap-6 text-center">

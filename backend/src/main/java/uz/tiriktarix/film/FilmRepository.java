@@ -18,6 +18,9 @@ public interface FilmRepository extends JpaRepository<Film, Long> {
 
     long countByStatus(String status);
 
+    /** «Bugun» bloki (B02): ko'rish mumkin bo'lgan (video havolali) film bormi. */
+    boolean existsByStatusAndVideoUrlIsNotNull(String status);
+
     long countByEraId(Long eraId);
 
     long countByHeroId(Long heroId);

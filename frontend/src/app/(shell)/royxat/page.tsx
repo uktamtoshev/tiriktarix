@@ -16,6 +16,7 @@ import {
 import { fetchRegions, OTHER_DISTRICT, Region, districtsOf } from "@/lib/regions";
 import { isPersonName, suggestUsername, usernameProblem } from "@/lib/username";
 import { randomMascot } from "@/lib/mascots";
+import { afterSignInPath } from "@/lib/classInvite";
 import MascotPicker from "@/components/mascots/MascotPicker";
 import { armWelcome } from "@/components/WelcomeCinematic";
 import Character from "@/components/art/Character";
@@ -563,7 +564,8 @@ export default function RegisterPage() {
       saveSession(auth.token!, auth.clientId, auth.role);
       // Ro'yxatdan o'tgach bir martalik kinematik kirish (WelcomeCinematic)
       armWelcome();
-      router.push("/profil");
+      // Sinf taklifi bilan kelgan bola — sinf ko'rinishiga qaytadi (B35)
+      router.push(afterSignInPath());
     } catch (e) {
       setError(e instanceof Error ? e.message : t.error);
     } finally {

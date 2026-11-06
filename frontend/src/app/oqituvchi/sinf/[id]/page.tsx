@@ -11,6 +11,9 @@ import { useLang, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import PupilCards from "@/components/teacher/PupilCards";
+import FirstVisitTips from "@/components/teacher/FirstVisitTips";
+import ClassInvite from "@/components/teacher/ClassInvite";
+import { markStep } from "@/lib/teacherOnboarding";
 
 type Sort = "week" | "xp" | "avg" | "name";
 type View = "cards" | "table";
@@ -38,6 +41,7 @@ const TXT = {
     thisWeek: "Shu hafta",
     weekHint: "test · suhbat",
     nobody: "Hali hech kim qo'shilmadi. O'quvchilarga sinf kodini bering: ",
+    openGuide: "Qo'llanmani ochish",
     rating: "Reyting jadvali",
     ratingAll: "Jami XP bo'yicha — butun davr.",
     ratingPeriod: (week: boolean) => `${week ? "Oxirgi 7" : "Oxirgi 30"} kunda sinovlardan olingan XP. Bu davrda XP olmaganlar ro'yxatda yo'q.`,
@@ -83,6 +87,7 @@ const TXT = {
     thisWeek: "На этой неделе",
     weekHint: "тесты · беседы",
     nobody: "Пока никто не присоединился. Дайте ученикам код класса: ",
+    openGuide: "Открыть памятку",
     rating: "Рейтинг",
     ratingAll: "По общему XP — за всё время.",
     ratingPeriod: (week: boolean) => `XP, набранный в тестах за последние ${week ? 7 : 30} дней. Кто не набрал XP за этот период, в списке нет.`,
@@ -155,6 +160,11 @@ export default function SinfPage() {
     load();
   }, [load]);
 
+  // Hisobot ochildi va sinfda o'quvchi bor — cheklistning 4-qadami (B81)
+  useEffect(() => {
+    if (report && report.pupils.length > 0) markStep("hisobot");
+  }, [report]);
+
   const remove = async (p: ClassPupil) => {
     if (!window.confirm(t.confirmRemove(pupilName(p)))) return;
     await teacherApi(`/api/teacher/classes/${id}/pupils/${p.profileId}`, { method: "DELETE" });
@@ -211,9 +221,12 @@ export default function SinfPage() {
               <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
               <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{report.classroom.code}</p>
               <p className="text-[11px] text-dust">{t.codeHint}</p>
+              <ClassInvite code={report.classroom.code} nameUz={report.classroom.nameUz} schoolUz={report.classroom.schoolUz} />
               <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={`${ADD_PUPILS_LINK} mt-3`}>{t.addPupils}</Link>
             </div>
           </header>
+
+          <FirstVisitTips />
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile label={t.pupils} value={all.length} />
@@ -237,6 +250,9 @@ export default function SinfPage() {
               {t.nobody}{report.classroom.code}
               <span className="mt-4 block">
                 <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={ADD_PUPILS_LINK}>{t.addPupils}</Link>
+              </span>
+              <span className="mt-3 block">
+                <Link href="/oqituvchi/qollanma" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline">{t.openGuide}</Link>
               </span>
             </Empty>
           ) : (

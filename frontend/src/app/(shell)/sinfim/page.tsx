@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { authApi, getToken, MyClass } from "@/lib/api";
+import { FormEvent, useDeferredValue, useEffect, useState, useSyncExternalStore } from "react";
+import { authApi, ClassPreview, getToken, MyClass } from "@/lib/api";
+import { readInviteCodeFromUrl, rememberInviteCode } from "@/lib/classInvite";
 import { useT } from "@/lib/lang";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -22,7 +23,17 @@ const TXT = {
     codeHint: "6 символов, учитель пишет его на доске. Регистр и пробелы не важны.",
     placeholder: "K7M3PX",
     join: "Присоединиться",
+    confirm: "Да, присоединиться",
+    previewTitle: "Приглашение в класс",
+    previewJoin: (n: string) => `Ты присоединишься к классу «${n}»`,
+    previewSchool: (s: string) => `Школа: ${s}`,
+    previewPupils: (n: number) => `Учеников: ${n}`,
+    guestCode: (c: string) => `Код класса: ${c} — присоединишься после входа`,
+    otherClass: "Это код другого класса — сначала выйди из текущего.",
     joining: "Подключаем…",
+    checking: "Проверяем код…",
+    retry: "Проверить ещё раз",
+    previewFailed: "Не удалось проверить код (нет связи). Можно нажать «Присоединиться» — код проверит сервер.",
     inClass: "Ты в классе",
     school: "Школа",
     code: "Код класса",
@@ -49,7 +60,17 @@ const TXT = {
     codeHint: "6 belgi, o'qituvchi uni doskaga yozadi. Katta-kichik harf va probel farq qilmaydi.",
     placeholder: "K7M3PX",
     join: "Qo'shilish",
+    confirm: "Ha, qo'shilish",
+    previewTitle: "Sinfga taklif",
+    previewJoin: (n: string) => `Sen «${n}» sinfiga qo'shilmoqchisan`,
+    previewSchool: (s: string) => `Maktab: ${s}`,
+    previewPupils: (n: number) => `O'quvchilar: ${n}`,
+    guestCode: (c: string) => `Sinf kodi: ${c} — kirgandan so'ng qo'shilasan`,
+    otherClass: "Bu boshqa sinf kodi — avval hozirgi sinfdan chiq.",
     joining: "Ulanmoqda…",
+    checking: "Kod tekshirilmoqda…",
+    retry: "Qayta tekshirish",
+    previewFailed: "Kodni tekshirib bo'lmadi (aloqa yo'q). «Qo'shilish» tugmasini bossang ham bo'ladi — kodni server tekshiradi.",
     inClass: "Sen sinfdasan",
     school: "Maktab",
     code: "Sinf kodi",
@@ -76,7 +97,17 @@ const TXT = {
     codeHint: "6 символів, учитель пише його на дошці. Регістр і пробіли не важливі.",
     placeholder: "K7M3PX",
     join: "Приєднатися",
+    confirm: "Так, приєднатися",
+    previewTitle: "Запрошення до класу",
+    previewJoin: (n: string) => `Ти приєднаєшся до класу «${n}»`,
+    previewSchool: (s: string) => `Школа: ${s}`,
+    previewPupils: (n: number) => `Учнів: ${n}`,
+    guestCode: (c: string) => `Код класу: ${c} — приєднаєшся після входу`,
+    otherClass: "Це код іншого класу — спочатку вийди з поточного.",
     joining: "Підключаємо…",
+    checking: "Перевіряємо код…",
+    retry: "Перевірити ще раз",
+    previewFailed: "Не вдалося перевірити код (немає зв'язку). Можна натиснути «Приєднатися» — код перевірить сервер.",
     inClass: "Ти в класі",
     school: "Школа",
     code: "Код класу",
@@ -97,6 +128,10 @@ function tidyCode(raw: string): string {
   return raw.toUpperCase().replace(/[\s-]/g, "").slice(0, 8);
 }
 
+/** Manzil qatori tashqi do'kon sifatida o'qiladi (voqealar sahifasidagi kabi): useSearchParams Suspense talab qiladi. */
+const NO_SUBSCRIBE = () => () => {};
+const serverCode = () => "";
+
 /**
  * «Mening sinfim» — sinfga kod bilan qo'shilish sahifasi (V320 modeli).
  *
@@ -111,7 +146,16 @@ export default function SinfimPage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [mine, setMine] = useState<MyClass | null>(null);
   const [loading, setLoading] = useState(true);
-  const [code, setCode] = useState("");
+  /** null — bola hali yozmagan: maydon taklif havolasidagi (?kod=) qiymat bilan to'ladi. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const urlCode = useSyncExternalStore(NO_SUBSCRIBE, readInviteCodeFromUrl, serverCode);
+  const code = typed ?? tidyCode(urlCode);
+  const deferredCode = useDeferredValue(code);
+  const [preview, setPreview] = useState<{ code: string; data?: ClassPreview; error?: string; notFound?: boolean } | null>(
+    null,
+  );
+  /** «Qayta tekshirish» bosilganda oshadi — xato keshlanmaydi, so'rov qayta yuboriladi. */
+  const [recheck, setRecheck] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [justLeft, setJustLeft] = useState(false);
@@ -133,9 +177,40 @@ export default function SinfimPage() {
     };
   }, []);
 
+  // Mehmon taklif bilan keldi: kirgandan/ro'yxatdan o'tgandan so'ng shu kodga qaytariladi
+  useEffect(() => {
+    // Faqat tozalangan kod (<= 8 belgi) saqlanadi: havoladagi uzun/begona qator sessionStorage ga tushmasin
+    const clean = tidyCode(urlCode);
+    if (signedIn === false && clean.length >= 6) rememberInviteCode(clean);
+  }, [signedIn, urlCode]);
+
+  // Qo'shilishdan oldin sinf nomi va maktabni ko'rsatamiz — kod adashgan bo'lsa shu yerda bilinadi
+  useEffect(() => {
+    if (!signedIn || mine || deferredCode.length < 6) return;
+    let alive = true;
+    authApi<ClassPreview>(`/api/classroom/preview/${encodeURIComponent(deferredCode)}`)
+      .then((data) => alive && setPreview({ code: deferredCode, data }))
+      .catch(
+        (err: Error & { status?: number }) =>
+          alive && setPreview({ code: deferredCode, error: err.message, notFound: err.status === 404 }),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [signedIn, mine, deferredCode, recheck]);
+
+  /** Faqat hozirgi maydon qiymatiga tegishli natija — eskirgan javob ko'rsatilmaydi. */
+  const current = preview && preview.code === code && code.length >= 6 ? preview : null;
+  const otherClass = Boolean(mine && urlCode && tidyCode(urlCode) !== mine.code);
+  /** Kod to'liq yozilgan, lekin javob hali kelmagan (yoki yangi qiymat kutilmoqda). */
+  const checking = code.length >= 6 && !current;
+  /** Tarmoq/5xx xatosi: kod noto'g'ri deb bo'lmaydi — serverning o'zi qo'shilishda tekshiradi. */
+  const previewFailed = Boolean(current?.error && !current.notFound);
+  const canJoin = Boolean(current?.data) || previewFailed;
+
   const join = async (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || busy) return;
+    if (!canJoin || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -144,7 +219,8 @@ export default function SinfimPage() {
         body: JSON.stringify({ code }),
       });
       setMine(joined);
-      setCode("");
+      setTyped("");
+      setPreview(null);
       setJustLeft(false);
     } catch (err) {
       setError((err as Error).message);
@@ -184,6 +260,11 @@ export default function SinfimPage() {
           <Panel corners className="p-8 text-center">
             <p className="font-display text-base font-bold uppercase tracking-[0.08em] text-marble">{t.guestTitle}</p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-dust">{t.guestHint}</p>
+            {urlCode && (
+              <p className="mx-auto mt-4 max-w-md rounded-sm border border-zar/40 bg-zar/10 px-4 py-3 text-sm text-zar-bright">
+                {t.guestCode(tidyCode(urlCode))}
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <ButtonLink href="/kirish" variant="zar" size="sm">
                 {t.signIn}
@@ -212,6 +293,11 @@ export default function SinfimPage() {
                 <dd className="mt-1 font-mono text-lg tracking-[0.3em] text-zar-bright">{mine.code}</dd>
               </div>
             </dl>
+            {otherClass && (
+              <p role="status" className="mt-5 rounded-sm border border-zar/40 bg-zar/10 px-4 py-3 text-sm text-zar-bright">
+                {t.otherClass}
+              </p>
+            )}
             <p className="mt-6 text-xs leading-relaxed text-dust">{t.leaveHint}</p>
             <div className="mt-4">
               <Button variant="steel" size="sm" onClick={leave} disabled={busy}>
@@ -229,7 +315,10 @@ export default function SinfimPage() {
               <input
                 id="sinf-kodi"
                 value={code}
-                onChange={(e) => setCode(tidyCode(e.target.value))}
+                onChange={(e) => {
+                  setTyped(tidyCode(e.target.value));
+                  setError(null);
+                }}
                 placeholder={t.placeholder}
                 maxLength={8}
                 autoComplete="off"
@@ -240,13 +329,42 @@ export default function SinfimPage() {
               />
               <p className="text-xs leading-relaxed text-dust">{t.codeHint}</p>
               {justLeft && <p className="text-xs text-zar/85">{t.left}</p>}
-              {error && (
+              {/* aria-live konteyneri doim sahifada: ichidagi matn paydo bo'lganda skrinrider o'qiydi */}
+              <div aria-live="polite">
+                {checking && <p className="text-xs text-dust">{t.checking}</p>}
+                {current?.data && (
+                  <Panel tone="hollow" className="p-4 text-left">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">{t.previewTitle}</p>
+                    <p className="mt-2 font-display text-base font-bold text-marble">{t.previewJoin(current.data.nameUz)}</p>
+                    <p className="mt-2 text-sm text-dust">
+                      {current.data.schoolUz && <span className="mr-4">{t.previewSchool(current.data.schoolUz)}</span>}
+                      <span>{t.previewPupils(current.data.pupils)}</span>
+                    </p>
+                  </Panel>
+                )}
+                {previewFailed && <p className="text-xs text-dust">{t.previewFailed}</p>}
+              </div>
+              {(error ?? current?.error) && (
                 <p role="alert" className="text-sm text-[#e0a094]">
-                  {error}
+                  {error ?? current?.error}
                 </p>
               )}
-              <Button type="submit" variant="zar" className="w-full" disabled={busy || !code.trim()}>
-                {busy ? t.joining : t.join}
+              {current?.error && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-[44px]"
+                  onClick={() => {
+                    setPreview(null);
+                    setRecheck((n) => n + 1);
+                  }}
+                >
+                  {t.retry}
+                </Button>
+              )}
+              <Button type="submit" variant="zar" className="w-full min-h-[44px]" disabled={busy || !canJoin}>
+                {busy ? t.joining : current?.data ? t.confirm : t.join}
               </Button>
             </form>
           </Panel>

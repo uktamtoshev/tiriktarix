@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
 import uz.tiriktarix.quiz.QuizService.Difficulty;
@@ -41,13 +42,15 @@ public class QuizController {
     }
 
     @GetMapping("/hero/{slug}")
-    public List<QuestionDto> heroQuiz(@PathVariable String slug) {
-        return quizService.heroQuiz(slug);
+    public List<QuestionDto> heroQuiz(@PathVariable String slug,
+                                      @RequestParam(required = false) Integer size) {
+        return size == null ? quizService.heroQuiz(slug) : quizService.heroQuiz(slug, QuizService.clampSize(size, 0));
     }
 
     @GetMapping("/era/{code}")
-    public List<QuestionDto> eraQuiz(@PathVariable String code) {
-        return quizService.eraQuiz(code);
+    public List<QuestionDto> eraQuiz(@PathVariable String code,
+                                     @RequestParam(required = false) Integer size) {
+        return size == null ? quizService.eraQuiz(code) : quizService.eraQuiz(code, QuizService.clampSize(size, 0));
     }
 
     @GetMapping("/riddle")
@@ -57,8 +60,9 @@ public class QuizController {
 
     /** Film testi: savollar film qahramoni va/yoki davri pulidan olinadi. */
     @GetMapping("/film/{id}")
-    public List<QuestionDto> filmQuiz(@PathVariable Long id) {
-        return quizService.filmQuiz(id);
+    public List<QuestionDto> filmQuiz(@PathVariable Long id,
+                                      @RequestParam(required = false) Integer size) {
+        return size == null ? quizService.filmQuiz(id) : quizService.filmQuiz(id, QuizService.clampSize(size, 0));
     }
 
     /** Savolma-savol rejimi: darhol to'g'ri javob va izoh. XP bermaydi. */

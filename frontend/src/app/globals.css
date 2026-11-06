@@ -915,3 +915,21 @@ html[data-lite] .tt-ember {
   .tt-login-card * { color: #000 !important; }
   .tt-page-break { break-after: page; }
 }
+
+/* ============================ Chop etish (o'qituvchi qo'llanmasi) ============================
+   B81: /oqituvchi/qollanma sahifasi (article.tt-print-page) A4 ga oq fonda, qora matn bilan
+   chiqadi. Qoidalar faqat shu sahifaga ta'sir qiladi (:has) — sinf hisoboti kabi boshqa
+   sahifalar, B53 kartochkalari va AdminCard sarlavhalari (ular ham <header>) buzilmaydi.
+   O'qituvchi qobig'ining sarlavhasi/menyusi layout.tsx da .tt-no-print oladi. */
+@media print {
+  html:has(.tt-print-page),
+  body:has(.tt-print-page),
+  body:has(.tt-print-page) .tt-print-bg { background: #fff !important; color: #000 !important; }
+  body:has(.tt-print-page) footer { display: none !important; }
+  .tt-print-page { max-width: none; }
+  .tt-print-page * {
+    color: #000 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+  }
+  .tt-print-page section { break-inside: avoid; }
+}

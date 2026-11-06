@@ -82,6 +82,15 @@ describe("adoptSiteSession", () => {
     expect(window.localStorage.getItem("tirik-tarix-token")).toBeNull();
   });
 
+  it("saytdan chiqish: ajdod suhbati va saqlangan sinf kodi ham o'chadi (umumiy kompyuter)", () => {
+    saveSession("site-jwt", "c1", "USER");
+    window.sessionStorage.setItem("tirik-suhbat:amir-temur", "{}");
+    window.sessionStorage.setItem("tirik-tarix-sinf-taklif", "K7M3PX");
+    logout();
+    expect(window.sessionStorage.getItem("tirik-suhbat:amir-temur")).toBeNull();
+    expect(window.sessionStorage.getItem("tirik-tarix-sinf-taklif")).toBeNull();
+  });
+
   it("saytdan chiqish: alohida panel sessiyasi (boshqa token) saqlanadi", () => {
     window.localStorage.setItem(TEACHER_TOKEN_KEY, "own-jwt");
     saveSession("site-jwt", "c1", "USER");

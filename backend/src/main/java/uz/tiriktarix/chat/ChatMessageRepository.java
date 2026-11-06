@@ -33,6 +33,22 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     List<ChatMessage> findByRefusalTypeOrderByCreatedAtDesc(ChatMessage.RefusalType refusalType,
                                                            Pageable pageable);
 
+    /**
+     * «Bugun» bloki (B02): o'quvchi shu vaqtdan beri ajdodga bergan savollari
+     * (faqat USER roli). Rol parametr sifatida beriladi — JPQL da ichki enum
+     * literalidan qochamiz.
+     */
+    @Query("""
+            select count(m) from ChatMessage m, Conversation c
+             where m.conversationId = c.id
+               and c.clientId = :clientId
+               and m.role = :role
+               and m.createdAt >= :since
+            """)
+    long countUserMessagesSince(@Param("clientId") String clientId,
+                                @Param("role") ChatMessage.Role role,
+                                @Param("since") OffsetDateTime since);
+
     /** Suhbatlar ro'yxati uchun: xabarlar soni va oxirgi xabar vaqti (bitta so'rovda). */
     @Query("""
             select m.conversationId, count(m), max(m.createdAt) from ChatMessage m

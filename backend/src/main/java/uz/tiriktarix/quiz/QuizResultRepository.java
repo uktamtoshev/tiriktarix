@@ -22,6 +22,13 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     boolean existsByProfileIdAndScopeAndCreatedAtAfter(Long profileId, String scope,
                                                        OffsetDateTime after);
 
+    /**
+     * «Bugun» bloki (B02): berilgan vaqtdan keyingi sinovlar soni, topishmoqdan
+     * tashqari (u alohida topshiriq).
+     */
+    long countByProfileIdAndScopeNotAndCreatedAtAfter(Long profileId, String scope,
+                                                      OffsetDateTime after);
+
     // ===== Boshqaruv paneli =====
 
     long countByCreatedAtAfter(OffsetDateTime since);

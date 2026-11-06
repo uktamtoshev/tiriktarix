@@ -1,7 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { api, Era, FactCard, Hero } from "@/lib/api";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
@@ -17,6 +24,7 @@ import { countryQuery, useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
 import { eraName, factCard } from "@/lib/content.ru";
 import { rememberLast } from "@/lib/lastActivity";
+import { matchesQuery } from "@/lib/search";
 
 const TXT = {
   ru: {
@@ -29,6 +37,11 @@ const TXT = {
     offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     all: "Все",
     empty: "По этому фильтру карточек не найдено.",
+    searchPlaceholder: "Поиск по теме или слову…",
+    searchAria: "Поиск по библиотеке",
+    clear: "Очистить",
+    found: (n: number) => `Найдено: ${n}`,
+    emptyQuery: (q: string) => `По запросу «${q}» карточек не найдено.`,
   },
   uz: {
     overline: "Darvoza VI",
@@ -40,6 +53,11 @@ const TXT = {
     offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     all: "Barchasi",
     empty: "Bu filtr bo'yicha kartochka topilmadi.",
+    searchPlaceholder: "Mavzu yoki so'z bo'yicha qidir…",
+    searchAria: "Kutubxonada qidirish",
+    clear: "Tozalash",
+    found: (n: number) => `Topildi: ${n}`,
+    emptyQuery: (q: string) => `«${q}» bo'yicha kartochka topilmadi.`,
   },
   uk: {
     overline: "Брама VI",
@@ -51,6 +69,11 @@ const TXT = {
     offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     all: "Усі",
     empty: "За цим фільтром карток не знайдено.",
+    searchPlaceholder: "Пошук за темою або словом…",
+    searchAria: "Пошук у бібліотеці",
+    clear: "Очистити",
+    found: (n: number) => `Знайдено: ${n}`,
+    emptyQuery: (q: string) => `За запитом «${q}» карток не знайдено.`,
   },
 };
 
@@ -97,6 +120,15 @@ function serverFilter(): string {
   return "all";
 }
 
+/** ?q=<so'z> — o'qituvchi «/kutubxona?q=Registon» havolasini ulashishi mumkin. */
+function readQFromUrl(): string {
+  return new URLSearchParams(window.location.search).get("q") ?? "";
+}
+
+function serverQ(): string {
+  return "";
+}
+
 export default function LibraryPage() {
   const t = useT(TXT);
   const { lang } = useLang();
@@ -110,6 +142,13 @@ export default function LibraryPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const filter = picked ?? urlFilter;
   const setFilter = setPicked;
+  /* Qidiruv ham xuddi shunday: manzil faqat boshlang'ich qiymat, bola yozgach
+     uning matni ustun turadi. useDeferredValue — taymersiz «debounce»: 1800
+     kartochkada yozish silliq qoladi. */
+  const urlQ = useSyncExternalStore(NO_SUBSCRIBE, readQFromUrl, serverQ);
+  const [typed, setTyped] = useState<string | null>(null);
+  const query = typed ?? urlQ;
+  const deferred = useDeferredValue(query);
   const [error, setError] = useState(false);
   // Flesh-kartalar — sahifa ustidagi qatlam. Oddiy Xazina ko'rinishi tegilmaydi.
   const [flashcards, setFlashcards] = useState(false);
@@ -184,20 +223,28 @@ export default function LibraryPage() {
     effekt ichida sinxron setState emas: eski filtr bilan chizilgan «dum»
     bir kadr ham ko'rinmaydi.
   */
-  const [paging, setPaging] = useState({ filter, limit: PAGE });
-  if (paging.filter !== filter) setPaging({ filter, limit: PAGE });
-  const limit = paging.filter === filter ? paging.limit : PAGE;
+  // Oyna kaliti: filtr VA qidiruv — ikkalasi almashganda ham oyna boshidan ochiladi
+  const viewKey = `${filter}|${deferred}`;
+  const [paging, setPaging] = useState({ key: viewKey, limit: PAGE });
+  if (paging.key !== viewKey) setPaging({ key: viewKey, limit: PAGE });
+  const limit = paging.key === viewKey ? paging.limit : PAGE;
 
-  const visible = cards.filter((c) => {
-    if (filter === "all") return true;
-    if (filter.startsWith("hero:")) {
-      return c.heroId !== null && heroById.get(c.heroId)?.slug === filter.slice(5);
-    }
-    if (filter.startsWith("era:")) {
-      return c.eraId !== null && eraById.get(c.eraId)?.code === filter.slice(4);
-    }
-    return true;
-  });
+  const visible = useMemo(
+    () =>
+      cards.filter((c) => {
+        if (filter.startsWith("hero:")) {
+          if (c.heroId === null || heroById.get(c.heroId)?.slug !== filter.slice(5)) return false;
+        } else if (filter.startsWith("era:")) {
+          if (c.eraId === null || eraById.get(c.eraId)?.code !== filter.slice(4)) return false;
+        }
+        return matchesQuery(
+          [c.topicUz, c.factUz, c.questionUz, c.topicRu, c.factRu, c.questionRu],
+          deferred,
+        );
+      }),
+    [cards, filter, deferred, heroById, eraById],
+  );
+  const searching = deferred.trim() !== "";
 
   /*
     Fon uchun davr: davr filtri — o'zi; ajdod filtri — ajdodning davri
@@ -272,6 +319,33 @@ export default function LibraryPage() {
       )}
 
       <div className="space-y-2.5">
+        {/* text-base — iOS fokusda sahifani zoom qilmasligi uchun (≥16px) */}
+        <div className="relative w-full max-w-xl">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchAria}
+            autoComplete="off"
+            className="min-h-[44px] w-full rounded-md border border-zar/25 bg-steel/70 py-2.5 pe-11 ps-4 text-base text-parchment outline-none placeholder:text-dust/60 focus:border-zar/70 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {query !== "" && (
+            <button
+              type="button"
+              onClick={() => setTyped("")}
+              aria-label={t.clear}
+              className="absolute end-0 top-0 flex h-full min-w-[44px] items-center justify-center text-dust transition-colors hover:text-zar focus-visible:text-zar focus-visible:outline-none"
+            >
+              <span aria-hidden>✕</span>
+            </button>
+          )}
+        </div>
+        {searching && (
+          <p className="text-xs text-dust" role="status" aria-live="polite">
+            {t.found(visible.length)}
+          </p>
+        )}
         <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
             {t.all} · {cards.length}
@@ -375,7 +449,7 @@ export default function LibraryPage() {
 
       {visible.length === 0 && !error && !flashcards && (
         <Panel tone="hollow" className="p-8 text-center">
-          <p className="text-sm text-dust">{t.empty}</p>
+          <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
         </Panel>
       )}
       </div>

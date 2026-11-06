@@ -8,6 +8,7 @@ import Character from "@/components/art/Character";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import ClassroomJoin from "@/components/ClassroomJoin";
+import DailyQuests from "@/components/DailyQuests";
 import MascotImage from "@/components/mascots/MascotImage";
 import MascotPicker from "@/components/mascots/MascotPicker";
 import Panel from "@/components/ui/Panel";
@@ -193,6 +194,7 @@ function demoStatsFrom(real: ProfileStats): ProfileStats {
       xpForNext: 400,
       activeToday: true,
       mascot: null,
+      streakAtRisk: false,
     },
     totalQuizzes: 14,
     perfectQuizzes: 5,
@@ -381,6 +383,9 @@ export default function ProfilePage() {
           </div>
         </div>
       </Panel>
+
+      {/* ===================== Bugun: kunlik topshiriqlar ===================== */}
+      <DailyQuests compact />
 
       {/* ===================== Qahramon sahnasi ===================== */}
       {avatar ? (
