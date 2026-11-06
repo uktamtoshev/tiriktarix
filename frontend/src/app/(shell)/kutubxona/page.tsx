@@ -17,9 +17,13 @@ import Panel from "@/components/ui/Panel";
 import FilterChip from "@/components/ui/FilterChip";
 import Button from "@/components/ui/Button";
 import Flashcards from "@/components/Flashcards";
+import Toast from "@/components/ui/Toast";
+import { addOwnCard, deckQuestion } from "@/lib/flashcards";
 import { factTarget, FactLinkParchment } from "@/components/ui/FactLink";
 import FactDetail from "@/components/ui/FactDetail";
 import { useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
 import { eraName, factCard } from "@/lib/content.ru";
@@ -33,8 +37,12 @@ const TXT = {
     subtitle:
       "Все карточки фактов — каждая проверена. Именно эти карточки лежат в основе ответов предков, вопросов тестов и сценариев фильмов.",
     flashcards: "Флеш-карточки",
+    addCard: "+ В карточки",
+    addedCard: "В карточках",
+    addCardAria: (topic: string) => `Добавить «${topic}» во флеш-карточки`,
+    cardAdded: "Карточка добавлена",
+    cardNotSaved: "Не сохранилось. Проверь связь",
     showMore: (rest: number) => `Показать ещё (осталось ${rest})`,
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     all: "Все",
     empty: "По этому фильтру карточек не найдено.",
     searchPlaceholder: "Поиск по теме или слову…",
@@ -49,8 +57,12 @@ const TXT = {
     subtitle:
       "Barcha fakt kartochkalari — har biri tekshirilgan. Aynan shu kartochkalar ajdodlar javoblari, test savollari va film stsenariylarining asosi.",
     flashcards: "Flesh-kartalar",
+    addCard: "+ Kartaga",
+    addedCard: "Kartada",
+    addCardAria: (topic: string) => `${topic} ni flesh-kartaga qo'shish`,
+    cardAdded: "Karta qo'shildi",
+    cardNotSaved: "Saqlanmadi. Aloqani tekshir",
     showMore: (rest: number) => `Yana ko'rsatish (${rest} ta qoldi)`,
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     all: "Barchasi",
     empty: "Bu filtr bo'yicha kartochka topilmadi.",
     searchPlaceholder: "Mavzu yoki so'z bo'yicha qidir…",
@@ -58,22 +70,6 @@ const TXT = {
     clear: "Tozalash",
     found: (n: number) => `Topildi: ${n}`,
     emptyQuery: (q: string) => `«${q}» bo'yicha kartochka topilmadi.`,
-  },
-  uk: {
-    overline: "Брама VI",
-    title: "Скарбниця",
-    subtitle:
-      "Усі картки фактів — кожну перевірено. Саме ці картки лежать в основі відповідей предків, питань випробувань і сценаріїв фільмів.",
-    flashcards: "Флеш-картки",
-    showMore: (rest: number) => `Показати ще (залишилось ${rest})`,
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
-    all: "Усі",
-    empty: "За цим фільтром карток не знайдено.",
-    searchPlaceholder: "Пошук за темою або словом…",
-    searchAria: "Пошук у бібліотеці",
-    clear: "Очистити",
-    found: (n: number) => `Знайдено: ${n}`,
-    emptyQuery: (q: string) => `За запитом «${q}» карток не знайдено.`,
   },
 };
 
@@ -149,9 +145,35 @@ export default function LibraryPage() {
   const [typed, setTyped] = useState<string | null>(null);
   const query = typed ?? urlQ;
   const deferred = useDeferredValue(query);
-  const [error, setError] = useState(false);
+  /* Yuklash holati: natija qaysi (mamlakat, urinish) uchun kelganini eslaydi —
+     kalit o'zgarsa status o'zi «loading»ga qaytadi (effektda setState kerak emas). */
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${country}|${reloadKey}`;
+  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const status: "loading" | "ready" | "error" =
+    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
   // Flesh-kartalar — sahifa ustidagi qatlam. Oddiy Xazina ko'rinishi tegilmaydi.
   const [flashcards, setFlashcards] = useState(false);
+  /* «+ Kartaga»: qo'shilgan kartochkalar (takroran bosilmasin) va tost matni */
+  const [added, setAdded] = useState<Set<number>>(new Set());
+  const [adding, setAdding] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+
+  /** Faktdan O'Z kartani bir bosishda yaratadi: savol → fakt matni. */
+  async function addToCards(c: FactCard) {
+    if (adding !== null || added.has(c.id)) return;
+    setAdding(c.id);
+    try {
+      await addOwnCard(deckQuestion(c, lang), factCard(c, lang).fact);
+      setAdded((prev) => new Set(prev).add(c.id));
+      setToast(t.cardAdded);
+    } catch {
+      setToast(t.cardNotSaved);
+    } finally {
+      setAdding(null);
+    }
+  }
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -163,19 +185,29 @@ export default function LibraryPage() {
       (v: T) => {
         if (live) apply(v);
       };
+    const fail = (err: unknown) => {
+      if (live) setOutcome({ key: loadKey, ok: false, err });
+    };
     api<Hero[]>(`/api/heroes${countryQuery(country)}`)
       .then(keep(setHeroes))
-      .catch(keep(() => setError(true)));
+      .catch(fail);
     api<Era[]>(`/api/eras${countryQuery(country)}`)
       .then(keep(setEras))
-      .catch(keep(() => setError(true)));
-    api<FactCard[]>(`/api/library/factcards${countryQuery(country)}`)
-      .then(keep(setCards))
-      .catch(keep(() => setError(true)));
+      .catch(fail);
+    // ~1800 kartochka — sust 2G uchun taymaut kattaroq (30 s).
+    api<FactCard[]>(`/api/library/factcards${countryQuery(country)}`, undefined, { timeoutMs: 30_000 })
+      .then(
+        keep((v: FactCard[]) => {
+          setCards(v);
+          // Xato allaqachon yozilgan bo'lsa, uni «ready» bilan bosib qo'ymaymiz.
+          setOutcome((prev) => (prev?.key === loadKey ? prev : { key: loadKey, ok: true }));
+        }),
+      )
+      .catch(fail);
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, loadKey]);
 
   const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
   const eraById = useMemo(() => new Map(eras.map((e) => [e.id, e])), [eras]);
@@ -298,24 +330,11 @@ export default function LibraryPage() {
       <div className="mx-auto max-w-5xl space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
-      {/* Yodlash rejimiga kirish — sarlavha blokining ostida */}
-      {!flashcards && (
-        <div className="-mt-6 text-center">
-          <Button
-            variant="steel"
-            size="sm"
-            className="min-h-[44px]"
-            onClick={() => setFlashcards(true)}
-          >
-            {t.flashcards}
-          </Button>
-        </div>
-      )}
-
-      {error && (
-        <Panel tone="hollow" className="p-5 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice
+          error={outcome?.err}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
       )}
 
       <div className="space-y-2.5">
@@ -346,7 +365,30 @@ export default function LibraryPage() {
             {t.found(visible.length)}
           </p>
         )}
-        <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="tt-no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          {/* Yodlash rejimi — qatorning birinchisi: aylantirmasdan ko'rinadi */}
+          {!flashcards && (
+            <Button
+              variant="zar"
+              size="sm"
+              className="min-h-[44px] shrink-0"
+              onClick={() => setFlashcards(true)}
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="7" width="13" height="13" rx="2" />
+                <path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3" />
+              </svg>
+              {t.flashcards}
+            </Button>
+          )}
           <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
             {t.all} · {cards.length}
           </FilterChip>
@@ -381,9 +423,12 @@ export default function LibraryPage() {
           filteredCards={visible}
           subjectOf={subjectOf}
           linkOf={linkOf}
+          filterScope={filter.startsWith("era:") || filter.startsWith("hero:") ? filter : undefined}
           onExit={() => setFlashcards(false)}
         />
       )}
+
+      {status === "loading" && !flashcards && <SkeletonCards />}
 
       {/* Kartochkalar pergamentda — o'qish zonasi */}
       <div key={filter} className={`grid gap-5 sm:grid-cols-2 ${flashcards ? "hidden" : ""}`}>
@@ -434,6 +479,19 @@ export default function LibraryPage() {
                   </div>
                 )
               )}
+
+              {/* Bir bosishda O'Z kartaga aylantirish — Flesh-kartalarda mashq qilinadi */}
+              <div className="mt-2 flex justify-start">
+                <button
+                  type="button"
+                  onClick={() => addToCards(c)}
+                  disabled={adding === c.id || added.has(c.id)}
+                  aria-label={t.addCardAria(text.topic)}
+                  className="min-h-[44px] rounded-sm border border-[#7a5f1c]/40 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5f4a12] transition-colors hover:border-[#7a5f1c] hover:bg-[#7a5f1c]/10 disabled:cursor-default disabled:opacity-60"
+                >
+                  {added.has(c.id) ? `✓ ${t.addedCard}` : t.addCard}
+                </button>
+              </div>
             </article>
           );
         })}
@@ -447,7 +505,9 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {visible.length === 0 && !error && !flashcards && (
+      {toast && <Toast message={toast} onDone={closeToast} />}
+
+      {visible.length === 0 && status === "ready" && !flashcards && (
         <Panel tone="hollow" className="p-8 text-center">
           <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
         </Panel>

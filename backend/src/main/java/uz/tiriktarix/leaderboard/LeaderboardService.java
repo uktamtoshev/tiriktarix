@@ -3,14 +3,21 @@ package uz.tiriktarix.leaderboard;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.tiriktarix.avatar.AvatarService;
+import uz.tiriktarix.avatar.AvatarService.AvatarLook;
+import uz.tiriktarix.classroom.Classroom;
+import uz.tiriktarix.classroom.ClassroomRepository;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
 import uz.tiriktarix.profile.Levels;
@@ -37,10 +44,28 @@ public class LeaderboardService {
 
     public enum Period { ALL, MONTH, WEEK }
 
-    /** Jadvaldagi bir qator. `xp` — tanlangan davr uchun qiymat. `rankRu` — ruscha unvon (V334). */
+    /**
+     * Jadvaldagi bir qator. `xp` — tanlangan davr uchun qiymat. `rankRu` — ruscha unvon (V334).
+     * `avatar` — faqat sinf sahifasida (podium va «men» qatori) to'ldiriladi, umumiy jadvalda {@code null}.
+     */
     public record RowDto(int rank, String clientId, String displayName, String rankEmoji,
-                         String rankUz, String rankRu, int level, int xp, int streakDays, boolean me) {
+                         String rankUz, String rankRu, int level, int xp, int streakDays, boolean me,
+                         AvatarLook avatar) {
     }
+
+    /**
+     * «Sinfim» reytingi (B25).
+     *
+     * @param rows   butun sinf (0 XP lilar ham), tanlangan davr bo'yicha tartiblangan
+     * @param podium haftalik uchlik — {@code period} dan qat'i nazar, faqat XP olganlar
+     * @param me     joriy o'quvchi — 0 XP bo'lsa ham bor
+     */
+    public record ClassPageDto(Period period, Long classroomId, String classroomName, int classSize,
+                               int classRank, List<RowDto> rows, List<RowDto> podium, RowDto me) {
+    }
+
+    /** Podiumda nechta o'rin bor. */
+    private static final int PODIUM_SIZE = 3;
 
     /**
      * @param me joriy o'yinchi qatori — u sahifaga tushmasa ham qaytariladi,
@@ -53,11 +78,17 @@ public class LeaderboardService {
 
     private final LearnerProfileRepository profileRepository;
     private final QuizResultRepository quizResultRepository;
+    private final AvatarService avatars;
+    private final ClassroomRepository classrooms;
 
     public LeaderboardService(LearnerProfileRepository profileRepository,
-                              QuizResultRepository quizResultRepository) {
+                              QuizResultRepository quizResultRepository,
+                              AvatarService avatars,
+                              ClassroomRepository classrooms) {
         this.profileRepository = profileRepository;
         this.quizResultRepository = quizResultRepository;
+        this.avatars = avatars;
+        this.classrooms = classrooms;
     }
 
     @Transactional(readOnly = true)
@@ -111,14 +142,10 @@ public class LeaderboardService {
      * bu yerni materiallashtirilgan ko'rinishga (yoki keshga) ko'chirish kerak.
      */
     private PageDto withinPeriod(Period period, int page, int size, String clientId) {
-        OffsetDateTime since = OffsetDateTime.now(TASHKENT)
-                .minusDays(period == Period.WEEK ? 7 : 30);
-
-        // profileId → davr ichida yig'ilgan XP, kamayish tartibida
-        Map<Long, Integer> gained = new LinkedHashMap<>();
-        for (Object[] pair : quizResultRepository.xpEarnedSince(since)) {
-            gained.put((Long) pair[0], ((Number) pair[1]).intValue());
-        }
+        // profileId → davr ichida yig'ilgan XP, kamayish tartibida (o'qituvchi/admin profillarisiz)
+        Map<Long, Integer> gained = periodXp(period);
+        Set<Long> staff = new HashSet<>(profileRepository.staffProfileIds());
+        gained.keySet().removeAll(staff);
         if (gained.isEmpty()) {
             return new PageDto(period, List.of(), page, size, 0, false, null);
         }
@@ -144,12 +171,111 @@ public class LeaderboardService {
         return new PageDto(period, List.copyOf(slice), page, size, all.size(), to < all.size(), me);
     }
 
+    // ============================== Sinfim (B25) ==============================
+
+    /**
+     * O'quvchining sinfi bo'yicha reyting. Profil yo'q yoki sinfda emas —
+     * {@code null} (mijoz kodni kiritish formasini ko'rsatadi).
+     *
+     * Haqiqiy ismlar chiqmaydi: faqat taxallus (`displayName`), xuddi umumiy
+     * jadvaldagidek. Avatar faqat podium va «men» qatori uchun olinadi — har
+     * bir sinfdoshga alohida so'rov ketmasin.
+     */
+    @Transactional(readOnly = true)
+    public ClassPageDto classPage(Period period, String clientId) {
+        if (clientId == null || clientId.isBlank()) {
+            return null;
+        }
+        LearnerProfile mine = profileRepository.findByClientId(clientId).orElse(null);
+        if (mine == null || mine.getClassroomId() == null) {
+            return null;
+        }
+        Long classroomId = mine.getClassroomId();
+
+        Set<Long> staff = new HashSet<>(profileRepository.staffProfileIds());
+        List<LearnerProfile> classmates = profileRepository.findByClassroomIdOrderByXpDesc(classroomId)
+                .stream()
+                .filter(p -> !staff.contains(p.getId()) || p.getId().equals(mine.getId()))
+                .toList();
+
+        Map<Long, Integer> week = periodXp(Period.WEEK);
+        Map<Long, Integer> chosen = period == Period.WEEK ? week : period == Period.MONTH ? periodXp(Period.MONTH) : null;
+
+        List<Scored> ordered = order(classmates, chosen);
+        List<RowDto> rows = new ArrayList<>();
+        RowDto me = null;
+        int classRank = 0;
+        for (int i = 0; i < ordered.size(); i++) {
+            Scored s = ordered.get(i);
+            boolean isMe = s.profile().getId().equals(mine.getId());
+            RowDto r = classRow(i + 1, s, clientId, isMe ? avatars.lookOf(clientId) : null);
+            rows.add(r);
+            if (isMe) {
+                me = r;
+                classRank = i + 1;
+            }
+        }
+
+        // Podium har doim haftalik: «Bu hafta kim yaxshi» — davr tanlovidan mustaqil
+        List<RowDto> podium = new ArrayList<>();
+        for (Scored s : order(classmates, week)) {
+            if (podium.size() >= PODIUM_SIZE || s.xp() <= 0) {
+                break;
+            }
+            podium.add(classRow(podium.size() + 1, s, clientId, avatars.lookOf(s.profile().getClientId())));
+        }
+
+        String name = classrooms.findById(classroomId).map(Classroom::getNameUz).orElse("");
+        return new ClassPageDto(period, classroomId, name, classmates.size(), classRank,
+                List.copyOf(rows), List.copyOf(podium), me);
+    }
+
+    private record Scored(LearnerProfile profile, int xp) {
+    }
+
+    /** Davr XP si kamayish tartibida, teng bo'lsa jami XP, so'ng id. `xpByProfile == null` — jami XP. */
+    private static List<Scored> order(List<LearnerProfile> pupils, Map<Long, Integer> xpByProfile) {
+        return pupils.stream()
+                .map(p -> new Scored(p, xpByProfile == null ? p.getXp() : xpByProfile.getOrDefault(p.getId(), 0)))
+                .sorted(Comparator.comparingInt(Scored::xp).reversed()
+                        .thenComparing(Comparator.comparingInt((Scored s) -> s.profile().getXp()).reversed())
+                        .thenComparing(s -> s.profile().getId()))
+                .toList();
+    }
+
+    /**
+     * Sinf qatori: sinfdoshning clientId si yashiriladi (u boshqa endpointlarda «kalit»
+     * bo'lgani uchun) — faqat so'rovchining o'z qatorida qoladi.
+     */
+    private RowDto classRow(int rank, Scored s, String clientId, AvatarLook avatar) {
+        RowDto full = row(rank, s.profile(), s.xp(), clientId, avatar);
+        if (full.me()) {
+            return full;
+        }
+        return new RowDto(full.rank(), "", full.displayName(), full.rankEmoji(), full.rankUz(),
+                full.rankRu(), full.level(), full.xp(), full.streakDays(), false, full.avatar());
+    }
+
     // ============================== Yordamchilar ==============================
 
+    /** profileId → oxirgi 7 (hafta) yoki 30 (oy) kunda sinovlardan yig'ilgan XP, kamayish tartibida. */
+    private Map<Long, Integer> periodXp(Period period) {
+        OffsetDateTime since = OffsetDateTime.now(TASHKENT).minusDays(period == Period.WEEK ? 7 : 30);
+        Map<Long, Integer> gained = new LinkedHashMap<>();
+        for (Object[] pair : quizResultRepository.xpEarnedSince(since)) {
+            gained.put((Long) pair[0], ((Number) pair[1]).intValue());
+        }
+        return gained;
+    }
+
     private RowDto row(int rank, LearnerProfile p, int xp, String clientId) {
+        return row(rank, p, xp, clientId, null);
+    }
+
+    private RowDto row(int rank, LearnerProfile p, int xp, String clientId, AvatarLook avatar) {
         Levels.LevelInfo info = Levels.of(p.getXp());
         return new RowDto(rank, p.getClientId(), nameOf(p), info.rankEmoji(), info.rankUz(),
-                info.rankRu(), info.level(), xp, p.getStreakDays(), p.getClientId().equals(clientId));
+                info.rankRu(), info.level(), xp, p.getStreakDays(), p.getClientId().equals(clientId), avatar);
     }
 
     /**

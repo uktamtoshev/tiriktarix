@@ -5,7 +5,7 @@
 // /api/auth/login orqali, lekin rol TEACHER yoki ADMIN bo'lmasa — qabul
 // qilinmaydi: bu platforma bolalar uchun emas.
 
-import { API_URL, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
+import { API_URL, AssignmentKind, AssignmentStatus, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
 import { currentLang, Lang, Texts } from "@/lib/lang";
 import { suggestUsername } from "@/lib/username";
 
@@ -270,6 +270,12 @@ export function pupilName(p: ClassPupil): string {
   return real || nick || `#${p.profileId}`;
 }
 
+/** Qisqa ism: haqiqiy ism-familiya yoki taxallus (qavssiz) — proyektor/podium kabi tor joylar uchun. */
+export function pupilShortName(p: ClassPupil): string {
+  const real = [p.firstName, p.lastName].filter(Boolean).join(" ");
+  return real || p.displayName?.trim() || `#${p.profileId}`;
+}
+
 // ============================ Sinf reytingi ============================
 
 /** Reyting davri: hafta va oy — sinovlardan olingan XP, «hammasi» — jami XP. */
@@ -313,6 +319,17 @@ export function isIdle(p: ClassPupil): boolean {
 }
 
 /**
+ * CSV katagi: qo'shtirnoq ekranlanadi; matn =, +, -, @, TAB yoki CR bilan boshlansa
+ * oldiga apostrof qo'yiladi — Excel/Sheets uni formula deb bajarmasin (taxallusni
+ * o'quvchining o'zi yozadi: «=HYPERLINK(...)»). Raqamlarga tegilmaydi.
+ */
+export function csvCell(v: unknown): string {
+  let text = String(v ?? "");
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+/**
  * Jadvalni CSV ga (Excel uchun BOM va «;» ajratuvchi — o'zbek/rus lokalida
  * Excel vergulni ustun ajratuvchi deb tushunmaydi). Matnlar qo'shtirnoqda.
  */
@@ -324,7 +341,7 @@ const CSV_HEAD: Texts<string[]> = {
 };
 
 export function pupilsCsv(pupils: ClassPupil[], lang: Lang = "uz"): string {
-  const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const q = csvCell;
   const head = CSV_HEAD[lang] ?? CSV_HEAD.uz;
   const rows = pupils.map((p) => [p.firstName, p.lastName, p.displayName, p.level, inLang(p.rankRu, p.rankUz, lang), p.xp, p.xpWeek, p.xpMonth,
     p.streakDays, p.quizzesTotal, p.quizzesWeek, p.avgScorePct ?? "", p.perfectQuizzes, p.chatsTotal, p.heroesTalked,
@@ -434,4 +451,186 @@ export function loginCardText(c: Credential, code: string, lang: Lang = "uz", si
     `${l.password}: ${c.password}`,
     `${l.code}: ${code}`,
   ].join("\n");
+}
+
+// ============================ Topshiriqlar (B27) ============================
+
+export type { AssignmentKind, AssignmentStatus };
+export { ASSIGNMENT_KIND_LABEL, daysLeft } from "@/lib/assignments";
+
+/** Sinf ro'yxatidagi topshiriq (server: `AssignmentService.AssignmentView`). */
+export type AssignmentView = {
+  id: number;
+  kind: AssignmentKind;
+  /** quiz_results dagi kabi: era:{code}, hero:{slug}, film:{id}. */
+  scope: string;
+  titleUz: string;
+  titleRu: string | null;
+  dueAt: string;
+  minScore: number | null;
+  attempts: number | null;
+  bonusXp: number;
+  createdAt: string;
+  closedAt: string | null;
+  /** Nishonga olingan bolalar soni; null — butun sinf. */
+  targets: number | null;
+  /** Biror narsa qilganlar (chegaradan o'tgan yoki o'tmagan). */
+  done: number;
+  doneWithThreshold: number;
+  notStarted: number;
+  total: number;
+};
+
+export type GridRow = {
+  profileId: number;
+  displayName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  status: AssignmentStatus;
+  bestScorePct: number | null;
+  attempts: number;
+  completedAt: string | null;
+  late: boolean;
+};
+
+export type AssignmentGrid = { assignment: AssignmentView; rows: GridRow[] };
+
+export type CreateAssignmentInput = {
+  kind: AssignmentKind;
+  scope: string;
+  titleUz?: string;
+  dueAt: string;
+  minScore?: number | null;
+  attempts?: number | null;
+  /** Bo'sh yoki yo'q — butun sinf. */
+  profileIds?: number[];
+};
+
+export const fetchAssignments = (classId: number | string) =>
+  teacherApi<AssignmentView[]>(`/api/teacher/classes/${classId}/assignments`);
+
+export const createAssignment = (classId: number | string, input: CreateAssignmentInput) =>
+  teacherApi<AssignmentView>(`/api/teacher/classes/${classId}/assignments`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const fetchAssignmentGrid = (assignmentId: number) =>
+  teacherApi<AssignmentGrid>(`/api/teacher/assignments/${assignmentId}`);
+
+export const extendAssignment = (assignmentId: number, dueAt: string) =>
+  teacherApi<AssignmentView>(`/api/teacher/assignments/${assignmentId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ dueAt }),
+  });
+
+export const closeAssignment = (assignmentId: number) =>
+  teacherApi<void>(`/api/teacher/assignments/${assignmentId}/close`, { method: "POST" });
+
+/** «2026-09-19T10:12:00+05:00» → «19.09.2026» (brauzer lokaliga bog'liq emas — xabar va CSV uchun). */
+export function ddmmyyyy(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+/** Sana → «yyyy-mm-dd» (`<input type="date">` qiymati), brauzerning mahalliy kuni bo'yicha. */
+export function dateInputValue(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/**
+ * «yyyy-mm-dd» → shu kunning oxiri (23:59, mahalliy vaqt) ISO ko'rinishida:
+ * «muddat 19-sentabr» — butun 19-kun davomida. Yaroqsiz qiymat — null.
+ */
+export function endOfDayIso(day: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 0, 0);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Muddatni `days` kunga uzaytirish: muddat hali o'tmagan bo'lsa — undan, o'tib
+ * ketgan bo'lsa — bugun oxiridan boshlab (o'tgan sanaga qo'shib yana o'tmishda
+ * qolmasin).
+ */
+export function extendedDue(dueAt: string, days: number, now: Date = new Date()): string {
+  const due = new Date(dueAt);
+  let base: Date;
+  if (!Number.isNaN(due.getTime()) && due.getTime() > now.getTime()) {
+    base = due;
+  } else {
+    base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0, 0);
+  }
+  const next = new Date(base.getTime());
+  next.setDate(next.getDate() + days);
+  return next.toISOString();
+}
+
+/** Sarlavha tilga qarab: ruscha bo'lsa va til RU — ruscha, aks holda o'zbekcha. */
+export function assignmentTitle(a: Pick<AssignmentView, "titleUz" | "titleRu">, lang: Lang): string {
+  return inLang(a.titleRu, a.titleUz, lang);
+}
+
+/** Ism (Telegram xabari va CSV uchun): haqiqiy ism-familiya, bo'lmasa taxallus. */
+export function gridName(r: Pick<GridRow, "profileId" | "firstName" | "lastName" | "displayName">): string {
+  const real = [r.firstName, r.lastName].filter(Boolean).join(" ");
+  return real || r.displayName?.trim() || `#${r.profileId}`;
+}
+
+/** Talabni bajarmaganlar: boshlamaganlar va natijasi chegaradan past bo'lganlar. */
+export function notDoneRows(grid: AssignmentGrid): GridRow[] {
+  return grid.rows.filter((r) => r.status !== "DONE_THRESHOLD");
+}
+
+const REMINDER: Texts<(title: string, names: string, date: string) => string> = {
+  uz: (title, names, date) =>
+    `Assalomu alaykum! «${title}» topshirig'ini hali bajarmaganlar: ${names}. Muddat: ${date}. Sayt: tiriktarix.uz`,
+  ru: (title, names, date) =>
+    `Здравствуйте! Задание «${title}» ещё не выполнили: ${names}. Срок: ${date}. Сайт: tiriktarix.uz`,
+};
+
+/**
+ * Telegram guruhiga tayyor eslatma matni. Hamma bajargan bo'lsa — bo'sh
+ * qator (eslatish kerak emas).
+ */
+export function reminderText(grid: AssignmentGrid, lang: Lang = "uz"): string {
+  const names = notDoneRows(grid).map(gridName);
+  if (names.length === 0) return "";
+  const make = REMINDER[lang] ?? REMINDER.uz;
+  return make(assignmentTitle(grid.assignment, lang), names.join(", "), ddmmyyyy(grid.assignment.dueAt));
+}
+
+const ASSIGNMENT_CSV: Texts<{ head: string[]; status: Record<AssignmentStatus, string>; late: string }> = {
+  uz: {
+    head: ["Ism", "Familiya", "Holat", "Eng yaxshi %", "Bajarilgan sana", "Kech"],
+    status: { DONE_THRESHOLD: "Bajardi", DONE: "Bajardi (chegaradan past)", NOT_STARTED: "Boshlamadi" },
+    late: "Ha",
+  },
+  ru: {
+    head: ["Имя", "Фамилия", "Статус", "Лучший %", "Дата выполнения", "Опоздал"],
+    status: { DONE_THRESHOLD: "Выполнил", DONE: "Выполнил (ниже порога)", NOT_STARTED: "Не начал" },
+    late: "Да",
+  },
+};
+
+/** Topshiriq jadvali CSV (Excel uchun BOM va «;» — pupilsCsv bilan bir xil qoida). */
+export function assignmentCsv(grid: AssignmentGrid, lang: Lang = "uz"): string {
+  const q = csvCell;
+  const l = ASSIGNMENT_CSV[lang] ?? ASSIGNMENT_CSV.uz;
+  const rows = grid.rows.map((r) =>
+    [
+      r.firstName ?? r.displayName ?? "",
+      r.lastName ?? "",
+      l.status[r.status] ?? r.status,
+      r.bestScorePct ?? "",
+      ddmmyyyy(r.completedAt),
+      r.late ? l.late : "",
+    ].map(q).join(";"),
+  );
+  return "\ufeff" + [l.head.map(q).join(";"), ...rows].join("\r\n");
 }

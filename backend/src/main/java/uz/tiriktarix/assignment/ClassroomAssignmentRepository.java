@@ -1,0 +1,19 @@
+package uz.tiriktarix.assignment;
+
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ClassroomAssignmentRepository extends JpaRepository<ClassroomAssignment, Long> {
+
+    List<ClassroomAssignment> findByClassroomIdOrderByDueAtDesc(Long classroomId);
+
+    /** O'quvchi ko'radigan topshiriqlar: yopilmaganlari. */
+    List<ClassroomAssignment> findByClassroomIdAndClosedAtIsNull(Long classroomId);
+
+    /** Sinfdagi yopilmagan topshiriqlar soni (yaratish chegarasi uchun). */
+    long countByClassroomIdAndClosedAtIsNull(Long classroomId);
+
+    /** Xuddi shu turdagi va mavzudagi hali amal qiladigan topshiriq bormi (takrorni rad etish uchun). */
+    boolean existsByClassroomIdAndKindAndScopeAndClosedAtIsNullAndDueAtAfter(
+            Long classroomId, ClassroomAssignment.Kind kind, String scope, java.time.OffsetDateTime now);
+}

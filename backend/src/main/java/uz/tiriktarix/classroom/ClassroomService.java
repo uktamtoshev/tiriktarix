@@ -34,7 +34,7 @@ import uz.tiriktarix.quiz.QuizResultRepository;
  * o'z sinfining hisobotini ko'radi.
  *
  * <p>QOIDA. O'qituvchi FAQAT o'z sinfini ko'radi — har bir so'rovda sinf
- * egasi tekshiriladi ({@link #owned}). Bolaning haqiqiy ismi shu yerda
+ * egasi tekshiriladi ({@link #ownedClassroom}). Bolaning haqiqiy ismi shu yerda
  * ko'rinadi (reytingda ko'rinmaydi): sinf o'qituvchisi bolani baribir
  * biladi, taxallus bo'yicha topish esa ish emas.
  *
@@ -216,7 +216,7 @@ public class ClassroomService {
 
     @Transactional(readOnly = true)
     public ClassReport report(AuthPrincipal teacher, Long classroomId) {
-        Classroom c = owned(teacher, classroomId);
+        Classroom c = ownedClassroom(teacher, classroomId);
         OffsetDateTime now = OffsetDateTime.now(TASHKENT);
         Gathered g = gather(c, now);
         return new ClassReport(view(c), g.rows(), weeks(g.results(), g.talks(), now),
@@ -343,7 +343,7 @@ public class ClassroomService {
         List<Conversation> talks = conversations.findByClientId(p.getClientId());
 
         List<QuizRow> quizzes = results.stream().limit(50)
-                .map(r -> new QuizRow(r.getCreatedAt(), scopeLabel(r.getScope(), false), scopeLabel(r.getScope(), true),
+                .map(r -> new QuizRow(r.getCreatedAt(), labelFor(r.getScope(), false), labelFor(r.getScope(), true),
                         r.getScore(), r.getTotal(), r.getXpEarned()))
                 .toList();
 
@@ -411,7 +411,7 @@ public class ClassroomService {
                     int asked = e.getValue().stream().mapToInt(QuizResult::getTotal).sum();
                     int correct = e.getValue().stream().mapToInt(QuizResult::getScore).sum();
                     long pupils = e.getValue().stream().map(QuizResult::getProfileId).distinct().count();
-                    return new TopicStat(e.getKey(), scopeLabel(e.getKey(), false), scopeLabel(e.getKey(), true),
+                    return new TopicStat(e.getKey(), labelFor(e.getKey(), false), labelFor(e.getKey(), true),
                             e.getValue().size(), pupils,
                             (int) Math.round(100.0 * correct / asked));
                 })
@@ -448,7 +448,7 @@ public class ClassroomService {
      * {@code ru} — ruscha yorliq (V335): davr/ajdod/film nomi bazadagi ruscha
      * ustundan, u bo'sh bo'lsa o'zbekcha nom qoladi.
      */
-    private String scopeLabel(String scope, boolean ru) {
+    public String labelFor(String scope, boolean ru) {
         if (scope == null) return "?";
         if ("riddle".equals(scope)) return ru ? "Ежедневная загадка" : "Kunlik topishmoq";
         if (scope.startsWith("hero:")) {
@@ -484,7 +484,7 @@ public class ClassroomService {
     /** O'quvchini sinfdan chiqarish — progressi saqlanadi, faqat a'zolik ketadi. */
     @Transactional
     public void removePupil(AuthPrincipal teacher, Long classroomId, Long profileId) {
-        Classroom c = owned(teacher, classroomId);
+        Classroom c = ownedClassroom(teacher, classroomId);
         LearnerProfile p = profiles.findById(profileId)
                 .filter(x -> c.getId().equals(x.getClassroomId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bu sinfda bunday o'quvchi yo'q"));
@@ -494,7 +494,7 @@ public class ClassroomService {
 
     @Transactional
     public void delete(AuthPrincipal teacher, Long classroomId) {
-        classrooms.delete(owned(teacher, classroomId));
+        classrooms.delete(ownedClassroom(teacher, classroomId));
     }
 
     // =============================== O'quvchi ===============================
@@ -537,10 +537,15 @@ public class ClassroomService {
     // ============================== Yordamchilar ==============================
 
     /** Faqat egasiga: begona sinf so'ralsa — 404, «bor, lekin sizniki emas» deb aytilmaydi. */
-    Classroom owned(AuthPrincipal teacher, Long classroomId) {
+    public Classroom ownedClassroom(AuthPrincipal teacher, Long classroomId) {
         return classrooms.findById(classroomId)
                 .filter(c -> c.ownedBy(teacher.userId()) || teacher.isAdmin())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sinf topilmadi"));
+    }
+
+    /** Eski nom (PupilProvisioningService shuni ishlatadi) — {@link #ownedClassroom} ga yo'naltiradi. */
+    Classroom owned(AuthPrincipal teacher, Long classroomId) {
+        return ownedClassroom(teacher, classroomId);
     }
 
     private LearnerProfile profileOf(AuthPrincipal principal) {

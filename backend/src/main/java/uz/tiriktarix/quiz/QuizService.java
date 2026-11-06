@@ -24,6 +24,7 @@ import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.ProfileService;
+import uz.tiriktarix.review.ReviewService;
 
 /** M4. Kvestlar va testlar — bilimlarni tekshirish markazi. */
 @Service
@@ -43,7 +44,8 @@ public class QuizService {
     public record QuestionDto(Long id, String questionUz, List<String> options,
                               String questionRu, List<String> optionsRu) {
 
-        static QuestionDto from(QuizQuestion q) {
+        /** Ochiq: xatolar daftari ({@code ReviewService}) ham shu xaritalashdan foydalanadi. */
+        public static QuestionDto from(QuizQuestion q) {
             return new QuestionDto(q.getId(), q.getQuestionUz(), q.getOptions(),
                     q.getQuestionRu(), q.getOptionsRu());
         }
@@ -93,10 +95,34 @@ public class QuizService {
                                String explanationRu) {
     }
 
+    /**
+     * Test natijasi. V339: {@code recordBeaten} — avvalgi eng yaxshi natijadan
+     * o'tildi (XP bandning yarmi); {@code bestBeforePct} — shu natija (yo'q bo'lsa
+     * null); {@code bestStreak} — eng uzun ketma-ket to'g'ri javoblar;
+     * {@code streakBonusXp} — seriya uchun qo'shilgan XP (xpEarned ichida).
+     */
     public record SubmitResult(int score, int total, int xpEarned, int totalXp,
                                int streakDays, boolean firstAttempt,
                                List<AnswerReview> reviews,
-                               List<AvatarService.UnlockedItem> newlyUnlocked) {
+                               List<AvatarService.UnlockedItem> newlyUnlocked,
+                               boolean recordBeaten, Integer bestBeforePct,
+                               int bestStreak, int streakBonusXp) {
+    }
+
+    /** Bitta mavzu (davr/qahramon/film) bo'yicha eng yaxshi natija — barcha qiyinliklar birga. */
+    public record BestScore(String baseScope, int bestScore, int total, int bestPct, int attempts) {
+    }
+
+    /**
+     * XP qoidasi natijasi: {@code baseXp} — seriya bonusisiz.
+     * Birinchi urinish — to'liq band; rekord yangilansa — bandning yarmi (yuqoriga
+     * yaxlitlab); aks holda 0 (mashq).
+     *
+     * <p>«Farm» dan himoya: mavzu bo'yicha avval olingan XP (quiz_results.xp_earned
+     * yig'indisi) hisobga olinadi — rekord XP si {@code band - earnedBefore} dan oshmaydi,
+     * ya'ni mavzudan umrida jami bitta (eng yaxshi urinishning) bandidan ko'p olib bo'lmaydi.
+     */
+    record XpOutcome(int baseXp, boolean firstAttempt, boolean recordBeaten) {
     }
 
     /**
@@ -127,6 +153,7 @@ public class QuizService {
     private final ProfileService profileService;
     private final AvatarService avatarService;
     private final AppProperties properties;
+    private final ReviewService reviewService;
 
     public QuizService(QuizQuestionRepository questionRepository,
                        QuizResultRepository resultRepository,
@@ -137,7 +164,8 @@ public class QuizService {
                        FilmWatchService filmWatchService,
                        ProfileService profileService,
                        AvatarService avatarService,
-                       AppProperties properties) {
+                       AppProperties properties,
+                       ReviewService reviewService) {
         this.questionRepository = questionRepository;
         this.resultRepository = resultRepository;
         this.answerRepository = answerRepository;
@@ -148,6 +176,7 @@ public class QuizService {
         this.profileService = profileService;
         this.avatarService = avatarService;
         this.properties = properties;
+        this.reviewService = reviewService;
     }
 
     /**
@@ -364,17 +393,30 @@ public class QuizService {
         }
 
         LearnerProfile before = profileService.getOrCreate(clientId);
-        // XP faqat BIRINCHI urinish uchun: qayta yechish — mashq (natija yoziladi,
-        // eng yaxshi ball jihoz ochilishida hisobga olinadi), lekin XP bermaydi.
-        boolean firstAttempt = isFirstAttempt(before.getId(), scope, target);
-        int xpEarned;
+        // XP: birinchi urinish — to'liq band; avvalgi eng yaxshidan o'tilsa — bandning
+        // yarmi; aks holda mashq (natija yoziladi, XP yo'q). Topishmoq — kuniga bir marta.
+        List<QuizResult> previous = previousResults(before.getId(), scope, target);
+        Integer bestBefore = bestPreviousPct(previous, target, before.getId());
+        int earnedBefore = previous.stream().mapToInt(QuizResult::getXpEarned).sum();
+        int pct = percent(score, answers.size());
+        int bestStreak = bestStreak(reviews);
+        int band;
+        boolean bonusAllowed = !(target instanceof Scope.Riddle);
         if (target instanceof Scope.FilmScope f) {
             // Film testi XP olish uchun film avval to'liq (halol) ko'rilgan bo'lishi kerak
             boolean watched = filmWatchService.hasCompletedWatch(before.getId(), f.film().getId());
-            xpEarned = FilmRules.quizXpFor(firstAttempt, watched, score, answers.size());
+            band = FilmRules.quizXpFor(true, watched, score, answers.size());
+            bonusAllowed = watched;
         } else {
-            xpEarned = firstAttempt ? xpFor(target, difficulty, score, answers.size()) : 0;
+            band = xpFor(target, difficulty, score, answers.size());
         }
+        XpOutcome outcome = xpOutcome(bestBefore, pct, band, earnedBefore);
+        boolean firstAttempt = outcome.firstAttempt();
+        boolean recordBeaten = outcome.recordBeaten();
+        // Seriya bonusi faqat XP beriladigan urinishda (birinchi yoki rekord): aks holda
+        // bir xil to'g'ri javoblarni qayta yuborib cheksiz XP yig'ish mumkin bo'lardi.
+        int streakBonus = bonusAllowed && outcome.baseXp() > 0 ? streakBonus(bestStreak) : 0;
+        int xpEarned = outcome.baseXp() + streakBonus;
 
         // Jihoz ochilishini aniqlash uchun sinovdan oldingi to'liq holatni eslab qolamiz:
         // XP va seriyadan tashqari kvest ko'rsatkichlari ham (xatosiz testlar, ballar).
@@ -383,7 +425,8 @@ public class QuizService {
         // Yangi natija kvest ko'rsatkichlariga darhol qo'shilishi uchun flush qilamiz
         String stored = storedScope(scope, target, difficulty);
         QuizResult result = resultRepository.saveAndFlush(
-                new QuizResult(profile.getId(), stored, score, answers.size(), xpEarned));
+                new QuizResult(profile.getId(), stored, score, answers.size(), xpEarned,
+                        bestStreak, recordBeaten));
         // Savollar bo'yicha javoblar (V335) — xatolar daftari uchun TO'LIQ tarix,
         // shuning uchun qayta urinishlar ham yoziladi.
         String source = sourceOf(target);
@@ -394,12 +437,140 @@ public class QuizService {
                     stored, source, review.chosenIndex(), review.correct(), hints.get(i)));
         }
         answerRepository.saveAll(perQuestion);
+        // Noto'g'ri javoblar xatolar daftariga tushadi (V338); to'g'rilari daftarga tegmaydi
+        reviewService.recordFromQuiz(profile.getId(), reviews);
         if (xpEarned > 0 && target instanceof Scope.FilmScope f) {
             filmWatchService.markQuizXpAwarded(profile.getId(), f.film().getId());
         }
         var unlocked = avatarService.newlyUnlocked(statsBefore, avatarService.statsOf(profile));
         return new SubmitResult(score, answers.size(), xpEarned, profile.getXp(),
-                profile.getStreakDays(), firstAttempt, reviews, unlocked);
+                profile.getStreakDays(), firstAttempt, reviews, unlocked,
+                recordBeaten, bestBefore, bestStreak, streakBonus);
+    }
+
+    // ============================ «Ikkinchi imkoniyat» (V339) ============================
+
+    /** Ball foizi (butun songa tushirib): 14/20 → 70. */
+    static int percent(int score, int total) {
+        return total <= 0 ? 0 : score * 100 / total;
+    }
+
+    /**
+     * XP qoidasi: {@code bestBefore} null — birinchi urinish (to'liq band);
+     * foiz avvalgi eng yaxshidan yuqori — rekord (yarim band, yuqoriga yaxlitlab);
+     * aks holda 0.
+     */
+    static XpOutcome xpOutcome(Integer bestBefore, int pct, int band) {
+        return xpOutcome(bestBefore, pct, band, 0);
+    }
+
+    /** Rekord XP si mavzu bo'yicha avval olingan {@code earnedBefore} ni hisobga oladi (band - earnedBefore dan oshmaydi). */
+    static XpOutcome xpOutcome(Integer bestBefore, int pct, int band, int earnedBefore) {
+        if (bestBefore == null) {
+            return new XpOutcome(band, true, false);
+        }
+        if (pct > bestBefore) {
+            int half = (int) Math.ceil(band / 2.0);
+            return new XpOutcome(Math.min(half, Math.max(0, band - earnedBefore)), false, true);
+        }
+        return new XpOutcome(0, false, false);
+    }
+
+    /** Eng uzun ketma-ket to'g'ri javoblar qatori (javoblar tartibida). */
+    static int bestStreak(List<AnswerReview> reviews) {
+        int best = 0;
+        int run = 0;
+        for (AnswerReview review : reviews) {
+            run = review.correct() ? run + 1 : 0;
+            best = Math.max(best, run);
+        }
+        return best;
+    }
+
+    /** Har 5 ta ketma-ket to'g'ri javob uchun +1 XP, bir testda ko'pi bilan +5. */
+    static int streakBonus(int bestStreak) {
+        return Math.max(0, Math.min(5, bestStreak / 5));
+    }
+
+    /**
+     * Mavzu bo'yicha eng yaxshi avvalgi natija foizi; urinish bo'lmasa — null.
+     * Topishmoq: bugun yechilmagan bo'lsa null (birinchi), yechilgan bo'lsa 100
+     * («allaqachon bo'lgan» — rekord bo'la olmaydi).
+     */
+    private Integer bestPreviousPct(List<QuizResult> previous, Scope target, Long profileId) {
+        if (target instanceof Scope.Riddle) {
+            boolean solvedToday = resultRepository.existsByProfileIdAndScopeAndCreatedAtAfter(profileId,
+                    "riddle", LocalDate.now(TASHKENT).atStartOfDay(TASHKENT).toOffsetDateTime());
+            return solvedToday ? 100 : null;
+        }
+        return previous.stream()
+                .filter(r -> r.getTotal() > 0)
+                .mapToInt(r -> percent(r.getScore(), r.getTotal()))
+                .max()
+                .stream().boxed().findFirst().orElse(null);
+    }
+
+    /** Shu mavzu bo'yicha avvalgi natijalar; topishmoq uchun bo'sh (u alohida tekshiriladi). */
+    private List<QuizResult> previousResults(Long profileId, String scope, Scope target) {
+        if (target instanceof Scope.Riddle) {
+            return List.of();
+        }
+        // Film natijasi aynan «film:{id}», era:/hero: — qiyinlik qo'shimchasi bilan (barchasi birga)
+        return target instanceof Scope.FilmScope
+                ? resultRepository.findByProfileIdAndScope(profileId, scope)
+                : resultRepository.findByProfileIdAndScopeStartingWith(profileId, scope + ":");
+    }
+
+    /** «era:x:hard» → «era:x», «hero:y:easy» → «hero:y»; film:{id} va boshqalar o'zgarmaydi. */
+    static String baseScope(String stored) {
+        if (stored == null) {
+            return "";
+        }
+        if (stored.startsWith("era:") || stored.startsWith("hero:")) {
+            String[] parts = stored.split(":");
+            return parts.length >= 2 ? parts[0] + ":" + parts[1] : stored;
+        }
+        return stored;
+    }
+
+    /**
+     * Bolaning har bir mavzu bo'yicha eng yaxshi natijasi (barcha qiyinliklar va
+     * urinishlar bo'yicha). Topishmoq kirmaydi. Profil bo'lmasa bo'sh ro'yxat.
+     * Hisobga bog'langan profilni faqat egasi ko'radi (reytingda clientId ochiq).
+     */
+    @Transactional(readOnly = true)
+    public List<BestScore> bestScores(String clientId, String principalClientId) {
+        var found = profileService.find(clientId);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        if (found.get().getUserId() != null && !clientId.equals(principalClientId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu profil sizniki emas");
+        }
+        return bestScoresOf(resultRepository.findByProfileIdOrderByCreatedAtDesc(found.get().getId()));
+    }
+
+    /** Sof guruhlash: natijalar → mavzu bo'yicha eng yaxshi (foiz, teng bo'lsa — ko'proq ball). */
+    static List<BestScore> bestScoresOf(List<QuizResult> results) {
+        java.util.Map<String, BestScore> byScope = new java.util.LinkedHashMap<>();
+        for (QuizResult r : results) {
+            if (r.getTotal() <= 0 || "riddle".equals(r.getScope())) {
+                continue;
+            }
+            String base = baseScope(r.getScope());
+            int pct = percent(r.getScore(), r.getTotal());
+            BestScore old = byScope.get(base);
+            if (old == null) {
+                byScope.put(base, new BestScore(base, r.getScore(), r.getTotal(), pct, 1));
+            } else {
+                boolean better = pct > old.bestPct()
+                        || (pct == old.bestPct() && r.getScore() > old.bestScore());
+                byScope.put(base, better
+                        ? new BestScore(base, r.getScore(), r.getTotal(), pct, old.attempts() + 1)
+                        : new BestScore(base, old.bestScore(), old.total(), old.bestPct(), old.attempts() + 1));
+            }
+        }
+        return List.copyOf(byScope.values());
     }
 
     private Scope resolveScope(String scope) {
@@ -444,20 +615,6 @@ public class QuizService {
         Film film = ((Scope.FilmScope) target).film();
         return (film.getHeroId() != null && Objects.equals(question.getHeroId(), film.getHeroId()))
                 || (film.getEraId() != null && Objects.equals(question.getEraId(), film.getEraId()));
-    }
-
-    private boolean isFirstAttempt(Long profileId, String scope, Scope target) {
-        // Topishmoq kunlik: bugun (Toshkent) allaqachon yechilgan bo'lsa — takror
-        if (target instanceof Scope.Riddle) {
-            return !resultRepository.existsByProfileIdAndScopeAndCreatedAtAfter(profileId, "riddle",
-                    LocalDate.now(TASHKENT).atStartOfDay(TASHKENT).toOffsetDateTime());
-        }
-        // Film natijasi aynan «film:{id}» bo'lib saqlanadi
-        if (target instanceof Scope.FilmScope) {
-            return !resultRepository.existsByProfileIdAndScope(profileId, scope);
-        }
-        // era:/hero: natijalar qiyinlik qo'shimchasi bilan saqlanadi — prefiks bo'yicha
-        return !resultRepository.existsByProfileIdAndScopeStartingWith(profileId, scope + ":");
     }
 
     private int xpFor(Scope target, Difficulty difficulty, int score, int total) {

@@ -27,7 +27,9 @@ public class AchievementDefinition {
         CONVERSATIONS, HEROES_TALKED, RIDDLE_SOLVED,
         // V323 — maktab platformalaridagi nishonlar asosida
         FILMS_COMPLETED, DUEL_WINS, CLASS_JOINED, PERFECT_STREAK,
-        ERAS_EXPLORED, WEEKEND_DAYS, EARLY_QUIZZES, TOP_OF_CLASS_WEEK
+        ERAS_EXPLORED, WEEKEND_DAYS, EARLY_QUIZZES, TOP_OF_CLASS_WEEK,
+        // V339 — bitta testdagi eng uzun ketma-ket to'g'ri javoblar
+        BEST_ANSWER_STREAK
     }
 
     @Id

@@ -48,8 +48,15 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
      * «Butun davr» reytingi. XP yig'magan profillar chiqarilmaydi — aks holda
      * jadval hech narsa qilmagan anonim yozuvlar bilan to'lib ketadi.
      * Teng XP da eskiroq profil yuqorida turadi (id o'sish tartibida).
+     * O'qituvchi va admin hisoblari (users.role &lt;&gt; 'USER') ochiq reytingga tushmaydi.
      */
-    @Query("select p from LearnerProfile p where p.xp > 0 order by p.xp desc, p.id asc")
+    @Query("""
+            select p from LearnerProfile p
+             where p.xp > 0
+               and (p.userId is null
+                    or p.userId not in (select u.id from User u where coalesce(u.role, 'USER') <> 'USER'))
+             order by p.xp desc, p.id asc
+            """)
     Page<LearnerProfile> ranking(Pageable pageable);
 
     /**
@@ -60,9 +67,18 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
     @Query("""
             select count(p) from LearnerProfile p
              where p.xp > 0
+               and (p.userId is null
+                    or p.userId not in (select u.id from User u where coalesce(u.role, 'USER') <> 'USER'))
                and (p.xp > :xp or (p.xp = :xp and p.id < :id))
             """)
     long aheadOf(@Param("xp") int xp, @Param("id") Long id);
+
+    /**
+     * O'qituvchi va admin hisoblariga bog'langan profillar. Hafta/oy reytingi
+     * `quiz_results` dan yig'iladi, shuning uchun ularni shu ro'yxat bilan chiqarib tashlaymiz.
+     */
+    @Query("select p.id from LearnerProfile p, User u where u.id = p.userId and coalesce(u.role, 'USER') <> 'USER'")
+    List<Long> staffProfileIds();
 
     // ===== Sinflar (V320) =====
 

@@ -13,10 +13,12 @@ import WeekBars from "@/components/teacher/WeekBars";
 import PupilCards from "@/components/teacher/PupilCards";
 import FirstVisitTips from "@/components/teacher/FirstVisitTips";
 import ClassInvite from "@/components/teacher/ClassInvite";
+import Assignments from "@/components/teacher/Assignments";
 import { markStep } from "@/lib/teacherOnboarding";
 
 type Sort = "week" | "xp" | "avg" | "name";
 type View = "cards" | "table";
+type Tab = "report" | "assignments";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -27,6 +29,9 @@ const ADD_PUPILS_LINK =
 const TXT = {
   uz: {
     loading: "Yuklanmoqda…",
+    tabReport: "Hisobot",
+    tabAssignments: "Topshiriqlar",
+    tabsLabel: "Sinf bo'limlari",
     back: "← Sinflar",
     classFallback: "Sinf",
     classCode: "Sinf kodi",
@@ -43,6 +48,7 @@ const TXT = {
     nobody: "Hali hech kim qo'shilmadi. O'quvchilarga sinf kodini bering: ",
     openGuide: "Qo'llanmani ochish",
     rating: "Reyting jadvali",
+    showPodium: "Podiumni ko'rsatish",
     ratingAll: "Jami XP bo'yicha — butun davr.",
     ratingPeriod: (week: boolean) => `${week ? "Oxirgi 7" : "Oxirgi 30"} kunda sinovlardan olingan XP. Bu davrda XP olmaganlar ro'yxatda yo'q.`,
     noXpPeriod: "Bu davrda hali hech kim XP olmadi.",
@@ -73,6 +79,9 @@ const TXT = {
   },
   ru: {
     loading: "Загрузка…",
+    tabReport: "Отчёт",
+    tabAssignments: "Задания",
+    tabsLabel: "Разделы класса",
     back: "← Классы",
     classFallback: "Класс",
     classCode: "Код класса",
@@ -89,6 +98,7 @@ const TXT = {
     nobody: "Пока никто не присоединился. Дайте ученикам код класса: ",
     openGuide: "Открыть памятку",
     rating: "Рейтинг",
+    showPodium: "Показать подиум",
     ratingAll: "По общему XP — за всё время.",
     ratingPeriod: (week: boolean) => `XP, набранный в тестах за последние ${week ? 7 : 30} дней. Кто не набрал XP за этот период, в списке нет.`,
     noXpPeriod: "За этот период никто ещё не набрал XP.",
@@ -146,6 +156,8 @@ export default function SinfPage() {
   const [query, setQuery] = useState("");
   /** Kartochkalar — sinfni «yuzidan» ko'rish (ClassDojo uslubi); jadval — raqamlar bilan ishlash. */
   const [view, setView] = useState<View>("cards");
+  /** «Hisobot» — odatdagi sahifa; «Topshiriqlar» — muddatli topshiriqlar (B27). */
+  const [tab, setTab] = useState<Tab>("report");
 
   const load = useCallback(() => {
     teacherApi<ClassReport>(`/api/teacher/classes/${id}`)
@@ -228,6 +240,25 @@ export default function SinfPage() {
 
           <FirstVisitTips />
 
+          <div role="group" aria-label={t.tabsLabel} className="inline-flex overflow-hidden rounded-sm border border-zar/30">
+            {([["report", t.tabReport], ["assignments", t.tabAssignments]] as [Tab, string][]).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setTab(v)}
+                aria-pressed={tab === v}
+                className={`min-h-[44px] px-4 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+                  tab === v ? "bg-zar/20 text-zar-bright" : "text-dust hover:text-marble"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "assignments" && <Assignments classroomId={id} pupils={report.pupils} />}
+
+          {tab === "report" && (
+          <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatTile label={t.pupils} value={all.length} />
             <StatTile
@@ -262,6 +293,7 @@ export default function SinfPage() {
                 title={t.rating}
                 action={
                   <div className="flex flex-wrap gap-2">
+                    <Link href={`/oqituvchi/sinf/${id}/podium`} className={ADD_PUPILS_LINK}>{t.showPodium}</Link>
                     {PERIODS.map((p) => (
                       <AdminButton key={p} size="sm" variant={period === p ? "zar" : undefined} onClick={() => setPeriod(p)} aria-pressed={period === p}>
                         {periodLabel[p]}
@@ -414,6 +446,8 @@ export default function SinfPage() {
                 )}
               </AdminCard>
             </>
+          )}
+          </>
           )}
         </>
       )}

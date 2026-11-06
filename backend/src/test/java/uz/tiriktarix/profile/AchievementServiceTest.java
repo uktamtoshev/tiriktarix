@@ -92,6 +92,44 @@ class AchievementServiceTest {
                 quizAt("a", 1, 5, 2026, 9, 21, 7), quizAt("b", 1, 5, 2026, 9, 21, 8))));
     }
 
+    /** V339: eng uzun ketma-ket to'g'ri javoblar — barcha testlar orasidagi maksimum. */
+    @Test
+    void bestAnswerStreakIsMaxOverResults() {
+        QuizResult a = new QuizResult(1L, "era:temuriylar:easy", 6, 10, 0, 4, false);
+        QuizResult b = new QuizResult(1L, "era:temuriylar:hard", 9, 10, 0, 7, true);
+        assertEquals(7, AchievementService.bestAnswerStreak(List.of(a, b)));
+        assertEquals(0, AchievementService.bestAnswerStreak(List.of()));
+        // Eski yozuv (V339 gacha) — 0
+        assertEquals(0, AchievementService.bestAnswerStreak(List.of(quiz("era:temuriylar", 5, 5))));
+    }
+
+    @Test
+    void bestAnswerStreakMetricFeedsAchievement() {
+        when(definitions.findAllByOrderByOrdinalAsc()).thenReturn(List.of(
+                def("on-ketma-ket", "BEST_ANSWER_STREAK", 10)));
+        AchievementService.Inputs nine = new AchievementService.Inputs(0, 0, 0, 0, 0, 0, 0, false,
+                0, 0, false, 0, 0, 0, 0, false, 9);
+        AchievementService.Inputs twelve = new AchievementService.Inputs(0, 0, 0, 0, 0, 0, 0, false,
+                0, 0, false, 0, 0, 0, 0, false, 12);
+
+        assertFalse(service.compute(nine).get(0).earned());
+        assertEquals(9, service.compute(nine).get(0).progress());
+        assertTrue(service.compute(twelve).get(0).earned());
+        assertEquals(10, service.compute(twelve).get(0).progress(), "progress chegaralanadi");
+    }
+
+    /** inputsFor profil natijalaridan eng uzun seriyani oladi. */
+    @Test
+    void inputsForTakesBestStreakFromResults() {
+        LearnerProfile me = new LearnerProfile("me");
+        ReflectionTestUtils.setField(me, "id", 1L);
+        List<QuizResult> results = List.of(
+                new QuizResult(1L, "era:temuriylar:easy", 6, 10, 0, 3, false),
+                new QuizResult(1L, "era:temuriylar:hard", 8, 10, 0, 8, false));
+
+        assertEquals(8, service.inputsFor(me, results, List.of()).bestAnswerStreak());
+    }
+
     // ============================ compute ============================
 
     @Test
@@ -99,7 +137,7 @@ class AchievementServiceTest {
         when(definitions.findAllByOrderByOrdinalAsc()).thenReturn(List.of(
                 def("kino", "FILMS_COMPLETED", 3), def("bahodir", "DUEL_WINS", 1), def("eski", "NO_SUCH", 1)));
         AchievementService.Inputs in = new AchievementService.Inputs(0, 0, 0, 0, 0, 0, 0, false,
-                7, 1, false, 0, 0, 0, 0, false);
+                7, 1, false, 0, 0, 0, 0, false, 0);
 
         List<AchievementService.Achievement> out = service.compute(in);
 

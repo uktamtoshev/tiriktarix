@@ -10,9 +10,11 @@ import { clearQuiz, loadQuiz, matchesQuestions, quizKey, saveQuiz, SavedQuiz } f
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
+import Badge from "@/components/ui/Badge";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
+import { DeckCard, quizToDeck, saveQuizDeck } from "@/lib/flashcards";
 
 const TXT = {
   ru: {
@@ -20,7 +22,7 @@ const TXT = {
     perfectStreak: (days: number) => `Без единой ошибки! Твоя серия — ${days} дн., ты чемпион! 🔥`,
     perfectMascot: "Молодец! Ни одной ошибки! 🎉",
     goodXp: (xp: number) => `Хороший результат! Ты набрал +${xp} XP!`,
-    goodPractice: "Хороший результат! Это была тренировка — XP даётся с первой попытки.",
+    goodPractice: "Хороший результат! Это была тренировка — побей рекорд, и получишь XP.",
     sadMascot: "Не расстраивайся… Почитаем карточки и попробуем ещё раз?",
     noQuestions: "Вопросы не найдены.",
     unlockedTitle: "Открыто новое снаряжение",
@@ -29,7 +31,12 @@ const TXT = {
     perfect: "Отлично! Все ответы верны.",
     good: "Хороший результат! Попробуй ещё.",
     retry: "Попробуй ещё раз — история требует терпения.",
-    practiceMode: "Режим тренировки — XP даётся только с первой попытки",
+    practiceMode: "Режим тренировки — XP даётся за первую попытку или новый рекорд",
+    practiceHint: (pct: number) => `Режим тренировки — побей свой рекорд (${pct}%) и получишь половину XP`,
+    recordBeaten: (xp: number) => `Рекорд побит! +${xp} XP`,
+    recordMascot: "Рекорд! Ты превзошёл себя",
+    streakBadge: (n: number) => `${n} подряд!`,
+    streakBonus: (n: number) => `+${n} XP за серию`,
     unanswered: "Без ответа — засчитано как неверный",
     correctAnswer: "Правильный ответ:",
     prev: "← Предыдущий",
@@ -41,13 +48,21 @@ const TXT = {
     backToQuestions: "Вернуться к вопросам",
     submitFailed: "Не удалось отправить ответы — похоже, пропала связь. Ответы сохранены, их можно отправить ещё раз.",
     submitRetry: "Отправить ещё раз",
+    reviewNow: "Повторить ошибки сейчас",
+    studyThese: "Выучить эти вопросы",
+    reviewClosed: (n: number) => `Закрыто ошибок: ${n}`,
+    reviewRule: "Ошибка закрывается после двух верных ответов подряд",
+    reviewCelebrate: (n: number) => `Молодец! Закрыто ошибок: ${n}`,
+    reviewKeepGoing: "Продолжай — закроется в следующий раз",
+    reviewAgain: "Повторить оставшиеся",
+    reviewBack: "Вернуться к испытаниям",
   },
   uz: {
     unlocked: (name: string) => `Yangi jihoz ochildi: ${name}!`,
     perfectStreak: (days: number) => `Xatosiz! Seriyang ${days} kun bo'ldi — sen chempionsan! 🔥`,
     perfectMascot: "Barakalla! Bitta ham xato yo'q! 🎉",
     goodXp: (xp: number) => `Yaxshi natija! +${xp} XP to'plading!`,
-    goodPractice: "Yaxshi natija! Bu mashq edi — XP birinchi urinishda beriladi.",
+    goodPractice: "Yaxshi natija! Bu mashq edi — rekordni yangilasang, XP olasan.",
     sadMascot: "Xafa bo'lma... Kartochkalarni o'qib, yana urinib ko'ramizmi?",
     noQuestions: "Savollar topilmadi.",
     unlockedTitle: "Yangi jihoz ochildi",
@@ -56,7 +71,12 @@ const TXT = {
     perfect: "Ajoyib! Barcha javoblar to'g'ri.",
     good: "Yaxshi natija! Yana harakat qil.",
     retry: "Qayta urinib ko'r — tarix sabr talab qiladi.",
-    practiceMode: "Mashq rejimi — XP faqat birinchi urinishda beriladi",
+    practiceMode: "Mashq rejimi — XP birinchi urinish yoki yangi rekord uchun beriladi",
+    practiceHint: (pct: number) => `Mashq rejimi — rekordni yangilasang, XP ning yarmini olasan (eng yaxshing: ${pct}%)`,
+    recordBeaten: (xp: number) => `Rekord yangilandi! +${xp} XP`,
+    recordMascot: "Rekord! Avvalgi natijangdan o'tding",
+    streakBadge: (n: number) => `${n} ketma-ket!`,
+    streakBonus: (n: number) => `+${n} XP seriya uchun`,
     unanswered: "Javob berilmagan — noto'g'ri hisoblandi",
     correctAnswer: "To'g'ri javob:",
     prev: "← Oldingi",
@@ -68,13 +88,21 @@ const TXT = {
     backToQuestions: "Savollarga qaytish",
     submitFailed: "Javoblarni yuborib bo'lmadi — aloqa uzilgan ko'rinadi. Javoblar saqlangan, yana yuborib ko'r.",
     submitRetry: "Qayta yuborish",
+    reviewNow: "Xatolarni hozir takrorlash",
+    studyThese: "Shu savollarni o'rganish",
+    reviewClosed: (n: number) => `Yopildi: ${n} ta xato`,
+    reviewRule: "Har bir xato ikki marta ketma-ket to'g'ri yechilsa yopiladi",
+    reviewCelebrate: (n: number) => `Barakalla! ${n} ta xato yopildi`,
+    reviewKeepGoing: "Davom et — keyingi safar yopiladi",
+    reviewAgain: "Qolganlarini takrorlash",
+    reviewBack: "Sinovlarga qaytish",
   },
   uk: {
     unlocked: (name: string) => `Відкрито нове спорядження: ${name}!`,
     perfectStreak: (days: number) => `Без жодної помилки! Твоя серія — ${days} дн., ти чемпіон! 🔥`,
     perfectMascot: "Молодець! Жодної помилки! 🎉",
     goodXp: (xp: number) => `Хороший результат! Ти набрав +${xp} XP!`,
-    goodPractice: "Хороший результат! Це було тренування — XP дається з першої спроби.",
+    goodPractice: "Хороший результат! Це було тренування — побий рекорд, і отримаєш XP.",
     sadMascot: "Не засмучуйся… Почитаємо картки і спробуємо ще раз?",
     noQuestions: "Питань не знайдено.",
     unlockedTitle: "Відкрито нове спорядження",
@@ -83,7 +111,12 @@ const TXT = {
     perfect: "Чудово! Усі відповіді правильні.",
     good: "Хороший результат! Спробуй ще.",
     retry: "Спробуй ще раз — історія вимагає терпіння.",
-    practiceMode: "Режим тренування — XP дається лише з першої спроби",
+    practiceMode: "Режим тренування — XP дається за першу спробу або новий рекорд",
+    practiceHint: (pct: number) => `Режим тренування — побий свій рекорд (${pct}%) і отримаєш половину XP`,
+    recordBeaten: (xp: number) => `Рекорд побито! +${xp} XP`,
+    recordMascot: "Рекорд! Ти перевершив себе",
+    streakBadge: (n: number) => `${n} поспіль!`,
+    streakBonus: (n: number) => `+${n} XP за серію`,
     unanswered: "Без відповіді — зараховано як неправильну",
     correctAnswer: "Правильна відповідь:",
     prev: "← Попереднє",
@@ -95,6 +128,14 @@ const TXT = {
     backToQuestions: "Повернутися до питань",
     submitFailed: "Не вдалося надіслати відповіді — схоже, зникло з'єднання. Відповіді збережено, їх можна надіслати ще раз.",
     submitRetry: "Надіслати ще раз",
+    reviewNow: "Повторити помилки зараз",
+    studyThese: "Вивчити ці питання",
+    reviewClosed: (n: number) => `Закрито помилок: ${n}`,
+    reviewRule: "Помилка закривається після двох правильних відповідей поспіль",
+    reviewCelebrate: (n: number) => `Молодець! Закрито помилок: ${n}`,
+    reviewKeepGoing: "Продовжуй — закриється наступного разу",
+    reviewAgain: "Повторити решту",
+    reviewBack: "Повернутися до випробувань",
   },
 };
 
@@ -118,7 +159,34 @@ type Props = {
    * Kunlik topishmoq va ajdod mikro-sinovi bermaydi — ularga qaytib bo'lmaydi.
    */
   resume?: { href: string; labelUz: string; labelRu: string | null };
+  /**
+   * Javoblarni yuborish usuli. Berilsa, /api/quiz/submit o'rniga shu chaqiriladi
+   * (xatolar daftari: `submitReview`). Natija `SubmitResult` shaklida bo'lishi shart.
+   */
+  submitter?: (answers: { questionId: number; chosenIndex: number }[]) => Promise<SubmitResult>;
+  /**
+   * `review` — xatolar daftaridagi takrorlash: taymersiz, holat saqlanmaydi,
+   * natijada «Yopildi: N ta xato» ko'rsatiladi (XP faqat yopilganlar uchun).
+   */
+  mode?: "quiz" | "review";
+  /**
+   * Natijada xatolar bo'lsa «Xatolarni hozir takrorlash» tugmasi chiqadi va shu
+   * funksiya noto'g'ri javob berilgan savollar id lari bilan chaqiriladi.
+   * Review rejimida «Yana» tugmasi ham shuni chaqiradi (hali yopilmaganlar uchun).
+   */
+  onReviewNow?: (wrongIds: number[]) => void;
+  /** Review rejimida «Sinovlarga qaytish» tugmasi uchun. */
+  onExit?: () => void;
+  /**
+   * Natija ekranida «Shu savollarni o'rganish» tugmasi chiqadi va savol → to'g'ri
+   * javob kolodasi bilan chaqiriladi (yangi so'rovsiz: javoblar natijada bor).
+   * Koloda ayni paytda sessiyaga ham yoziladi — /testlar da «O'rganish» tugmasi uchun.
+   */
+  onStudy?: (deck: DeckCard[]) => void;
 };
+
+/** Daftar javobi qo'shimcha `closedCount` olib keladi; oddiy sinovda u yo'q. */
+type ResultWithClosed = SubmitResult & { closedCount?: number };
 
 /** Salyut — zar va po'lat ranglarida. */
 function fireConfetti() {
@@ -159,12 +227,20 @@ function isRestorable(saved: SavedQuiz, questions: QuizQuestion[]): boolean {
 export default function QuizRunner({
   questions,
   scope,
-  timerSeconds,
+  timerSeconds: timerSecondsProp,
   difficulty,
   onFinished,
   renderNext,
   resume,
+  submitter,
+  mode = "quiz",
+  onReviewNow,
+  onExit,
+  onStudy,
 }: Props) {
+  const isReview = mode === "review";
+  // Daftardagi takrorlash doim taymersiz — bola shoshmasdan o'ylasin
+  const timerSeconds = isReview ? undefined : timerSecondsProp;
   const t = useT(TXT);
   const { lang } = useLang();
   /* `submit` — taymer effektidagi barqaror `useCallback`. Til almashganda u
@@ -175,20 +251,20 @@ export default function QuizRunner({
   }, [t]);
   /* «Davom etish» manzili ham ref orqali: `submit` ni qayta yaratmaslik uchun
      (resume obyekti har renderda yangi bo'lishi mumkin). */
-  const resumeRef = useRef(resume);
+  const resumeRef = useRef(isReview ? undefined : resume);
   useEffect(() => {
-    resumeRef.current = resume;
-  }, [resume]);
+    resumeRef.current = isReview ? undefined : resume;
+  }, [resume, isReview]);
 
   // Sinov boshlandi — bosh sahifadagi karta shu yerga qaytaradi
   useEffect(() => {
-    if (resume && questions.length > 0) rememberLast({ kind: "quiz", ...resume });
+    if (resume && !isReview && questions.length > 0) rememberLast({ kind: "quiz", ...resume });
     // Faqat o'rnatilganda: manzil keyin o'zgarsa ham, yangi sinov yangi QuizRunner (key) bilan keladi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /* Kunlik topishmoq («riddle») saqlanmaydi: unga qaytib bo'lmaydi. Qolganlarida
      F5 dan keyin shu savollar bilan kelgan bo'lsak — holat tiklanadi (lib/quizStorage.ts). */
-  const persistable = scope !== "riddle";
+  const persistable = scope !== "riddle" && !isReview;
   /* Yozuv clientId ga bog'langan: umumiy kompyuterda boshqa bola uni ko'rmaydi */
   const [clientId] = useState(() => getClientId());
   const storageKey = quizKey(scope, difficulty ?? "EASY", clientId);
@@ -234,15 +310,17 @@ export default function QuizRunner({
       setSubmitError(false);
       let res: SubmitResult;
       try {
-        res = await api<SubmitResult>("/api/quiz/submit", {
-          method: "POST",
-          body: JSON.stringify({
-            clientId,
-            scope,
-            difficulty: difficulty ?? "EASY",
-            answers: payload,
-          }),
-        });
+        res = submitter
+          ? await submitter(payload)
+          : await api<SubmitResult>("/api/quiz/submit", {
+              method: "POST",
+              body: JSON.stringify({
+                clientId,
+                scope,
+                difficulty: difficulty ?? "EASY",
+                answers: payload,
+              }),
+            });
       } catch {
         // Aloqa uzildi: yana yuborishga ruxsat, javoblar va saqlangan holat joyida
         submittedRef.current = false;
@@ -260,10 +338,21 @@ export default function QuizRunner({
       if (res.score >= Math.ceil(res.total * 0.8)) {
         fireConfetti();
       }
+      if (isReview) {
+        // Daftar: xursandchilik yopilgan xatolar soniga qarab, jihoz/seriya gapi yo'q
+        const closed = (res as ResultWithClosed).closedCount ?? 0;
+        if (closed > 0) tellMascot("celebrate", tRef.current.reviewCelebrate(closed));
+        else tellMascot("happy", tRef.current.reviewKeepGoing);
+        onFinished?.(res);
+        return;
+      }
       // Yangi jihoz ochilgan bo'lsa — bu sinovning eng yoqimli lahzasi
       if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
         fireConfetti();
         tellMascot("celebrate", tRef.current.unlocked(res.newlyUnlocked[0].nameUz));
+      } else if (res.recordBeaten) {
+        // «Ikkinchi imkoniyat»: avvalgi eng yaxshi natijadan o'tildi
+        tellMascot("celebrate", tRef.current.recordMascot);
       } else if (res.score === res.total) {
         tellMascot(
           "celebrate",
@@ -281,7 +370,7 @@ export default function QuizRunner({
       }
       onFinished?.(res);
     },
-    [questions, scope, difficulty, onFinished, storageKey, clientId]
+    [questions, scope, difficulty, onFinished, storageKey, clientId, submitter, isReview]
   );
 
   useEffect(() => {
@@ -321,6 +410,14 @@ export default function QuizRunner({
     });
   }, [persistable, result, questions, scope, difficulty, chosen, order, current, secondsLeft, timerSeconds, clientId]);
 
+  /* Natija kelganda savol → javob kolodasi sessiyaga yoziladi (faqat o'rganish
+     tugmasi ulangan joyda): /testlar dagi «O'rganish (oxirgi sinov)» uni o'qiydi. */
+  const studyEnabled = !!onStudy && !isReview && scope !== "riddle";
+  useEffect(() => {
+    if (!studyEnabled || !result) return;
+    saveQuizDeck(scope, quizToDeck(questions, result.reviews, lang));
+  }, [studyEnabled, result, scope, questions, lang]);
+
   if (questions.length === 0) {
     return <p className="text-sm text-dust">{t.noQuestions}</p>;
   }
@@ -328,6 +425,8 @@ export default function QuizRunner({
   if (result) {
     const byId = new Map(questions.map((q) => [q.id, q]));
     const perfect = result.score === result.total;
+    const closedCount = (result as ResultWithClosed).closedCount ?? 0;
+    const wrongIds = result.reviews.filter((r) => !r.correct).map((r) => r.questionId);
     return (
       <div className="tt-rise space-y-5">
         {/* Yangi ochilgan jihozlar */}
@@ -360,20 +459,94 @@ export default function QuizRunner({
           <p className="mt-4 font-quote text-lg italic text-parchment">
             {perfect ? t.perfect : result.score >= result.total / 2 ? t.good : t.retry}
           </p>
-          {result.xpEarned > 0 && (
+          {isReview && (
+            <div className="mt-6 space-y-2">
+              <p className="inline-flex items-center gap-2 rounded-sm border border-zar/50 bg-zar/12 px-5 py-2 font-display text-sm font-bold uppercase tracking-[0.16em] text-zar-bright">
+                {t.reviewClosed(closedCount)}
+                {result.xpEarned > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Star className="h-3.5 w-3.5" />+{result.xpEarned} XP
+                  </span>
+                )}
+              </p>
+              <p className="text-xs text-dust">{t.reviewRule}</p>
+            </div>
+          )}
+          {!isReview && result.xpEarned > 0 && (
             <p className="tt-ember mt-6 inline-flex items-center gap-2 rounded-sm border border-zar/50 bg-zar/12 px-5 py-2 font-display text-sm font-bold uppercase tracking-[0.16em] text-zar-bright">
-              <Star className="h-3.5 w-3.5" />+{result.xpEarned} XP
+              <Star className="h-3.5 w-3.5" />
+              {result.recordBeaten ? t.recordBeaten(result.xpEarned) : `+${result.xpEarned} XP`}
             </p>
           )}
-          {result.xpEarned === 0 && !result.firstAttempt && (
+          {/* Ketma-ket to'g'ri javoblar: 3 dan — nishon, 5 dan — XP bonusi */}
+          {!isReview && result.bestStreak >= 3 && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Badge tone="feruza">{t.streakBadge(result.bestStreak)}</Badge>
+              {result.streakBonusXp > 0 && (
+                <span className="text-xs text-parchment/80">{t.streakBonus(result.streakBonusXp)}</span>
+              )}
+            </div>
+          )}
+          {!isReview && !result.firstAttempt && !result.recordBeaten && (
             <p className="mt-6 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
-              {t.practiceMode}
+              {scope !== "riddle" && result.bestBeforePct != null
+                ? t.practiceHint(result.bestBeforePct)
+                : t.practiceMode}
             </p>
           )}
         </Panel>
 
+        {/* Xatolar bo'lsa — hoziroq takrorlash (XP siz); daftarda — «Yana» va chiqish */}
+        {!isReview && onReviewNow && wrongIds.length > 0 && (
+          <div className="flex justify-center">
+            <Button
+              variant="steel"
+              size="md"
+              className="min-h-[44px]"
+              onClick={() => onReviewNow(wrongIds)}
+            >
+              {t.reviewNow}
+            </Button>
+          </div>
+        )}
+        {studyEnabled && (
+          <div className="flex justify-center">
+            <Button
+              variant="steel"
+              size="md"
+              className="min-h-[44px]"
+              onClick={() => {
+                const deck = quizToDeck(questions, result.reviews, lang);
+                saveQuizDeck(scope, deck);
+                onStudy?.(deck);
+              }}
+            >
+              {t.studyThese}
+            </Button>
+          </div>
+        )}
+        {isReview && (onReviewNow || onExit) && (
+          <div className="flex flex-wrap justify-center gap-3">
+            {onReviewNow && wrongIds.length > 0 && (
+              <Button
+                variant="zar"
+                size="md"
+                className="min-h-[44px]"
+                onClick={() => onReviewNow(wrongIds)}
+              >
+                {t.reviewAgain}
+              </Button>
+            )}
+            {onExit && (
+              <Button variant="steel" size="md" className="min-h-[44px]" onClick={onExit}>
+                {t.reviewBack}
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Keyingi qadam: qayta urinish, kartochkalar, ajdod bilan suhbat */}
-        {renderNext?.(result)}
+        {!isReview && renderNext?.(result)}
 
         {/* Xatolar tahlili */}
         <div className="space-y-3">

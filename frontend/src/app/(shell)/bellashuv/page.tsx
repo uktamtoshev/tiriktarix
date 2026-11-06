@@ -5,6 +5,9 @@ import { api, BotLevel, duelApi, DuelState, Era, Hero, QueueState } from "@/lib/
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import { shuffled } from "@/lib/quiz";
+import { nextAnswerStreak } from "@/lib/quizHints";
+import { useLite } from "@/lib/lite";
+import Badge from "@/components/ui/Badge";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
@@ -67,6 +70,8 @@ const TXT = {
     waitingForOpponent: "Ждём соперника…",
     yourQuestion: "Твой вопрос",
     wrongHint: "За неверный ответ балл не даётся — вопрос просто меняется. Торопись!",
+    streakBadge: (n: number) => (n >= 5 ? `🔥 ${n}!` : `${n} подряд!`),
+    streakNote: "серия XP в дуэли не даёт",
     timeUp: "Время вышло",
     win: "Победа",
     loss: "Поражение",
@@ -133,6 +138,8 @@ const TXT = {
     waitingForOpponent: "Raqib kutilmoqda…",
     yourQuestion: "Sening savoling",
     wrongHint: "Xato javobda ball qo'shilmaydi — savol shunchaki almashadi. Shoshil!",
+    streakBadge: (n: number) => (n >= 5 ? `🔥 ${n}!` : `${n} ketma-ket!`),
+    streakNote: "seriya bellashuvda XP bermaydi",
     timeUp: "Vaqt tugadi",
     win: "G'alaba",
     loss: "Mag'lubiyat",
@@ -199,6 +206,8 @@ const TXT = {
     waitingForOpponent: "Чекаємо суперника…",
     yourQuestion: "Твоє питання",
     wrongHint: "За неправильну відповідь бал не дається — питання просто змінюється. Поспішай!",
+    streakBadge: (n: number) => (n >= 5 ? `🔥 ${n}!` : `${n} поспіль!`),
+    streakNote: "серія XP у дуелі не дає",
     timeUp: "Час вийшов",
     win: "Перемога",
     loss: "Поразка",
@@ -246,6 +255,7 @@ function powerShare(mine: number, other: number): number {
 export default function DuelPage() {
   const t = useT(TXT);
   const { lang } = useLang();
+  const lite = useLite();
   const { country } = useCountry();
   const [step, setStep] = useState<Step>("mode");
   const [heroes, setHeroes] = useState<Hero[]>([]);
@@ -265,6 +275,12 @@ export default function DuelPage() {
   const [picked, setPicked] = useState<number | null>(null);
   /** Kim hozir zarba urdi — jangchi animatsiyasini shu tomonga qo'shamiz. */
   const [hitSide, setHitSide] = useState<"me" | "opponent" | null>(null);
+
+  /**
+   * Ketma-ket to'g'ri javoblar (faqat ko'rinish uchun — serverda XP yo'q). Duel kodiga
+   * bog'langan: yangi bellashuvda eski seriya ko'rinmaydi.
+   */
+  const [streakState, setStreakState] = useState<{ code: string; n: number }>({ code: "", n: 0 });
 
   /** Javob yuborilayotgan payt kelgan poll javobi eskirgan bo'lishi mumkin. */
   const answering = useRef(false);
@@ -402,8 +418,16 @@ export default function DuelPage() {
     if (!duel?.question || answering.current) return;
     answering.current = true;
     setPicked(displayIndex);
+    const code = duel.code;
+    const scoreBefore = duel.me.score;
     try {
-      setDuel(await duelApi.answer(duel.code, duel.question.id, originalIndex));
+      const fresh = await duelApi.answer(code, duel.question.id, originalIndex);
+      // Ball oshdi — to'g'ri javob, seriya davom etadi; aks holda uziladi
+      setStreakState((prev) => ({
+        code,
+        n: nextAnswerStreak(scoreBefore, fresh.me.score, prev.code === code ? prev.n : 0),
+      }));
+      setDuel(fresh);
     } catch {
       // tarmoq uzilsa — keyingi poll holatni tiklaydi
     } finally {
@@ -423,6 +447,8 @@ export default function DuelPage() {
     setError(null);
     setStep("mode");
   }
+
+  const streak = duel && streakState.code === duel.code ? streakState.n : 0;
 
   const backButton = (onClick: () => void, label: string = t.back) => (
     <button
@@ -833,6 +859,15 @@ export default function DuelPage() {
 
       {duel.phase === "RUNNING" && duel.question && (
         <Panel corners girih className="p-6 sm:p-8">
+          {streak >= 3 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2" aria-live="polite">
+              {/* key — har yangi javobda nishon qayta "ko'tariladi" (lite rejimda animatsiyasiz) */}
+              <span key={streak} className={lite ? "" : "tt-rise"}>
+                <Badge tone="feruza">{t.streakBadge(streak)}</Badge>
+              </span>
+              <span className="text-[11px] text-dust">{t.streakNote}</span>
+            </div>
+          )}
           <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {t.yourQuestion}
           </p>

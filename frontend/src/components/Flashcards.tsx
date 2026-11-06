@@ -15,14 +15,23 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FactCard } from "@/lib/api";
+import { FactCard, reportCardSession, tellMascot } from "@/lib/api";
 import {
   addOwnCard,
+  clearDeckSession,
+  DECK_LIMIT,
+  DeckCard,
+  factToDeck,
   getOwnCardsServerSnapshot,
   getOwnCardsSnapshot,
+  loadDeckSession,
   loadOwnCards,
   OwnCard,
+  pickDeck,
   removeOwnCard,
+  saveDeckSession,
+  shouldReportDeck,
+  shuffled,
   subscribeOwnCards,
 } from "@/lib/flashcards";
 import Panel from "@/components/ui/Panel";
@@ -30,12 +39,11 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { FactLinkSteel } from "@/components/ui/FactLink";
-import { Lang, pick, useLang, useT } from "@/lib/lang";
+import { useLang, useT } from "@/lib/lang";
 import { factCard } from "@/lib/content.ru";
 
 const TXT = {
   ru: {
-    fallbackQuestion: (topic: string) => `Что ты знаешь про «${topic}»?`,
     badge: "Флеш-карточки",
     modeTitle: "Откуда возьмём карточки?",
     modeHint: "На лицевой стороне вопрос, на обороте ответ. Нажми — карточка перевернётся.",
@@ -43,8 +51,8 @@ const TXT = {
     createOwn: "Создам сам",
     exit: "Выход",
     pickHint: (n: number) =>
-      `По текущему фильтру ${n} карточек. Отметь нужные или возьми все сразу.`,
-    takeAll: "Взять все",
+      `По текущему фильтру ${n} карточек. Отметь нужные или возьми ${DECK_LIMIT} случайных.`,
+    takeAll: (n: number) => `Взять ${n}`,
     start: "Начать",
     noCards: "По этому фильтру карточек нет. Измени фильтр.",
     back: "Назад",
@@ -66,10 +74,20 @@ const TXT = {
     next: "Следующая",
     showQuestion: "Показать вопрос",
     showAnswer: "Показать ответ",
-    keys: "Пробел — перевернуть, ← → — листать.",
+    keys: "Пробел — перевернуть, 1 — не знаю, 2 — знаю, ← → — листать.",
+    unknownBtn: "Не знаю",
+    knownBtn: "Знаю",
+    counter: (i: number, n: number, k: number, u: number) => `${i} / ${n} · ✓ ${k} · ✗ ${u}`,
+    resume: (i: number, n: number) => `Продолжить (${i}/${n})`,
+    summaryTitle: "Итог колоды",
+    summaryScore: (k: number, u: number) => `Знаю: ${k} · Не знаю: ${u}`,
+    summaryBarAria: (k: number, n: number) => `Знаю ${k} из ${n}`,
+    repeatUnknown: "Повторить те, что не знал",
+    again: "Ещё раз с начала",
+    allKnown: "Ты знаешь всё! 🎉",
+    reviewMore: (u: number) => `Повторим ещё ${u} карточек`,
   },
   uz: {
-    fallbackQuestion: (topic: string) => `${topic} haqida nima bilasan?`,
     badge: "Flesh-kartalar",
     modeTitle: "Kartalarni qayerdan olamiz?",
     modeHint: "Kartaning old tomonida savol, orqasida javob. Bosilganda ag'dariladi.",
@@ -77,8 +95,8 @@ const TXT = {
     createOwn: "O'zim yarataman",
     exit: "Chiqish",
     pickHint: (n: number) =>
-      `Joriy filtr bo'yicha ${n} ta kartochka. Kerakligini belgilang yoki hammasini oling.`,
-    takeAll: "Hammasini olish",
+      `Joriy filtr bo'yicha ${n} ta kartochka. Kerakligini belgila yoki tasodifiy ${DECK_LIMIT} tasini ol.`,
+    takeAll: (n: number) => `${n} ta olish`,
     start: "Boshlash",
     noCards: "Bu filtr bo'yicha kartochka yo'q. Filtrni o'zgartiring.",
     back: "Orqaga",
@@ -100,75 +118,25 @@ const TXT = {
     next: "Keyingisi",
     showQuestion: "Savolni ko'rish",
     showAnswer: "Javobni ko'rish",
-    keys: "Probel — ag'darish, ← → — varaqlash.",
-  },
-  uk: {
-    fallbackQuestion: (topic: string) => `Що ти знаєш про «${topic}»?`,
-    badge: "Флеш-картки",
-    modeTitle: "Звідки візьмемо картки?",
-    modeHint: "На лицьовому боці питання, на звороті відповідь. Натисни — картка перевернеться.",
-    fromLibrary: "Узяти з бібліотеки",
-    createOwn: "Створю сам",
-    exit: "Вихід",
-    pickHint: (n: number) => `За поточним фільтром ${n} карток. Познач потрібні або візьми всі одразу.`,
-    takeAll: "Узяти всі",
-    start: "Почати",
-    noCards: "За цим фільтром карток немає. Зміни фільтр.",
-    back: "Назад",
-    ownHint: "Твої картки зберігаються у твоєму профілі — вони будуть з тобою на будь-якому пристрої.",
-    cardError: "Картку не вдалося зберегти. Перевір зв'язок і спробуй ще раз.",
-    question: "Питання",
-    answer: "Відповідь",
-    questionPlaceholder: "Наприклад: коли збудували Регістан?",
-    answerPlaceholder: "Текст відповіді",
-    add: "Додати",
-    deleteAria: (front: string) => `Видалити картку «${front}»`,
-    delete: "Видалити",
-    shuffle: "Перемішати",
-    flipToQuestionAria: (back: string) => `Відповідь: ${back}. Натисни, щоб повернутися до питання`,
-    flipToAnswerAria: (subject: string, front: string) =>
-      `Питання: ${subject}${front}. Натисни, щоб побачити відповідь`,
-    whatDoYouKnow: "Що ти про це знаєш?",
-    prev: "Попередня",
-    next: "Наступна",
-    showQuestion: "Показати питання",
-    showAnswer: "Показати відповідь",
-    keys: "Пробіл — перевернути, ← → — гортати.",
+    keys: "Probel — ag'darish, 1 — bilmadim, 2 — bilaman, ← → — varaqlash.",
+    unknownBtn: "Bilmadim",
+    knownBtn: "Bilaman",
+    counter: (i: number, n: number, k: number, u: number) => `${i} / ${n} · ✓ ${k} · ✗ ${u}`,
+    resume: (i: number, n: number) => `Davom ettirish (${i}/${n})`,
+    summaryTitle: "To'plam yakuni",
+    summaryScore: (k: number, u: number) => `Bilaman: ${k} · Bilmadim: ${u}`,
+    summaryBarAria: (k: number, n: number) => `${n} tadan ${k} tasini bilasan`,
+    repeatUnknown: "Bilmaganlarimni takrorlash",
+    again: "Yana boshidan",
+    allKnown: "Hammasini bilasan! 🎉",
+    reviewMore: (u: number) => `${u} ta kartani yana ko'rib chiqamiz`,
   },
 };
 
 
-/** Koloda birligi — manbasi qayerdan kelganidan qat'i nazar bir xil shakl. */
-type DeckCard = {
-  key: string;
-  /**
-   * Savol KIM yoki NIMA haqidaligi. Katalogda o'nga yaqin qahramon bor va
-   * mavzuning o'zi («Tug'ilishi») kimniki ekanini aytmaydi — subyektsiz
-   * karta savol emas, taxmin bo'lib qoladi.
-   */
-  subjectUz: string | null;
-  frontUz: string;
-  backUz: string;
-  /** Faqat Xazina kartochkalarida bo'ladi — M1 bo'yicha ko'rsatilishi shart. */
-  source: string | null;
-  /** «Batafsil» manzili. O'z kartalarida yo'q. */
-  link: { href: string; label: string; ariaSubject: string } | null;
-};
+type Step = "mode" | "pick" | "create" | "train" | "summary";
 
-type Step = "mode" | "pick" | "create" | "train";
-
-/**
- * Karta oldidagi savol.
- *
- * Asosiy manba — bazadagi tayyor `questionUz` (V32): u kim haqidaligini
- * o'zi aytadi — «Amir Temur qachon va qayerda tug'ilgan?».
- * Zaxira — mavzudan yasalgan matn: agar kartochka yangi bo'lib, unga hali
- * savol yozilmagan bo'lsa, karta baribir ishlaydi.
- */
-function questionOf(c: FactCard, lang: Lang): string {
-  const text = factCard(c, lang);
-  return text.question?.trim() || pick(TXT, lang).fallbackQuestion(text.topic);
-}
+type Verdict = "known" | "unknown";
 
 function ownToDeck(c: OwnCard): DeckCard {
   return {
@@ -181,52 +149,42 @@ function ownToDeck(c: OwnCard): DeckCard {
   };
 }
 
-/** Fisher–Yates — nusxa ustida, kirish massivi o'zgarmaydi. */
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
 export default function Flashcards({
-  /** Sahifadagi FILTRLANGAN kartochkalar — «Hammasini olish» aynan shularni oladi. */
-  filteredCards,
+  /** Sahifadagi FILTRLANGAN kartochkalar — «Olish» aynan shulardan tasodifiy oladi. */
+  filteredCards = [],
   /** Kartochka kim/nima haqida — qahramon yoki davr nomi. Sahifa biladi, biz emas. */
-  subjectOf,
+  subjectOf = () => null,
   /** «Batafsil» manzili — sahifadagi qahramon/davr ro'yxatidan hisoblanadi. */
-  linkOf,
+  linkOf = () => null,
+  /**
+   * Tayyor koloda (masalan, test savollaridan): berilsa, rejim tanlash
+   * o'tkazib yuboriladi va mashq darrov boshlanadi.
+   */
+  preset,
+  /** Kutubxona filtri (`era:…` / `hero:…`) — o'qituvchi topshirig'i uchun mavzu. */
+  filterScope,
   onExit,
 }: {
-  filteredCards: FactCard[];
-  subjectOf: (card: FactCard) => string | null;
-  linkOf: (card: FactCard) => { href: string; label: string; ariaSubject: string } | null;
+  filteredCards?: FactCard[];
+  subjectOf?: (card: FactCard) => string | null;
+  linkOf?: (card: FactCard) => DeckCard["link"];
+  preset?: { title: string; cards: DeckCard[]; scope?: string };
+  filterScope?: string;
   onExit: () => void;
 }) {
   const t = useT(TXT);
   const { lang } = useLang();
 
-  const factToDeck = useCallback(
-    (c: FactCard): DeckCard => ({
-      key: `fact:${c.id}`,
-      subjectUz: subjectOf(c),
-      frontUz: questionOf(c, lang),
-      backUz: factCard(c, lang).fact,
-      source: c.source,
-      link: linkOf(c),
-    }),
-    [subjectOf, linkOf, lang],
-  );
-
-  const [step, setStep] = useState<Step>("mode");
+  const [step, setStep] = useState<Step>(preset && preset.cards.length > 0 ? "train" : "mode");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [deck, setDeck] = useState<DeckCard[]>([]);
+  const [deck, setDeck] = useState<DeckCard[]>(preset?.cards ?? []);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, Verdict>>({});
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
+  /* Oldingi (tugallanmagan) kolodaning nusxasi — faqat tayyor kolodasiz ochilganda. */
+  const [saved] = useState(() => (preset ? null : loadDeckSession()));
 
   // O'z kartalari — bazadan (V104), tashqi do'kon orqali
   const own: OwnCard[] = useSyncExternalStore(
@@ -243,40 +201,103 @@ export default function Flashcards({
     loadOwnCards();
   }, []);
 
+  const scope = preset?.scope ?? filterScope;
+
   const startTraining = useCallback((cards: DeckCard[]) => {
     if (cards.length === 0) return;
     setDeck(cards);
     setIndex(0);
     setFlipped(false);
+    setAnswers({});
     setStep("train");
   }, []);
 
+  /** Oldingi sessiyani tiklash: kartalar, o'rin va belgilar. */
+  const resumeSaved = useCallback(() => {
+    if (!saved) return;
+    const verdicts: Record<string, Verdict> = {};
+    for (const k of saved.known) verdicts[k] = "known";
+    for (const k of saved.unknown) verdicts[k] = "unknown";
+    setDeck(saved.cards);
+    setIndex(saved.index);
+    setFlipped(false);
+    setAnswers(verdicts);
+    setStep("train");
+  }, [saved]);
+
   const flip = useCallback(() => setFlipped((f) => !f), []);
+
+  /** Mashq tugadi: yakun ekrani, maskot va (tokeni bo'lsa) o'qituvchi uchun fakt. */
+  const finish = useCallback(
+    (final: Record<string, Verdict>) => {
+      const unknownCount = deck.filter((c) => final[c.key] === "unknown").length;
+      setStep("summary");
+      setFlipped(false);
+      if (unknownCount === 0) tellMascot("celebrate", t.allKnown);
+      else tellMascot("happy", t.reviewMore(unknownCount));
+      // Kutilmaydi va xato ko'rsatmaydi: kartalar bu so'rovga bog'liq emas
+      if (scope && shouldReportDeck(deck)) void reportCardSession(scope, deck.length);
+    },
+    [deck, scope, t],
+  );
 
   /**
    * Varaqlash. MUHIM: setIndex boshqa updater ICHIDA chaqirilmaydi —
    * updater sof bo'lishi shart, aks holda StrictMode uni ikki marta ishga
    * tushirib, karta bittadan emas, ikkitadan sakraydi.
+   * Aylanish yo'q: oxirgi kartadan keyin — yakun ekrani, birinchisidan oldin — joyida.
    */
   const go = useCallback(
     (delta: number) => {
       const n = deck.length;
       if (n === 0) return;
-      setIndex((i) => (i + delta + n) % n);
+      const target = index + delta;
+      if (target >= n) {
+        finish(answers);
+        return;
+      }
+      if (target < 0) return;
+      setIndex(target);
       setFlipped(false);
     },
-    [deck.length],
+    [deck.length, index, answers, finish],
   );
 
-  // Klaviatura: probel — ag'darish, o'qlar — varaqlash
+  /** «Bilaman» / «Bilmadim»: belgilab, keyingisiga o'tish. */
+  const answer = useCallback(
+    (verdict: Verdict) => {
+      const card = deck[index];
+      if (!card) return;
+      const next = { ...answers, [card.key]: verdict };
+      setAnswers(next);
+      if (index + 1 >= deck.length) {
+        finish(next);
+      } else {
+        setIndex(index + 1);
+        setFlipped(false);
+      }
+    },
+    [deck, index, answers, finish],
+  );
+
+  // Klaviatura: probel — ag'darish, 1/2 — bilmadim/bilaman, o'qlar — varaqlash
   useEffect(() => {
     if (step !== "train") return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " " || e.key === "Spacebar") {
+        // Tugma/havola fokusda: probel uni o'zi bosadi («Bilaman», karta) — ag'darmaymiz
+        if (tag === "BUTTON" || tag === "A") return;
         e.preventDefault();
         flip();
+      } else if (e.key === "1") {
+        e.preventDefault();
+        answer("unknown");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        answer("known");
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         go(1);
@@ -287,7 +308,21 @@ export default function Flashcards({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step, flip, go]);
+  }, [step, flip, go, answer]);
+
+  // Har qadamda holatni eslab qolish — sahifa yangilansa «Davom ettirish» chiqadi
+  useEffect(() => {
+    if (preset || step !== "train" || deck.length === 0) return;
+    saveDeckSession({
+      cards: deck,
+      index,
+      known: deck.filter((c) => answers[c.key] === "known").map((c) => c.key),
+      unknown: deck.filter((c) => answers[c.key] === "unknown").map((c) => c.key),
+    });
+  }, [preset, step, deck, index, answers]);
+
+  const knownCount = deck.filter((c) => answers[c.key] === "known").length;
+  const unknownCount = deck.filter((c) => answers[c.key] === "unknown").length;
 
   const current = deck[index];
 
@@ -306,9 +341,17 @@ export default function Flashcards({
           <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-dust">{t.modeHint}</p>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {saved && (
+          <div className="mt-6">
+            <Button variant="zar" className="min-h-[44px] w-full" onClick={resumeSaved}>
+              {t.resume(saved.index + 1, saved.cards.length)}
+            </Button>
+          </div>
+        )}
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Button
-            variant="zar"
+            variant={saved ? "steel" : "zar"}
             className="min-h-[44px] w-full"
             onClick={() => setStep("pick")}
           >
@@ -349,16 +392,20 @@ export default function Flashcards({
               size="sm"
               className="min-h-[44px]"
               disabled={filteredCards.length === 0}
-              onClick={() => startTraining(filteredCards.map(factToDeck))}
+              onClick={() =>
+                startTraining(
+                  pickDeck(filteredCards, DECK_LIMIT).map((c) => factToDeck(c, lang, subjectOf, linkOf)),
+                )
+              }
             >
-              {t.takeAll}
+              {t.takeAll(Math.min(filteredCards.length, DECK_LIMIT))}
             </Button>
             <Button
               variant="zar"
               size="sm"
               className="min-h-[44px]"
               disabled={chosen.length === 0}
-              onClick={() => startTraining(chosen.map(factToDeck))}
+              onClick={() => startTraining(chosen.map((c) => factToDeck(c, lang, subjectOf, linkOf)))}
             >
               {t.start} · {chosen.length}
             </Button>
@@ -497,7 +544,7 @@ export default function Flashcards({
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-marble">{c.frontUz}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-dust">{c.backUz}</p>
+                  <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-dust">{c.backUz}</p>
                 </div>
                 <button
                   type="button"
@@ -536,16 +583,69 @@ export default function Flashcards({
     );
   }
 
-  /* -------------------------------- 4. Mashq ------------------------------------- */
+  /* ------------------------------- 4. Yakun ------------------------------------- */
+
+  if (step === "summary") {
+    const unknownCards = deck.filter((c) => answers[c.key] === "unknown");
+    const pct = deck.length > 0 ? Math.round((knownCount / deck.length) * 100) : 0;
+    return (
+      <Panel tone="hollow" corners className="p-6 sm:p-8">
+        <div className="text-center">
+          <Badge>{preset?.title ?? t.badge}</Badge>
+          <h3 className="mt-3 font-display text-xl font-bold uppercase tracking-[0.06em] text-marble">
+            {t.summaryTitle}
+          </h3>
+          <p className="mt-3 font-display text-lg font-semibold text-zar-bright">
+            {t.summaryScore(knownCount, unknownCards.length)}
+          </p>
+          <div
+            role="img"
+            aria-label={t.summaryBarAria(knownCount, deck.length)}
+            className="mx-auto mt-4 h-2.5 w-full max-w-sm overflow-hidden rounded-full bg-steel-2"
+          >
+            <div className="h-full rounded-full bg-zar transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-4 text-sm text-parchment" role="status">
+            {unknownCards.length === 0 ? t.allKnown : t.reviewMore(unknownCards.length)}
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+          {unknownCards.length > 0 && (
+            <Button
+              variant="zar"
+              className="min-h-[48px]"
+              onClick={() => startTraining(unknownCards)}
+            >
+              {t.repeatUnknown}
+            </Button>
+          )}
+          <Button variant="steel" className="min-h-[48px]" onClick={() => startTraining(deck)}>
+            {t.again}
+          </Button>
+          <Button
+            variant="ghost"
+            className="min-h-[48px]"
+            onClick={() => {
+              clearDeckSession();
+              onExit();
+            }}
+          >
+            {t.exit}
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
+
+  /* -------------------------------- 5. Mashq ------------------------------------- */
 
   if (!current) return null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge>
-          {index + 1} / {deck.length}
-        </Badge>
+        <Badge>{t.counter(index + 1, deck.length, knownCount, unknownCount)}</Badge>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="steel"
@@ -599,7 +699,7 @@ export default function Flashcards({
             <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#5f4a12]">
               {t.answer}
             </span>
-            <span className="mt-3 block flex-1 text-sm leading-relaxed text-[#2b2415] sm:text-base">
+            <span className="mt-3 block flex-1 whitespace-pre-line text-sm leading-relaxed text-[#2b2415] sm:text-base">
               {current.backUz}
             </span>
             {current.source && (
@@ -623,6 +723,26 @@ export default function Flashcards({
         {index + 1} / {deck.length}.{" "}
         {flipped ? current.backUz : `${current.subjectUz ? `${current.subjectUz}. ` : ""}${current.frontUz}`}
       </p>
+
+      {/* «Bilmadim» / «Bilaman» — katta tugmalar, telefonda bosish oson */}
+      <div className="grid grid-cols-2 gap-3">
+        <Button
+          variant="steel"
+          className="min-h-[48px] w-full"
+          aria-keyshortcuts="1"
+          onClick={() => answer("unknown")}
+        >
+          {t.unknownBtn}
+        </Button>
+        <Button
+          variant="zar"
+          className="min-h-[48px] w-full"
+          aria-keyshortcuts="2"
+          onClick={() => answer("known")}
+        >
+          {t.knownBtn}
+        </Button>
+      </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button variant="ghost" size="sm" className="min-h-[44px]" onClick={() => go(-1)}>

@@ -8,6 +8,8 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import { Star } from "@/components/ui/Ornament";
+import AssignmentCard from "@/components/AssignmentCard";
+import ClassLeaderboard from "@/components/ClassLeaderboard";
 
 const TXT = {
   ru: {
@@ -275,6 +277,7 @@ export default function SinfimPage() {
             </div>
           </Panel>
         ) : mine ? (
+          <>
           <Panel corners className="p-8">
             <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
               <Star className="h-3 w-3" />
@@ -306,6 +309,11 @@ export default function SinfimPage() {
             </div>
             {error && <p className="mt-3 text-xs text-[#e0a094]">{error}</p>}
           </Panel>
+          {/* Ustoz topshirig'i (B27): sinfdagi bolaga muddatli topshiriq, bo'lmasa karta chizilmaydi */}
+          <AssignmentCard />
+          {/* Sinf reytingi (B25): o'rin, haftalik podium va sinf ro'yxati */}
+          <ClassLeaderboard />
+          </>
         ) : (
           <Panel corners className="p-8">
             <form onSubmit={join} className="space-y-4">

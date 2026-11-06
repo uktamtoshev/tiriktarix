@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { authApi, getToken, MyClass } from "@/lib/api";
+import { authApi, fetchClassLeaderboard, getToken, MyClass } from "@/lib/api";
 import { useT } from "@/lib/lang";
 import Panel from "@/components/ui/Panel";
 import { ButtonLink } from "@/components/ui/Button";
@@ -11,6 +11,7 @@ const TXT = {
     title: "Класс",
     inClass: (name: string) => `Ты в классе «${name}»`,
     school: (s: string) => `Школа: ${s}`,
+    place: (n: number) => `${n}-е место в классе`,
     none: "Ты пока не в классе. Учитель дал код? Введи его на странице «Мой класс».",
     open: "Мой класс",
     join: "Ввести код",
@@ -19,6 +20,7 @@ const TXT = {
     title: "Sinf",
     inClass: (name: string) => `Sen «${name}» sinfidasan`,
     school: (s: string) => `Maktab: ${s}`,
+    place: (n: number) => `Sinfda ${n}-o'rin`,
     none: "Hali sinfda emassan. O'qituvching kod berdimi? Uni «Mening sinfim» sahifasida kirit.",
     open: "Mening sinfim",
     join: "Kod kiritish",
@@ -27,6 +29,7 @@ const TXT = {
     title: "Клас",
     inClass: (name: string) => `Ти в класі «${name}»`,
     school: (s: string) => `Школа: ${s}`,
+    place: (n: number) => `${n}-е місце в класі`,
     none: "Ти поки не в класі. Учитель дав код? Введи його на сторінці «Мій клас».",
     open: "Мій клас",
     join: "Ввести код",
@@ -43,6 +46,8 @@ export default function ClassroomJoin() {
   const t = useT(TXT);
   const [signedIn, setSignedIn] = useState(false);
   const [mine, setMine] = useState<MyClass | null>(null);
+  /** Sinfdagi o'rin (B25); olinmasa — null va qator ko'rinmaydi. */
+  const [classRank, setClassRank] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -58,6 +63,18 @@ export default function ClassroomJoin() {
     };
   }, []);
 
+  // O'rin alohida so'rov: sinf kartochkasi unga kutib turmaydi, xato bo'lsa — qator yo'q
+  useEffect(() => {
+    if (!mine) return;
+    let alive = true;
+    fetchClassLeaderboard("WEEK")
+      .then((board) => alive && setClassRank(board?.classRank ?? null))
+      .catch(() => alive && setClassRank(null));
+    return () => {
+      alive = false;
+    };
+  }, [mine]);
+
   if (!signedIn) return null;
 
   return (
@@ -68,6 +85,7 @@ export default function ClassroomJoin() {
           <div>
             <p className="font-display text-base font-bold uppercase tracking-[0.05em] text-marble">{t.inClass(mine.nameUz)}</p>
             {mine.schoolUz && <p className="mt-1 text-xs text-dust">{t.school(mine.schoolUz)}</p>}
+            {classRank !== null && <p className="mt-1 text-xs font-semibold text-zar-bright">{t.place(classRank)}</p>}
           </div>
         ) : (
           <p className="max-w-md text-sm leading-relaxed text-dust">{t.none}</p>

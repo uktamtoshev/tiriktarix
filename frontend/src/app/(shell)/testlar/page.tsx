@@ -1,13 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { api, Era, fetchProgressSummary, getClientId, ProgressSummary, QuizDifficulty, QuizQuestion } from "@/lib/api";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  api,
+  ApiError,
+  BestScore,
+  Era,
+  fetchBestScores,
+  fetchProgressSummary,
+  fetchReviewSummary,
+  getClientId,
+  ProgressSummary,
+  QuizDifficulty,
+  QuizQuestion,
+  ReviewSummary,
+} from "@/lib/api";
 import { eraEmoji, formatYear } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import QuizRunner from "@/components/QuizRunner";
+import Flashcards from "@/components/Flashcards";
+import {
+  DeckCard,
+  loadQuizDeck,
+  quizDeckScopesServerSnapshot,
+  quizDeckScopesSnapshot,
+  subscribeQuizDecks,
+} from "@/lib/flashcards";
+import ReviewQuiz from "@/components/ReviewQuiz";
 import Button from "@/components/ui/Button";
 import { clearQuiz, listSavedQuizzes, loadQuiz, quizKey, SavedQuiz } from "@/lib/quizStorage";
 import { ruPlural } from "@/lib/teacher";
+import { goldHint } from "@/lib/quizHints";
 import QuizNextSteps from "@/components/QuizNextSteps";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -15,6 +38,8 @@ import Badge from "@/components/ui/Badge";
 import { EraProgressBadge } from "@/components/ui/ProgressMarks";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { pick, useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
 
@@ -43,21 +68,33 @@ const TXT = {
     pickWeapon: "Выбери своё оружие",
     pickWeaponSubtitle:
       "Чем тяжелее уровень, тем больше XP. Вопросы берутся из банка эпохи случайно, ошибки разбираются в конце.",
+    goldNeed: (n: number) =>
+      `До золота ещё ${n} ${ruPlural(n, "верный ответ", "верных ответа", "верных ответов")}`,
+    goldDone: "Золото получено ✓",
+    bestPrefix: (n: number, total: number) => `Лучший: ${n}/${total}`,
+    xpRules:
+      "XP полностью за первую попытку, половина — за побитый рекорд; каждые 5 верных подряд +1 XP",
     seconds: (n: number) => `${n} секунд`,
     noTimer: "Без таймера",
     overline: "Врата V",
     title: "Испытания",
     subtitle:
       "Выбери эпоху и оружие, проверь свои знания и набери XP. К каждой ошибке даётся пояснение.",
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     startTest: "Начать испытание",
     questionsN: (n: number) => `${n} ${ruPlural(n, "вопрос", "вопроса", "вопросов")}`,
-    loadFailed: "Не удалось загрузить вопросы. Проверь интернет и попробуй снова.",
-    retry: "Повторить",
     back: "Назад",
     resumeTitle: (era: string, level: string) => `Незаконченное испытание: ${era} · ${level}`,
     resumeGo: "Продолжить",
     resumeCancel: "Удалить черновик",
+    reviewTitle: (n: number) => `Тетрадь ошибок: ${n}`,
+    reviewDue: (n: number) => `Готово к повторению: ${n}`,
+    reviewGo: "Повторить",
+    studyLast: "Учить (последний тест)",
+    studyTitle: "Вопросы теста",
+    reviewEmpty: "Ошибок нет — молодец",
+    reviewNotYet: "Пока рано повторять — ошибки вернутся в свой день",
+    reviewBack: "Испытания",
+    reviewHeading: "Тетрадь ошибок",
   },
   uz: {
     difficulty: {
@@ -83,21 +120,32 @@ const TXT = {
     pickWeapon: "Qurolingni tanla",
     pickWeaponSubtitle:
       "Daraja qanchalik og'ir bo'lsa, XP shuncha ko'p. Savollar davr bankidan tasodifiy tanlanadi, xatolar oxirida tahlil qilinadi.",
+    goldNeed: (n: number) => `Oltin uchun yana ${n} ta to'g'ri javob kerak`,
+    goldDone: "Oltin olingan ✓",
+    bestPrefix: (n: number, total: number) => `Eng yaxshi: ${n}/${total}`,
+    xpRules:
+      "XP birinchi urinishda to'liq, rekord yangilansa — yarmi; har 5 ta ketma-ket to'g'ri javob +1 XP",
     seconds: (n: number) => `${n} soniya`,
     noTimer: "Taymersiz",
     overline: "Darvoza V",
     title: "Sinovlar",
     subtitle:
       "Davrni va qurolingni tanla, bilimingni sinovdan o'tkaz va XP to'pla. Har bir xatoga izoh beriladi.",
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     startTest: "Sinovni boshlash",
     questionsN: (n: number) => `${n} savol`,
-    loadFailed: "Savollarni yuklab bo'lmadi. Internetni tekshirib, yana urinib ko'r.",
-    retry: "Qayta urinish",
     back: "Orqaga",
     resumeTitle: (era: string, level: string) => `Tugallanmagan sinov: ${era} · ${level}`,
     resumeGo: "Davom ettirish",
     resumeCancel: "Qoralamani o'chirish",
+    reviewTitle: (n: number) => `Xatolar daftari: ${n}`,
+    reviewDue: (n: number) => `${n} ta takrorlashga tayyor`,
+    reviewGo: "Takrorlash",
+    studyLast: "O'rganish (oxirgi sinov)",
+    studyTitle: "Test savollari",
+    reviewEmpty: "Xatolar yo'q — barakalla",
+    reviewNotYet: "Hozircha takrorlash vaqti kelmadi — xatolar o'z kuniga qaytadi",
+    reviewBack: "Sinovlar",
+    reviewHeading: "Xatolar daftari",
   },
   uk: {
     difficulty: {
@@ -123,21 +171,33 @@ const TXT = {
     pickWeapon: "Обери свою зброю",
     pickWeaponSubtitle:
       "Що важчий рівень, то більше XP. Питання беруться з банку епохи випадково, помилки розбираються наприкінці.",
+    goldNeed: (n: number) =>
+      `До золота ще ${n} ${ruPlural(n, "правильна відповідь", "правильні відповіді", "правильних відповідей")}`,
+    goldDone: "Золото отримано ✓",
+    bestPrefix: (n: number, total: number) => `Найкращий: ${n}/${total}`,
+    xpRules:
+      "XP повністю за першу спробу, половина — за побитий рекорд; кожні 5 правильних поспіль +1 XP",
     seconds: (n: number) => `${n} секунд`,
     noTimer: "Без таймера",
     overline: "Брама V",
     title: "Випробування",
     subtitle:
       "Обери епоху і зброю, перевір свої знання та набери XP. До кожної помилки дається пояснення.",
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     startTest: "Почати випробування",
     questionsN: (n: number) => `${n} питань`,
-    loadFailed: "Не вдалося завантажити питання. Перевір інтернет і спробуй знову.",
-    retry: "Повторити",
     back: "Назад",
     resumeTitle: (era: string, level: string) => `Незавершене випробування: ${era} · ${level}`,
     resumeGo: "Продовжити",
     resumeCancel: "Видалити чернетку",
+    reviewTitle: (n: number) => `Зошит помилок: ${n}`,
+    reviewDue: (n: number) => `Готово до повторення: ${n}`,
+    reviewGo: "Повторити",
+    studyLast: "Вчити (останній тест)",
+    studyTitle: "Питання тесту",
+    reviewEmpty: "Помилок немає — молодець",
+    reviewNotYet: "Поки рано повторювати — помилки повернуться у свій день",
+    reviewBack: "Випробування",
+    reviewHeading: "Зошит помилок",
   },
 };
 
@@ -231,19 +291,52 @@ export default function TestsPage() {
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null);
   /* Har yangi ishga tushirishda oshadi: QuizRunner kaliti o'zgarib, holati (javoblar, natija) tozalansin */
   const [attempt, setAttempt] = useState(0);
+  /* Flesh-kartalar rejimi: test natijasidan yoki oxirgi sinov kolodasidan (B12).
+     Serverga so'rov yo'q — koloda sessiyadan olinadi. */
+  const [study, setStudy] = useState<DeckCard[] | null>(null);
+  /* Qaysi davrlarning oxirgi sinov kolodasi sessiyada bor (`era:kod|era:kod`). */
+  const deckScopes = useSyncExternalStore(
+    subscribeQuizDecks,
+    quizDeckScopesSnapshot,
+    quizDeckScopesServerSnapshot,
+  );
+  const hasDeck = (eraCode: string) => deckScopes.split("|").includes(`era:${eraCode}`);
+  function openLastDeck(eraCode: string) {
+    const deck = loadQuizDeck(`era:${eraCode}`);
+    if (deck.length > 0) setStudy(deck);
+  }
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(selected?.code ?? null);
-  const [error, setError] = useState(false);
+  /* Davrlar ro'yxatining yuklash holati: natija qaysi (mamlakat, urinish) uchun
+     kelganini eslaydi — kalit o'zgarsa status o'zi «loading»ga qaytadi. */
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${country}|${reloadKey}`;
+  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const status: "loading" | "ready" | "error" =
+    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
   /* Davr kartalaridagi «Eng yaxshi» belgisi. null — javob hali kelmagan yoki
      xato: u holda belgi chizilmaydi («Hali yechilmagan» yolg'on bo'lib qolmasin). */
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
+  /* Davr bo'yicha eng yaxshi natija (barcha qiyinliklar birga) — «Oltin uchun yana N ta»
+     maslahati uchun. Xato bo'lsa bo'sh: maslahat shunchaki chizilmaydi. */
+  const [bestScores, setBestScores] = useState<BestScore[]>([]);
   /* 3-bosqichda savollar kelmadi (xato yoki 15 soniya kutish) — davr ro'yxati
      xatosi (`error`) bilan aralashmasin. */
   const [questionsError, setQuestionsError] = useState(false);
+  /* Savollar xatosining sababi (ApiError) — OfflineNotice matnni shundan tanlaydi */
+  const [questionsErr, setQuestionsErr] = useState<unknown>(null);
   /* F5 dan keyin qaytariladigan tugallanmagan sinovlar (lib/quizStorage.ts) */
   const [savedQuizzes, setSavedQuizzes] = useState<SavedQuiz[]>([]);
   /* Eskirgan javob yangi so'rovning ustiga yozilib qolmasin */
   const requestRef = useRef(0);
+  /* Xatolar daftari (B11): ochiqmi, qaysi savollar bo'yicha (undefined — muddati yetganlar) va holati */
+  const [review, setReview] = useState(false);
+  const [reviewIds, setReviewIds] = useState<number[] | undefined>(undefined);
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
+  /* Daftardan chiqqanda va sinovdan davr ro'yxatiga qaytganda daftar holati, eng yaxshi
+     natijalar va progress qayta o'qiladi: sinov yangi xato/rekord qo'shgan bo'ladi, sahifa esa
+     o'rnatilgan holda qoladi. */
+  const [dataRefresh, setDataRefresh] = useState(0);
 
   /* Saqlangan sinovlarni xotiradan qayta o'qish: davr ro'yxatiga har qaytganda
      (sinov yakunlangan, tashlab ketilgan yoki yangisi boshlangan bo'lishi mumkin)
@@ -257,13 +350,53 @@ export default function TestsPage() {
     Promise.resolve().then(() => setSavedQuizzes(listSavedQuizzes(getClientId())));
   }, []);
 
+  /* Daftar holati. Xato bo'lsa — karta shunchaki chizilmaydi (yolg'on «0» ko'rsatilmaydi). */
+  useEffect(() => {
+    let live = true;
+    fetchReviewSummary()
+      .then((s) => {
+        if (live) setReviewSummary(s);
+      })
+      .catch(() => {
+        if (live) setReviewSummary(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [dataRefresh]);
+
+  /* Bosh sahifadagi eslatma «/testlar?daftar=1» ga olib keladi: daftar darrov ochiladi.
+     Manzildan o'qiladi (useSearchParams Suspense chegarasini talab qiladi). */
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("daftar") === "1") {
+      Promise.resolve().then(() => setReview(true));
+    }
+  }, []);
+
   /* Savollar 15 soniyada kelmasa — «Qayta urinish» paneli chiqadi, ekran qotib qolmaydi */
   const loadingQuestions = difficulty !== null && questions === null;
   useEffect(() => {
     if (!loadingQuestions) return;
-    const timer = setTimeout(() => setQuestionsError(true), QUESTIONS_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      setQuestionsErr(new ApiError("timeout"));
+      setQuestionsError(true);
+    }, QUESTIONS_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [loadingQuestions, attempt]);
+
+  useEffect(() => {
+    let live = true;
+    fetchBestScores()
+      .then((b) => {
+        if (live) setBestScores(b);
+      })
+      .catch(() => {
+        if (live) setBestScores([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [dataRefresh]);
 
   useEffect(() => {
     let live = true;
@@ -277,7 +410,7 @@ export default function TestsPage() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [dataRefresh]);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -290,12 +423,30 @@ export default function TestsPage() {
         if (live) apply(v);
       };
     api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(keep(() => setError(true)));
+      .then(
+        keep((v: Era[]) => {
+          setEras(v);
+          setOutcome({ key: loadKey, ok: true });
+        }),
+      )
+      .catch(keep((err: unknown) => setOutcome({ key: loadKey, ok: false, err })));
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, loadKey]);
+
+  /* O'qituvchi topshirig'i (B27) «/testlar?era=temuriylar» ga olib keladi: davrlar
+     yuklangach shu davr BIR MARTA tanlanadi va bola darrov qurol tanlashga
+     tushadi. useSearchParams o'rniga manzildan o'qiladi — u Suspense chegarasini
+     talab qilib, sahifaning server chizmasini bo'shatib qo'yardi. */
+  const urlEraHandled = useRef(false);
+  useEffect(() => {
+    if (urlEraHandled.current || eras.length === 0) return;
+    urlEraHandled.current = true;
+    const code = new URLSearchParams(window.location.search).get("era");
+    const match = code ? eras.find((e) => e.code === code) : undefined;
+    if (match) Promise.resolve().then(() => setSelected(match));
+  }, [eras]);
 
   function reset() {
     requestRef.current++;
@@ -304,6 +455,7 @@ export default function TestsPage() {
     setQuestions(null);
     setQuestionsError(false);
     refreshSaved();
+    setDataRefresh((n) => n + 1);
   }
 
   /** «Boshqa daraja»: shu davrda qolamiz, qurol tanlash bosqichiga qaytamiz. */
@@ -313,6 +465,7 @@ export default function TestsPage() {
     setDifficulty(null);
     setQuestionsError(false);
     refreshSaved();
+    setDataRefresh((n) => n + 1);
   }
 
   async function startTest(era: Era, level: DifficultyOption) {
@@ -324,9 +477,21 @@ export default function TestsPage() {
     try {
       const qs = await api<QuizQuestion[]>(`/api/quiz/era/${era.code}`);
       if (request === requestRef.current) setQuestions(qs);
-    } catch {
-      if (request === requestRef.current) setQuestionsError(true);
+    } catch (err) {
+      if (request === requestRef.current) {
+        setQuestionsErr(err);
+        setQuestionsError(true);
+      }
     }
+  }
+
+  /** Davr uchun oltin maslahati matni; urinish bo'lmasa null. */
+  function goldLine(eraCode: string, withBest: boolean): string | null {
+    const best = bestScores.find((b) => b.baseScope === `era:${eraCode}`);
+    if (!best || best.total <= 0) return null;
+    const hint = goldHint(best.bestScore, best.total);
+    const text = hint.kind === "gold" ? t.goldDone : t.goldNeed(hint.need);
+    return withBest ? `${t.bestPrefix(best.bestScore, best.total)} · ${text}` : text;
   }
 
   /** Tugallanmagan davr sinovi: davr ro'yxatida bor bo'lsa, banner shu yerdan chiziladi. */
@@ -359,6 +524,19 @@ export default function TestsPage() {
     setSavedQuizzes((all) => all.filter((s) => s !== resumable));
   }
 
+  /** Sinov natijasidagi «Xatolarni hozir takrorlash»: aynan shu savollar bo'yicha daftar. */
+  function openReview(ids?: number[]) {
+    setReviewIds(ids);
+    setReview(true);
+  }
+
+  /** Daftardan «Sinovlarga»: boshiga qaytamiz va holatni yangilaymiz. */
+  function closeReview() {
+    setReview(false);
+    setReviewIds(undefined);
+    reset();
+  }
+
   const backLink = (
     <button
       onClick={reset}
@@ -368,10 +546,50 @@ export default function TestsPage() {
     </button>
   );
 
+  // Xatolar daftari: davr/qurol tanlash o'rniga, o'sha joyda
+  if (review) {
+    return (
+      <div className="space-y-6">
+        <button
+          onClick={closeReview}
+          className="inline-flex min-h-[44px] items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-dust transition-colors hover:text-zar"
+        >
+          <span aria-hidden>←</span> {t.reviewBack}
+        </button>
+        <h1 className="font-display text-2xl font-bold uppercase tracking-[0.06em] text-marble sm:text-3xl">
+          {t.reviewHeading}
+        </h1>
+        <Panel corners girih className="p-6 sm:p-8">
+          <ReviewQuiz ids={reviewIds} onExit={closeReview} />
+        </Panel>
+      </div>
+    );
+  }
+
+  // Flesh-kartalar: oxirgi sinov kolodasi (davr kartasidan / qurol tanlashdan)
+  if (study && selected && !difficulty) {
+    return (
+      <div className="space-y-6">
+        <Flashcards
+          preset={{ title: t.studyTitle, cards: study, scope: `era:${selected.code}` }}
+          onExit={() => setStudy(null)}
+        />
+      </div>
+    );
+  }
+
   // 3-bosqich: sinov
   if (selected && difficulty) {
     return (
-      <div className="space-y-6">
+      <>
+      {/* Flesh-kartalar natija ustida ochiladi; sinov holati (natija) yo'qolmasin deb yashiriladi */}
+      {study && (
+        <Flashcards
+          preset={{ title: t.studyTitle, cards: study, scope: `era:${selected.code}` }}
+          onExit={() => setStudy(null)}
+        />
+      )}
+      <div className={`space-y-6 ${study ? "hidden" : ""}`}>
         {backLink}
         <div>
           <p className="flex items-center gap-2 font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
@@ -384,24 +602,14 @@ export default function TestsPage() {
         </div>
         <Panel corners girih className="p-6 sm:p-8">
           {questions === null && questionsError ? (
-            <Panel tone="hollow" className="space-y-5 p-6 text-center">
-              <p role="alert" className="text-sm text-[#e8a99f]">
-                {t.loadFailed}
-              </p>
-              <div className="flex flex-wrap justify-center gap-3">
-                <Button
-                  variant="zar"
-                  size="sm"
-                  className="min-h-[44px]"
-                  onClick={() => startTest(selected, difficulty)}
-                >
-                  {t.retry}
-                </Button>
+            <div className="space-y-4">
+              <OfflineNotice error={questionsErr} onRetry={() => startTest(selected, difficulty)} />
+              <div className="flex justify-center">
                 <Button variant="steel" size="sm" className="min-h-[44px]" onClick={changeLevel}>
                   {t.back}
                 </Button>
               </div>
-            </Panel>
+            </div>
           ) : questions === null ? (
             <p className="py-10 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
               {t.loadingQuestions}
@@ -413,6 +621,8 @@ export default function TestsPage() {
               scope={`era:${selected.code}`}
               difficulty={difficulty.code}
               timerSeconds={difficulty.timer}
+              onReviewNow={openReview}
+              onStudy={setStudy}
               renderNext={(r) => (
                 <QuizNextSteps
                   score={r.score}
@@ -437,6 +647,7 @@ export default function TestsPage() {
           )}
         </Panel>
       </div>
+      </>
     );
   }
 
@@ -448,7 +659,7 @@ export default function TestsPage() {
         <SectionTitle
           overline={`${eraEmoji(selected.code)} ${eraName(selected, lang)}`}
           title={t.pickWeapon}
-          subtitle={t.pickWeaponSubtitle}
+          subtitle={[t.pickWeaponSubtitle, goldLine(selected.code, false)].filter(Boolean).join(" ")}
         />
         <div className="grid gap-5 sm:grid-cols-3">
           {DIFFICULTIES.map((d, i) => (
@@ -489,6 +700,19 @@ export default function TestsPage() {
             </button>
           ))}
         </div>
+        {hasDeck(selected.code) && (
+          <div className="flex justify-center">
+            <Button
+              variant="steel"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => openLastDeck(selected.code)}
+            >
+              {t.studyLast}
+            </Button>
+          </div>
+        )}
+        <p className="text-center text-xs leading-relaxed text-dust">{t.xpRules}</p>
       </div>
     );
   }
@@ -498,10 +722,8 @@ export default function TestsPage() {
     <div className="space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
-      {error && (
-        <Panel tone="hollow" className="p-5 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
       {resumable && resumableEra && resumableLevel && (
@@ -520,12 +742,52 @@ export default function TestsPage() {
         </Panel>
       )}
 
+      {reviewSummary && (
+        <Panel corners className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div className="min-w-[12rem] flex-1">
+            {reviewSummary.open === 0 ? (
+              <p className="text-sm font-semibold text-marble">
+                <span aria-hidden className="me-2">
+                  🏅
+                </span>
+                {t.reviewEmpty}
+              </p>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-marble">
+                  <span aria-hidden className="me-2">
+                    📓
+                  </span>
+                  {t.reviewTitle(reviewSummary.open)}
+                </p>
+                <p className="mt-1 text-xs text-dust">
+                  {reviewSummary.due > 0 ? t.reviewDue(reviewSummary.due) : t.reviewNotYet}
+                </p>
+              </>
+            )}
+          </div>
+          {reviewSummary.open > 0 && (
+            <Button
+              variant="zar"
+              size="sm"
+              className="min-h-[44px]"
+              disabled={reviewSummary.due === 0}
+              onClick={() => openReview()}
+            >
+              {t.reviewGo}
+            </Button>
+          )}
+        </Panel>
+      )}
+
+      {status === "loading" && <SkeletonCards />}
+
       <div className="grid gap-5 sm:grid-cols-2">
         {eras.map((era, i) => (
+          <div key={era.code} className="flex flex-col gap-2">
           <button
-            key={era.code}
             onClick={() => setSelected(era)}
-            className="tt-reveal group block text-left"
+            className="tt-reveal group block flex-1 text-left"
             style={{ animationDelay: `${i * 70}ms` }}
           >
             <Panel className="h-full p-6 transition-all duration-500 ease-tt group-hover:-translate-y-1 group-hover:border-zar/50">
@@ -543,6 +805,11 @@ export default function TestsPage() {
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-dust">{eraDescription(era, lang)}</p>
                   {progress && <EraProgressBadge entry={progress.eras[era.code]} />}
+                  {goldLine(era.code, !progress) && (
+                    <p className="mt-2 text-xs font-semibold text-zar-bright/90">
+                      {goldLine(era.code, !progress)}
+                    </p>
+                  )}
                   <span className="mt-4 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-zar opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100">
                     {t.startTest}
                     <span aria-hidden className="text-base leading-none">
@@ -553,6 +820,20 @@ export default function TestsPage() {
               </div>
             </Panel>
           </button>
+          {hasDeck(era.code) && (
+            <Button
+              variant="steel"
+              size="sm"
+              className="min-h-[44px] w-full"
+              onClick={() => {
+                setSelected(era);
+                openLastDeck(era.code);
+              }}
+            >
+              {t.studyLast}
+            </Button>
+          )}
+          </div>
         ))}
       </div>
     </div>

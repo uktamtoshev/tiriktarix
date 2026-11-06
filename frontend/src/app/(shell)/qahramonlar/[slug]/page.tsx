@@ -36,6 +36,10 @@ import { heroSummary } from "@/lib/biographies.ru";
 */
 /** Takliflar yig'ilgan holda nechta ko'rinadi. */
 const SUGGESTIONS_FOLDED = 8;
+/** Savol maydonining uzunlik chegarasi (input.maxLength bilan bir xil). */
+const CHAT_MAX_LENGTH = 500;
+/** Shu uzunlikdan boshlab hisoblagich ko'rinadi. */
+const CHAT_COUNTER_FROM = 400;
 
 const TXT = {
   ru: {
@@ -60,6 +64,10 @@ const TXT = {
     stopRecording: "Остановить запись",
     askByVoice: "Задать вопрос голосом",
     send: "Отправить",
+    sendAria: "Отправить",
+    askAria: "Вопрос предку",
+    heroDetails: "Подробнее ▾",
+    heroCollapse: "Свернуть ▴",
     safety:
       "Не пиши свои личные данные (имя, адрес, телефон). Предок отвечает только на основе проверенных исторических фактов.",
     bioOverline: "Биография",
@@ -95,6 +103,10 @@ const TXT = {
     stopRecording: "Yozishni to'xtatish",
     askByVoice: "Savolni ovoz bilan berish",
     send: "Yuborish",
+    sendAria: "Yuborish",
+    askAria: "Ajdodga savol",
+    heroDetails: "Batafsil ▾",
+    heroCollapse: "Yig'ish ▴",
     safety:
       "Shaxsiy ma'lumotlaringizni (ism, manzil, telefon) yozmang. Ajdod faqat tasdiqlangan tarixiy faktlar asosida javob beradi.",
     bioOverline: "Tarjimai hol",
@@ -129,6 +141,10 @@ const TXT = {
     stopRecording: "Зупинити запис",
     askByVoice: "Поставити питання голосом",
     send: "Надіслати",
+    sendAria: "Надіслати",
+    askAria: "Питання предку",
+    heroDetails: "Докладніше ▾",
+    heroCollapse: "Згорнути ▴",
     safety:
       "Не пиши свої особисті дані (ім'я, адресу, телефон). Предок відповідає лише на основі перевірених історичних фактів.",
     bioOverline: "Біографія",
@@ -232,6 +248,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [quizAttempt, setQuizAttempt] = useState(0);
   // Davrlar — «keyingi qadam» blokidagi «shu davr» havolasi uchun; yiqilsa blok shunchaki davrsiz qoladi
   const [eras, setEras] = useState<Era[]>([]);
+  /* Telefonda ajdod kartasi bir qatorga yig'iladi (medalyon + ism + yillar);
+     bosilganda to'liq karta ochiladi. lg+ da karta doim ochiq. */
+  const [heroCardOpen, setHeroCardOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
 
@@ -486,6 +505,38 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, quiz]);
 
+  /* Sahifa suhbat rejimida: globals.css telefonda maskotni kiritish maydoni
+     ustiga ko'taradi va kichraytiradi — «Yuborish» tugmasini yopmasin. */
+  useEffect(() => {
+    document.documentElement.setAttribute("data-chat", "");
+    return () => document.documentElement.removeAttribute("data-chat");
+  }, []);
+
+  /* Kompyuterda maydon darrov fokus oladi. Telefonda emas: klaviatura o'zi
+     ochilib, ekranning yarmini yopib qo'yadi (istisno — `?focus=1`). */
+  const heroReady = hero !== null;
+  useEffect(() => {
+    if (!heroReady) return;
+    const wide =
+      typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches;
+    const forced = new URLSearchParams(window.location.search).get("focus") === "1";
+    if (wide || forced) chatInputRef.current?.focus({ preventScroll: true });
+  }, [heroReady]);
+
+  /* O'qituvchi topshirig'i (QUIZ_HERO) «?mini=1» bilan olib keladi: mini-test darrov
+     boshlanadi (aks holda «Mini-test» tugmasi 2 ta javobdan keyingina chiqadi va bola
+     testni topolmaydi). Manzildan o'qiladi, bir marta. */
+  const miniHandled = useRef(false);
+  useEffect(() => {
+    if (!heroReady || miniHandled.current) return;
+    miniHandled.current = true;
+    if (new URLSearchParams(window.location.search).get("mini") === "1") {
+      Promise.resolve().then(() => startQuiz());
+    }
+    // startQuiz har chizishda yangi — bir martalik ishga tushirish uchun kerak emas
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heroReady]);
+
   // Suhbat o'zgarganda saqlanadi (yuklanish tugamaguncha — yo'q)
   useEffect(() => {
     if (loadedSlugRef.current !== slug) return;
@@ -590,7 +641,50 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         <span aria-hidden>←</span> {t.backToHall}
       </Link>
 
-      <div className="grid gap-6 lg:grid-cols-[22rem_1fr] lg:items-start">
+      {/*
+        Joylashuv telefonda: [ixcham ajdod qatori] → [karta, ochilsa] → [suhbat].
+        Tartib CSS `order` bilan beriladi (DOM o'zgarmaydi); lg+ da avvalgidek:
+        chapda karta, o'ngda suhbat.
+      */}
+      <div className="grid gap-4 lg:grid-cols-[22rem_1fr] lg:items-start lg:gap-6">
+        {/* Telefon: ajdod bir qatorga yig'ilgan — bosilsa to'liq karta ochiladi */}
+        <div className="order-1 flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setHeroCardOpen((v) => !v)}
+            aria-expanded={heroCardOpen}
+            aria-controls="ajdod-karta"
+            className="tt-steel-surface flex min-h-[64px] min-w-0 flex-1 items-center gap-3 rounded-md border border-zar/25 py-1 pl-1 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zar"
+          >
+            <HeroMedallion
+              emoji={hero.portraitEmoji}
+              portraitUrl={hero.portraitUrl}
+              alt=""
+              size="sm"
+              accent={accent}
+              className="shrink-0"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-sm font-bold uppercase tracking-[0.08em] text-marble">
+                {card.name}
+              </span>
+              {years && (
+                <span className="block truncate font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+                  {years}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-zar">
+              {heroCardOpen ? t.heroCollapse : t.heroDetails}
+            </span>
+          </button>
+          {heroAnswers >= 2 && !quiz && (
+            <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px] shrink-0">
+              {t.microQuiz}
+            </Button>
+          )}
+        </div>
+
         {/*
           ===================== Ajdod kartasi (chap ustun) =====================
           Suhbatda ajdodning O'ZI o'tiradi: katta, to'liq tasvir — bola kim bilan
@@ -603,6 +697,10 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             Qisqacha ma'lumot bilan u ekrandan baland bo'lib qolishi mumkin —
             shuning uchun kartaning O'ZI aylanadi, aks holda oxirgi qatorlar
             (vafoti, manba) kesilib qolardi. */}
+        <div
+          id="ajdod-karta"
+          className={`order-2 lg:order-1 lg:block ${heroCardOpen ? "block" : "hidden"}`}
+        >
         <Panel
           corners
           className="tt-no-scrollbar overflow-hidden p-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
@@ -675,11 +773,17 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             </div>
           )}
         </Panel>
+        </div>
 
         {/* ======================= Suhbat o'ramasi (o'ng) ======================= */}
-        <div className="space-y-4">
-          {/* Xabarlar pastdan yuqoriga to'planadi — suhbat o'ramasi kabi */}
-          <Panel className="flex min-h-[52vh] flex-col justify-end gap-4 p-5 sm:p-6">
+        {/* min-w-0: gorizontal chiplar qatori grid ustunini sahifadan kengaytirib yubormasin */}
+        <div className="order-3 min-w-0 space-y-4 lg:order-2">
+          {/* Xabarlar pastdan yuqoriga to'planadi — suhbat o'ramasi kabi.
+              Telefonda panel o'zi aylanadi (max-h), shunda kiritish maydoni
+              ko'rish zonasida qoladi; `[&>div]:mt-auto` — mazmunni pastga
+              suradi va to'lib ketsa tepada «yo'qolmaydi» (justify-end buni qilardi). */}
+          <Panel className="flex min-h-[40vh] flex-col p-5 max-lg:max-h-[60vh] max-lg:overflow-y-auto sm:p-6 lg:min-h-[52vh] [&>div]:mt-auto">
+            <div className="flex flex-col gap-4">
             {messages.length > 1 && (
               <div className="mb-4 flex items-center justify-between gap-3">
                 {restored ? (
@@ -768,6 +872,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               </div>
             )}
             <div ref={bottomRef} />
+            </div>
           </Panel>
 
           {suggestions.length > 0 && (
@@ -775,7 +880,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               <p className="mb-2.5 font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
                 {t.suggestionsTitle}
               </p>
-              <div className="flex flex-wrap gap-2">
+              {/* Telefonda bir qator — yonga suriladi (balandlik tejaladi); sm+ da avvalgidek o'raladi */}
+              <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                 {(allSuggestions ? suggestions : suggestions.slice(0, SUGGESTIONS_FOLDED)).map((s, i) => {
                   const label = (lang === "ru" && s.ru) || s.uz;
                   return (
@@ -784,7 +890,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.97 }}
                       onClick={() => send(label)}
-                      className="tt-reveal rounded-sm border border-steel-2 bg-steel/60 px-3.5 py-2 text-xs font-medium text-dust transition-colors hover:border-zar/50 hover:text-marble"
+                      className="tt-reveal shrink-0 whitespace-nowrap rounded-sm border border-steel-2 bg-steel/60 px-3.5 py-2 text-xs max-sm:min-h-[44px] sm:shrink sm:whitespace-normal font-medium text-dust transition-colors hover:border-zar/50 hover:text-marble"
                       style={{ animationDelay: `${i * 60}ms` }}
                     >
                       {label}
@@ -796,7 +902,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                     type="button"
                     onClick={() => setAllSuggestions((v) => !v)}
                     aria-expanded={allSuggestions}
-                    className="rounded-sm border border-dashed border-zar/40 px-3.5 py-2 text-xs font-medium text-zar/90 transition-colors hover:border-zar/70 hover:text-zar-bright"
+                    className="shrink-0 whitespace-nowrap rounded-sm border border-dashed border-zar/40 px-3.5 py-2 text-xs font-medium max-sm:min-h-[44px] sm:whitespace-normal text-zar/90 transition-colors hover:border-zar/70 hover:text-zar-bright"
                   >
                     {allSuggestions ? t.fewerTopics : t.moreTopics(suggestions.length - SUGGESTIONS_FOLDED)}
                   </button>
@@ -805,51 +911,95 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             </div>
           )}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(input);
-            }}
-            className="flex gap-2.5"
+          {/*
+            Kiritish maydoni telefonda ekran pastiga yopishadi (sticky) va
+            xavfsiz maydonni (iPhone ostidagi jest chizig'i) hisobga oladi.
+            Panel ICHIDA emas: u overflow-hidden — sticky o'sha yerda ishlamaydi.
+          */}
+          <div
+            className="tt-chat-input sticky bottom-0 z-20 -mx-4 bg-obsidian/95 px-4 pt-2 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none"
+            style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
           >
-            <input
-              ref={chatInputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                transcribing ? t.transcribing : t.askPlaceholder(card.name)
-              }
-              maxLength={500}
-              className="flex-1 rounded-md border border-zar/25 bg-steel/70 px-5 py-3.5 text-parchment placeholder:text-dust/80 outline-none transition-colors focus:border-zar/70"
-            />
-            {voice.stt && (
-              <button
-                type="button"
-                onClick={toggleRecording}
-                disabled={transcribing}
-                aria-label={recording ? t.stopRecording : t.askByVoice}
-                aria-pressed={recording}
-                className={`grid w-12 shrink-0 place-items-center rounded-md border transition-colors ${
-                  recording
-                    ? "animate-pulse border-qon/70 bg-qon/15 text-[#e8a99f]"
-                    : transcribing
-                      ? "border-steel-2 bg-steel/50 text-dust/60"
-                      : "border-zar/40 bg-steel/70 text-zar hover:border-zar hover:text-zar-bright"
-                }`}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(input);
+              }}
+              className="flex gap-2.5"
+            >
+              <input
+                ref={chatInputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={
+                  transcribing ? t.transcribing : t.askPlaceholder(card.name)
+                }
+                aria-label={t.askAria}
+                enterKeyHint="send"
+                inputMode="text"
+                autoComplete="off"
+                maxLength={CHAT_MAX_LENGTH}
+                className="min-w-0 flex-1 rounded-md border border-zar/25 bg-steel/70 px-4 py-3.5 text-parchment placeholder:text-dust/80 outline-none transition-colors focus:border-zar/70 sm:px-5"
+              />
+              {voice.stt && (
+                <button
+                  type="button"
+                  onClick={toggleRecording}
+                  disabled={transcribing}
+                  aria-label={recording ? t.stopRecording : t.askByVoice}
+                  aria-pressed={recording}
+                  className={`grid min-h-[48px] w-12 shrink-0 place-items-center rounded-md border transition-colors ${
+                    recording
+                      ? "animate-pulse border-qon/70 bg-qon/15 text-[#e8a99f]"
+                      : transcribing
+                        ? "border-steel-2 bg-steel/50 text-dust/60"
+                        : "border-zar/40 bg-steel/70 text-zar hover:border-zar hover:text-zar-bright"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6">
+                    <rect x="9" y="3.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 11.5 a6.5 6.5 0 0 0 13 0 M12 18 v2.5 M9 20.5 h6" strokeLinecap="round" />
+                  </svg>
+                </button>
+              )}
+              {/* Telefonda — faqat strelka (360px ga sig'sin); sm+ da matn */}
+              <Button
+                type="submit"
+                variant="zar"
+                size="md"
+                aria-label={t.sendAria}
+                disabled={sending || !input.trim()}
+                className="min-h-[48px] min-w-[48px] shrink-0 max-sm:px-3"
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <rect x="9" y="3.5" width="6" height="11" rx="3" />
-                  <path d="M5.5 11.5 a6.5 6.5 0 0 0 13 0 M12 18 v2.5 M9 20.5 h6" strokeLinecap="round" />
+                <span className="hidden sm:inline">{t.send}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5 sm:hidden"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M4 12 h15 M13 6 l6 6 -6 6" />
                 </svg>
-              </button>
-            )}
-            <Button type="submit" variant="zar" size="md" disabled={sending || !input.trim()}>
-              {t.send}
-            </Button>
-          </form>
+              </Button>
+            </form>
 
-          {/* Bolalar xavfsizligi eslatmasi — kiritish maydonining yonida turadi */}
-          <p className="text-[11px] leading-relaxed text-dust/70">{t.safety}</p>
+            {input.length >= CHAT_COUNTER_FROM && (
+              <p className="mt-1 text-right text-[11px] text-dust/80">
+                <span aria-live="polite">
+                  {input.length}/{CHAT_MAX_LENGTH}
+                </span>
+              </p>
+            )}
+
+            {/* Bolalar xavfsizligi eslatmasi — kiritish maydonining yonida turadi */}
+            <p className="mt-1.5 text-[10px] leading-snug text-dust/70 sm:text-[11px] sm:leading-relaxed">
+              {t.safety}
+            </p>
+          </div>
         </div>
       </div>
 

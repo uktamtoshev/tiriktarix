@@ -13,6 +13,8 @@ import FilterChip from "@/components/ui/FilterChip";
 import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { Lang, useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { COUNTRY_EMPTY, countryQuery, useCountry } from "@/lib/country";
 import { heroCard, portraitCaption } from "@/lib/heroes.ru";
 import { eraName } from "@/lib/content.ru";
@@ -26,7 +28,6 @@ const TXT = {
     all: "Все",
     searchPlaceholder: "Искать предка по имени…",
     searchAria: "Поиск предка",
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     empty: "Никого не нашлось. Измени фильтр или поисковый запрос.",
     startChat: "Начать беседу",
     greatSection: "Великие предки",
@@ -52,7 +53,6 @@ const TXT = {
     all: "Barchasi",
     searchPlaceholder: "Ajdodni ismi bo'yicha qidir…",
     searchAria: "Ajdodni qidirish",
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     empty: "Hech kim topilmadi. Filtrni yoki qidiruv so'zini o'zgartirib ko'r.",
     startChat: "Suhbatni boshlash",
     greatSection: "Buyuk ajdodlar",
@@ -78,7 +78,6 @@ const TXT = {
     all: "Усі",
     searchPlaceholder: "Шукати предка за іменем…",
     searchAria: "Пошук предка",
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     empty: "Нікого не знайдено. Зміни фільтр або пошуковий запит.",
     startChat: "Почати бесіду",
     greatSection: "Великі предки",
@@ -151,7 +150,14 @@ export default function HeroesPage() {
   const { lang } = useLang();
   const { country } = useCountry();
   const [heroes, setHeroes] = useState<Hero[]>([]);
-  const [error, setError] = useState(false);
+  /* Yuklash holati: natija qaysi (mamlakat, urinish) uchun kelganini eslaydi —
+     kalit o'zgarsa status o'zi «loading»ga qaytadi. Shu sabab «Hech kim topilmadi»
+     javobdan oldin ko'rinmaydi. */
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${country}|${reloadKey}`;
+  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const status: "loading" | "ready" | "error" =
+    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
   /* Ajdod medalyonlaridagi nuqtalar. null — javob hali kelmagan yoki xato:
      u holda nuqtalar chizilmaydi, zal oldingidek ishlayveradi. */
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
@@ -209,8 +215,13 @@ export default function HeroesPage() {
         if (live) apply(v);
       };
     api<Hero[]>(`/api/heroes${countryQuery(country)}`)
-      .then(keep(setHeroes))
-      .catch(keep(() => setError(true)));
+      .then(
+        keep((v: Hero[]) => {
+          setHeroes(v);
+          setOutcome({ key: loadKey, ok: true });
+        }),
+      )
+      .catch(keep((err: unknown) => setOutcome({ key: loadKey, ok: false, err })));
     // Davrlar paneli yiqilsa ham zal ishlayveradi — filtrlar shunchaki chiqmaydi
     api<Era[]>(`/api/eras${countryQuery(country)}`)
       .then(keep(setEras))
@@ -218,7 +229,7 @@ export default function HeroesPage() {
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, loadKey]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -295,14 +306,14 @@ export default function HeroesPage() {
         </div>
       </div>
 
-      {error && (
-        <Panel tone="hollow" className="p-6 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
+      {status === "loading" && <SkeletonCards />}
+
       {/* Tanlangan tarix hali bo'sh — bu xato emas, buni aytib qo'yamiz */}
-      {!error && heroes.length === 0 && (
+      {status === "ready" && heroes.length === 0 && (
         <Panel tone="hollow" className="p-8 text-center">
           <p className="font-display text-sm uppercase tracking-[0.2em] text-marble">
             {COUNTRY_EMPTY[lang].title}
@@ -314,7 +325,7 @@ export default function HeroesPage() {
       )}
 
       {/* Filtr hech narsa qoldirmasa — jim qolmaymiz */}
-      {!error && visible.length === 0 && heroes.length > 0 && (
+      {status === "ready" && visible.length === 0 && heroes.length > 0 && (
         <Panel tone="hollow" className="p-6 text-center">
           <p className="text-sm text-dust">{t.empty}</p>
         </Panel>

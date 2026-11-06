@@ -10,6 +10,8 @@ import { Star } from "@/components/ui/Ornament";
 import { formatYear } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, mapFeature } from "@/lib/content.ru";
 
@@ -20,7 +22,6 @@ const TXT = {
     title: "Карты эпох",
     subtitle:
       "Выбери эпоху — границы сдвигаются, города загораются, прочерчиваются пути походов. Нажми на слой, чтобы прочитать его описание.",
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     mapAria: (era: string) => `Карта: ${era}`,
     era: "Эпоха",
     schematic: "Схематично",
@@ -41,7 +42,6 @@ const TXT = {
     title: "Zamon xaritalari",
     subtitle:
       "Davrni tanla — chegaralar siljiydi, shaharlar yonadi, yurishlar yo'li chiziladi. Qatlamga bosib, uning tavsifini ko'r.",
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     mapAria: (era: string) => `${era} xaritasi`,
     era: "Davr",
     schematic: "Sxematik",
@@ -62,7 +62,6 @@ const TXT = {
     title: "Карти епох",
     subtitle:
       "Обери епоху — кордони зсуваються, міста спалахують, прокладаються шляхи походів. Натисни на шар, щоб прочитати його опис.",
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     mapAria: (era: string) => `Карта: ${era}`,
     era: "Епоха",
     schematic: "Схематично",
@@ -90,10 +89,24 @@ export default function XaritalarPage() {
   const [eraCode, setEraCode] = useState<string | null>(null);
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
   // Fon: joriy davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(eraCode);
-  const [error, setError] = useState(false);
+  /* Yuklash holati: har bir so'rov natijasi qaysi kalit (mamlakat/davr, urinish)
+     uchun kelganini eslaydi — kalit o'zgarsa u o'zi «yuklanmoqda»ga qaytadi. */
+  const [reloadKey, setReloadKey] = useState(0);
+  const erasKey = `${country}|${reloadKey}`;
+  const featKey = `${eraCode}|${reloadKey}`;
+  type Outcome = { key: string; ok: boolean; err?: unknown };
+  const [erasOutcome, setErasOutcome] = useState<Outcome | null>(null);
+  const [featOutcome, setFeatOutcome] = useState<Outcome | null>(null);
+  const erasNow = erasOutcome?.key === erasKey ? erasOutcome : null;
+  const featNow = featOutcome?.key === featKey ? featOutcome : null;
+  const failed = [erasNow, featNow].find((o) => o && !o.ok);
+  const status: "loading" | "ready" | "error" = failed
+    ? "error"
+    : erasNow && (eraCode === null || featNow)
+      ? "ready"
+      : "loading";
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -106,26 +119,36 @@ export default function XaritalarPage() {
         if (live) apply(v);
       };
     api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep((list) => {
+      .then(keep((list: Era[]) => {
         setEras(list);
         setEraCode((code) => code ?? list[0]?.code ?? null);
+        setErasOutcome({ key: erasKey, ok: true });
       }))
-      .catch(keep(() => setError(true)));
+      .catch(keep((err: unknown) => setErasOutcome({ key: erasKey, ok: false, err })));
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, erasKey]);
 
   useEffect(() => {
     if (!eraCode) return;
+    // Davr tez-tez almashtirilsa, kech kelgan eski javob yangisini bosib ketmasin.
+    let live = true;
     api<MapFeature[]>(`/api/maps?eraCode=${eraCode}`)
-      .then(setFeatures)
-      .catch(() => {
-        setFeatures([]);
-        setError(true);
+      .then((list) => {
+        if (!live) return;
+        setFeatures(list);
+        setFeatOutcome({ key: featKey, ok: true });
       })
-      .finally(() => setLoading(false));
-  }, [eraCode]);
+      .catch((err: unknown) => {
+        if (!live) return;
+        setFeatures([]);
+        setFeatOutcome({ key: featKey, ok: false, err });
+      });
+    return () => {
+      live = false;
+    };
+  }, [eraCode, featKey]);
 
   const era = eras.find((e) => e.code === eraCode) ?? null;
   const territories = useMemo(() => features.filter((f) => f.kind === "TERRITORY"), [features]);
@@ -139,11 +162,10 @@ export default function XaritalarPage() {
     <div className="space-y-10">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
-      {error && (
-        <Panel tone="hollow" className="p-5 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice error={failed?.err} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
+      {!erasNow && eras.length === 0 && <SkeletonCards count={2} />}
 
       {/* ======================= Davrlar tasmasi ======================= */}
       <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -154,7 +176,6 @@ export default function XaritalarPage() {
               key={e.code}
               onClick={() => {
                 if (e.code === eraCode) return;
-                setLoading(true);
                 setSelectedId(null);
                 setEraCode(e.code);
               }}
@@ -320,7 +341,7 @@ export default function XaritalarPage() {
               </>
             ) : (
               <p className="text-sm leading-relaxed text-dust">
-                {loading ? t.loadingLayers : t.pickLayer}
+                {!featNow ? t.loadingLayers : t.pickLayer}
               </p>
             )}
           </Panel>
@@ -356,7 +377,7 @@ export default function XaritalarPage() {
                   </li>
                 );
               })}
-              {!loading && features.length === 0 && (
+              {status === "ready" && features.length === 0 && (
                 <li className="px-2.5 py-2 text-sm text-dust">{t.noLayers}</li>
               )}
             </ul>

@@ -28,6 +28,12 @@ public class QuizResult {
 
     private OffsetDateTime createdAt;
 
+    /** Shu testdagi eng uzun ketma-ket to'g'ri javoblar qatori (V339). */
+    private int bestStreak;
+
+    /** Shu urinish avvalgi eng yaxshi natijadan o'tdimi (V339). */
+    private boolean recordBeaten;
+
     protected QuizResult() {
     }
 
@@ -38,6 +44,13 @@ public class QuizResult {
         this.total = total;
         this.xpEarned = xpEarned;
         this.createdAt = OffsetDateTime.now();
+    }
+
+    public QuizResult(Long profileId, String scope, int score, int total, int xpEarned,
+                      int bestStreak, boolean recordBeaten) {
+        this(profileId, scope, score, total, xpEarned);
+        this.bestStreak = bestStreak;
+        this.recordBeaten = recordBeaten;
     }
 
     public Long getId() {
@@ -66,5 +79,13 @@ public class QuizResult {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public int getBestStreak() {
+        return bestStreak;
+    }
+
+    public boolean isRecordBeaten() {
+        return recordBeaten;
     }
 }

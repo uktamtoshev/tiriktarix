@@ -27,6 +27,7 @@ import uz.tiriktarix.film.FilmWatchService;
 import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.ProfileService;
+import uz.tiriktarix.review.ReviewService;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
 import uz.tiriktarix.quiz.QuizService.Difficulty;
 
@@ -49,9 +50,11 @@ class QuizServiceSubmitAnswersTest {
     private final FilmWatchService filmWatches = mock(FilmWatchService.class);
     private final ProfileService profiles = mock(ProfileService.class);
     private final AvatarService avatars = mock(AvatarService.class);
+    private final ReviewService reviews = mock(ReviewService.class);
     private final QuizService service = new QuizService(questions, results, answers,
             mock(HeroRepository.class), eras, films, filmWatches, profiles, avatars,
-            new AppProperties(null, null, new AppProperties.Quiz(5, 10, 5, 10), null, null, null, null));
+            new AppProperties(null, null, new AppProperties.Quiz(5, 10, 5, 10), null, null, null, null),
+            reviews);
 
     private final LearnerProfile profile = new LearnerProfile("client-7");
 
@@ -126,13 +129,32 @@ class QuizServiceSubmitAnswersTest {
     @Test
     void repeatAttemptIsRecordedToo() {
         question(1L);
-        when(results.existsByProfileIdAndScopeStartingWith(PROFILE_ID, "era:temuriylar:")).thenReturn(true);
+        // Avvalgi natija 100% — bu urinish uni oshira olmaydi (V339: XP rekord uchun)
+        when(results.findByProfileIdAndScopeStartingWith(PROFILE_ID, "era:temuriylar:"))
+                .thenReturn(List.of(new QuizResult(PROFILE_ID, "era:temuriylar:easy", 1, 1, 15)));
 
         var result = service.submit("client-7", "era:temuriylar", Difficulty.EASY,
                 List.of(new AnswerItem(1L, 1, null)));
 
         assertFalse(result.firstAttempt());
         assertEquals(1, saved().size());
+    }
+
+    /** Xatolar daftari (V338): submit natijadagi javoblarni daftarga uzatadi. */
+    @Test
+    void submitPassesReviewsToNotebook() {
+        question(1L);
+        question(2L);
+
+        service.submit("client-7", "era:temuriylar", Difficulty.EASY, List.of(
+                new AnswerItem(1L, 1, null), new AnswerItem(2L, 0, null)));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<QuizService.AnswerReview>> captor = ArgumentCaptor.forClass(List.class);
+        verify(reviews).recordFromQuiz(org.mockito.ArgumentMatchers.eq(PROFILE_ID), captor.capture());
+        assertEquals(2, captor.getValue().size());
+        assertTrue(captor.getValue().get(0).correct());
+        assertFalse(captor.getValue().get(1).correct());
     }
 
     // ============================ Film va topishmoq ============================

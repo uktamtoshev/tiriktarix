@@ -277,11 +277,13 @@ export default function Header() {
       {/* Sarlavha qatori sahifa mazmunidan KENGROQ (max-w-7xl emas): sakkizta
           bo'lim, belgi va hisob tugmalari 1280 px ga sig'masdi va bir-birining
           ustiga chiqib ketardi. */}
-      <div className="mx-auto flex w-full max-w-[1600px] items-center gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6">
+        {/* Telefonda (375 px) nom + XP + seriya + menyu sig'ishi uchun oraliqlar va harf
+            oralig'i qisqartirilgan; 360 px dan tor ekranda sarlavha ham kichrayadi. */}
         <Link
           href="/"
           onClick={openVault}
-          className="group flex shrink-0 items-center gap-3 pe-2"
+          className="group flex shrink-0 items-center gap-2 pe-0 sm:gap-3 sm:pe-2"
           aria-label={t.homeAria}
         >
           <motion.span
@@ -293,10 +295,10 @@ export default function Header() {
             <Logo size="md" spinning={vaultSpinning} />
           </motion.span>
           <span className="leading-none whitespace-nowrap">
-            <span className="block font-display text-base font-bold uppercase tracking-[0.22em] text-marble sm:text-lg">
+            <span className="block font-display text-base font-bold uppercase tracking-[0.14em] text-marble max-[359px]:text-sm max-[359px]:tracking-[0.1em] sm:text-lg sm:tracking-[0.22em]">
               Tirik tarix
             </span>
-            <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.38em] text-zar/90">
+            <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.24em] text-zar/90 sm:tracking-[0.38em]">
               {t.tagline}
             </span>
           </span>

@@ -26,6 +26,8 @@ import FilmQuiz from "@/components/FilmQuiz";
 import QuizNextSteps from "@/components/QuizNextSteps";
 import { authorOf, isExternal, parseVideo, VideoSource } from "@/lib/video";
 import { Lang, pick, useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, filmCard } from "@/lib/content.ru";
 import { rememberLast } from "@/lib/lastActivity";
@@ -44,7 +46,6 @@ const TXT = {
     title: "Кинозал",
     subtitle:
       "Исторические ролики и документальные фильмы по эпохам. Каждый сценарий рождается из проверенной карточки факта и проходит проверку методиста-историка.",
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     buildingTitle: "Кинозал строится.",
     buildingText: (n: number) =>
       `Ниже — производственный план ${n} серий. Анимация готовится во 2-й фазе концепции, поэтому пока ни одна серия не опубликована: на каждой афише указан её настоящий этап.`,
@@ -86,7 +87,6 @@ const TXT = {
     title: "Kinozal",
     subtitle:
       "Tarixiy shortlar va hujjatli filmlar davrlar bo'yicha. Har bir stsenariy tasdiqlangan fakt kartochkasidan tug'iladi va metodist-tarixchi tekshiruvidan o'tadi.",
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     buildingTitle: "Kinozal qurilmoqda.",
     buildingText: (n: number) =>
       `Quyida — ${n} ta seriyaning ishlab chiqarish rejasi. Animatsiya kontseptsiyaning 2-fazasida tayyorlanadi, shuning uchun hozircha birorta seriya nashr etilmagan: har bir afishada uning haqiqiy bosqichi ko'rsatilgan.`,
@@ -129,7 +129,6 @@ const TXT = {
     title: "Кінозал",
     subtitle:
       "Історичні ролики та документальні фільми за епохами. Кожен сценарій народжується з перевіреної картки факту і проходить перевірку методиста-історика.",
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     buildingTitle: "Кінозал будується.",
     buildingText: (n: number) =>
       `Нижче — виробничий план ${n} серій. Анімація готується у 2-й фазі концепції, тому поки жодну серію не опубліковано: на кожній афіші вказано її справжній етап.`,
@@ -234,7 +233,13 @@ export default function FilmlarPage() {
   const [pickedId, setPickedId] = useState<number | null | undefined>(undefined);
   /** Ochilgan video oynasi. null — iframe hali yaratilmagan (fasad). */
   const [playing, setPlaying] = useState<Film | null>(null);
-  const [error, setError] = useState(false);
+  /* Yuklash holati: natija qaysi (mamlakat, urinish) uchun kelganini eslaydi —
+     kalit o'zgarsa status o'zi «loading»ga qaytadi. */
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${country}|${reloadKey}`;
+  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const status: "loading" | "ready" | "error" =
+    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
   /** Ko'rish hisobi: filmId → holat. Test tugmasi shu holatdan yonadi. */
   const [watches, setWatches] = useState<Record<number, FilmWatchState>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -254,12 +259,21 @@ export default function FilmlarPage() {
       (v: T) => {
         if (live) apply(v);
       };
+    const fail = (err: unknown) => {
+      if (live) setOutcome({ key: loadKey, ok: false, err });
+    };
     api<Era[]>(`/api/eras${countryQuery(country)}`)
       .then(keep(setEras))
-      .catch(keep(() => setError(true)));
+      .catch(fail);
     api<Film[]>(`/api/films${countryQuery(country)}`)
-      .then(keep(setFilms))
-      .catch(keep(() => setError(true)));
+      .then(
+        keep((v: Film[]) => {
+          setFilms(v);
+          // Xato allaqachon yozilgan bo'lsa, uni «ready» bilan bosib qo'ymaymiz.
+          setOutcome((prev) => (prev?.key === loadKey ? prev : { key: loadKey, ok: true }));
+        }),
+      )
+      .catch(fail);
     api<FilmWatchState[]>(`/api/films/watches?clientId=${getClientId()}`)
       .then(
         keep<FilmWatchState[]>((list) =>
@@ -270,7 +284,7 @@ export default function FilmlarPage() {
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, loadKey]);
 
   /** Fasad bosildi: pleer ochiladi va halollik soati serverda yuradi. */
   const openPlayer = useCallback((film: Film) => {
@@ -351,11 +365,10 @@ export default function FilmlarPage() {
     <div className="space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
-      {error && (
-        <Panel tone="hollow" className="p-5 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
+      {status === "loading" && <SkeletonCards count={4} />}
 
       {/* Ochiq holat: hozircha nashr etilgan seriya yo'q */}
       {films.length > 0 && published === 0 && (
@@ -677,7 +690,7 @@ export default function FilmlarPage() {
         })}
       </div>
 
-      {visible.length === 0 && !error && (
+      {visible.length === 0 && status === "ready" && (
         <Panel tone="hollow" className="p-8 text-center">
           <p className="text-sm text-dust">{t.noFilms}</p>
         </Panel>

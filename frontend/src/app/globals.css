@@ -818,7 +818,8 @@ html[data-lite] .mascot-bounce,
 html[data-lite] .mascot-droop,
 html[data-lite] .mascot-tear,
 html[data-lite] .mascot-spark,
-html[data-lite] .typing-dot {
+html[data-lite] .typing-dot,
+html[data-lite] .animate-pulse {
   animation: none !important;
 }
 
@@ -871,6 +872,14 @@ html[data-lite] .tt-grain::after {
 }
 html[data-lite] .tt-ember {
   box-shadow: 0 0 26px rgba(200, 162, 71, 0.28);
+}
+
+/* Ajdod suhbati: yopishqoq kiritish paneli (telefonda) — xiralashtirishsiz, to'liq to'q fon. */
+@media (max-width: 1023px) {
+  html[data-lite] .tt-chat-input {
+    backdrop-filter: none;
+    background: var(--tt-obsidian);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -932,4 +941,19 @@ html[data-lite] .tt-ember {
     border-color: #999 !important; box-shadow: none !important;
   }
   .tt-print-page section { break-inside: avoid; }
+}
+
+/* ============================ Ajdod suhbati (telefon) ============================
+   B18: /qahramonlar/[slug] sahifasi <html data-chat> ni qo'yadi. Telefonda maskot
+   yopishqoq kiritish maydoni ustiga ko'tariladi va kichrayadi — «Yuborish» tugmasini
+   yopmaydi. Maydon balandligi ~111 px (xavfsizlik qatori 3 satrga cho'zilganda) va
+   400+ belgida hisoblagich qo'shiladi — shuning uchun 9.5rem (152 px) + safe-area.
+   Brauzerda tekshirilganda o'rdakcha o'z qutisidan ~40 px pastroqqa chiqib, 375×812 da
+   «Yuborish» tugmasining yuqori qismini yopib turdi — shuning uchun telefonda
+   suhbat sahifasida maskot yashiriladi (u bezak, kiritish maydoni esa asosiy ish).
+   lg+ da o'zgarishsiz. */
+@media (max-width: 1023px) {
+  html[data-chat] .tt-mascot {
+    display: none;
+  }
 }

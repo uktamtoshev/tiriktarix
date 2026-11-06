@@ -6,6 +6,8 @@ import { api, Era, QuizQuestion } from "@/lib/api";
 import QuizRunner from "@/components/QuizRunner";
 import ContinueCard from "@/components/ContinueCard";
 import DailyQuests from "@/components/DailyQuests";
+import AssignmentCard from "@/components/AssignmentCard";
+import ReviewNudge from "@/components/ReviewNudge";
 import HeroScene from "@/components/art/HeroScene";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
@@ -341,6 +343,10 @@ export default function Home() {
       <section className="relative">
         <Container width="wide">
           <DailyQuests />
+          {/* Muddati yetgan xatolar bo'lsa — daftarga olib boradigan bir qator (B11) */}
+          <div className="mt-4">
+            <ReviewNudge />
+          </div>
         </Container>
       </section>
 
@@ -358,6 +364,14 @@ export default function Home() {
               <GateCard key={gate.href} gate={gate} delay={i * 90} />
             ))}
           </div>
+        </Container>
+      </section>
+
+      {/* ======================= USTOZ TOPSHIRIG'I (B27) ======================= */}
+      {/* Sinfdagi bolaga o'qituvchining muddatli topshirig'i; boshqalarga karta chizilmaydi. */}
+      <section className="relative">
+        <Container width="wide">
+          <AssignmentCard compact />
         </Container>
       </section>
 

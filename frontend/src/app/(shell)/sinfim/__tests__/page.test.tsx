@@ -15,6 +15,10 @@ const authApi = vi.fn();
 vi.mock("@/lib/api", () => ({
   getToken: () => getToken(),
   authApi: (...args: unknown[]) => authApi(...args),
+  // «Ustoz topshirig'i» kartasi (B27) — bu testlarda topshiriq yo'q
+  fetchMyAssignments: () => Promise.resolve([]),
+  // «Sinf reytingi» (B25) — bu testlarda reyting yo'q, bo'lim chizilmaydi
+  fetchClassLeaderboard: () => Promise.resolve(null),
 }));
 
 const klass: MyClass = { id: 1, code: "K7M3PX", nameUz: "7-A", schoolUz: "12-maktab" };

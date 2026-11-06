@@ -17,6 +17,11 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import uz.tiriktarix.avatar.AvatarService;
+import uz.tiriktarix.avatar.AvatarService.AvatarLook;
+import uz.tiriktarix.classroom.Classroom;
+import uz.tiriktarix.classroom.ClassroomRepository;
+import uz.tiriktarix.leaderboard.LeaderboardService.ClassPageDto;
 import uz.tiriktarix.leaderboard.LeaderboardService.PageDto;
 import uz.tiriktarix.leaderboard.LeaderboardService.Period;
 import uz.tiriktarix.leaderboard.LeaderboardService.RowDto;
@@ -32,7 +37,9 @@ class LeaderboardServiceTest {
 
     private final LearnerProfileRepository profiles = mock(LearnerProfileRepository.class);
     private final QuizResultRepository results = mock(QuizResultRepository.class);
-    private final LeaderboardService service = new LeaderboardService(profiles, results);
+    private final AvatarService avatars = mock(AvatarService.class);
+    private final ClassroomRepository classrooms = mock(ClassroomRepository.class);
+    private final LeaderboardService service = new LeaderboardService(profiles, results, avatars, classrooms);
 
     /** `LearnerProfile` da setter yo'q — test uchun maydonlar to'g'ridan-to'g'ri to'ldiriladi. */
     private static LearnerProfile profile(long id, String clientId, String name, int xp, int streak) {
@@ -52,6 +59,30 @@ class LeaderboardServiceTest {
         Field f = LearnerProfile.class.getDeclaredField(field);
         f.setAccessible(true);
         f.set(target, value);
+    }
+
+    /** Sinfdagi o'quvchi: `classroomId` ham to'ldiriladi. */
+    private static LearnerProfile pupil(long id, String clientId, String name, int xp, long classroomId) {
+        try {
+            LearnerProfile p = profile(id, clientId, name, xp, 0);
+            set(p, "classroomId", classroomId);
+            return p;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Sinf va uchta o'quvchi: Ali (jami 900), Vali (500), Sardor (100, 0 XP haftada). */
+    private void givenClassOfThree() {
+        LearnerProfile ali = pupil(1, "c-1", "Ali", 900, 5);
+        LearnerProfile vali = pupil(2, "c-2", "Vali", 500, 5);
+        LearnerProfile sardor = pupil(3, "c-3", "Sardor", 100, 5);
+        when(profiles.findByClientId("c-3")).thenReturn(Optional.of(sardor));
+        when(profiles.findByClientId("c-1")).thenReturn(Optional.of(ali));
+        when(profiles.findByClassroomIdOrderByXpDesc(5L)).thenReturn(List.of(ali, vali, sardor));
+        when(profiles.staffProfileIds()).thenReturn(List.of());
+        when(classrooms.findById(5L)).thenReturn(Optional.of(new Classroom("K7M3PX", "7-A", 99L, null)));
+        when(avatars.lookOf(any())).thenReturn(new AvatarLook("M", "jangchi", java.util.Map.of(), null));
     }
 
     @Test
@@ -154,5 +185,135 @@ class LeaderboardServiceTest {
         org.mockito.Mockito.verify(profiles).ranking(captor.capture());
         assertEquals(0, captor.getValue().getPageNumber());
         assertEquals(100, captor.getValue().getPageSize());
+    }
+
+    // ============================== Sinfim (B25) ==============================
+
+    @Test
+    void classPageSortsByPeriodXpAndKeepsPupilsWithoutXp() {
+        givenClassOfThree();
+        // Haftada Vali 80, Ali 30 oldi; Sardor — hech narsa (jami XP undan past)
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {2L, 80}, new Object[] {1L, 30}));
+
+        ClassPageDto dto = service.classPage(Period.WEEK, "c-3");
+
+        assertNotNull(dto);
+        assertEquals(3, dto.classSize());
+        assertEquals("7-A", dto.classroomName());
+        assertEquals(List.of("Vali", "Ali", "Sardor"), dto.rows().stream().map(RowDto::displayName).toList());
+        assertEquals(List.of(80, 30, 0), dto.rows().stream().map(RowDto::xp).toList());
+        // Sardor 0 XP bilan ham ro'yxatda va «men» qatori bor
+        assertEquals(3, dto.classRank());
+        assertNotNull(dto.me());
+        assertEquals(0, dto.me().xp());
+        assertTrue(dto.me().me());
+    }
+
+    /** Sinfdoshlarning clientId si javobda yo'q (u boshqa endpointlarda «kalit»); faqat «men» qatorida bor. */
+    @Test
+    void classPageHidesClassmatesClientIds() {
+        givenClassOfThree();
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {2L, 80}, new Object[] {1L, 30}));
+
+        ClassPageDto dto = service.classPage(Period.WEEK, "c-3");
+
+        assertEquals("c-3", dto.me().clientId());
+        for (RowDto r : dto.rows()) {
+            assertEquals(r.me() ? "c-3" : "", r.clientId());
+        }
+        for (RowDto r : dto.podium()) {
+            assertEquals("", r.clientId());
+        }
+    }
+
+    @Test
+    void classPageAllTimeUsesTotalXpButPodiumStaysWeekly() {
+        givenClassOfThree();
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {2L, 80}, new Object[] {1L, 30}));
+
+        ClassPageDto dto = service.classPage(Period.ALL, "c-1");
+
+        assertEquals(List.of("Ali", "Vali", "Sardor"), dto.rows().stream().map(RowDto::displayName).toList());
+        assertEquals(900, dto.rows().get(0).xp());
+        assertEquals(1, dto.classRank());
+        // Podium — haftalik: Vali birinchi, Sardor (0 XP) kirmaydi
+        assertEquals(List.of("Vali", "Ali"), dto.podium().stream().map(RowDto::displayName).toList());
+        assertEquals(List.of(1, 2), dto.podium().stream().map(RowDto::rank).toList());
+        assertNotNull(dto.podium().get(0).avatar());
+    }
+
+    @Test
+    void classPodiumHoldsAtMostThreeWithPositiveXp() {
+        LearnerProfile a = pupil(1, "c-1", "A", 10, 5);
+        LearnerProfile b = pupil(2, "c-2", "B", 20, 5);
+        LearnerProfile c = pupil(3, "c-3", "C", 30, 5);
+        LearnerProfile d = pupil(4, "c-4", "D", 40, 5);
+        when(profiles.findByClientId("c-1")).thenReturn(Optional.of(a));
+        when(profiles.findByClassroomIdOrderByXpDesc(5L)).thenReturn(List.of(d, c, b, a));
+        when(profiles.staffProfileIds()).thenReturn(List.of());
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {4L, 40}, new Object[] {3L, 30}, new Object[] {2L, 20}, new Object[] {1L, 10}));
+
+        ClassPageDto dto = service.classPage(Period.WEEK, "c-1");
+
+        assertEquals(3, dto.podium().size());
+        assertEquals(List.of("D", "C", "B"), dto.podium().stream().map(RowDto::displayName).toList());
+        assertEquals(4, dto.classRank());
+    }
+
+    @Test
+    void classPageEmptyWeekHasEmptyPodium() {
+        givenClassOfThree();
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of());
+
+        ClassPageDto dto = service.classPage(Period.WEEK, "c-3");
+
+        assertTrue(dto.podium().isEmpty());
+        assertEquals(3, dto.rows().size());
+        // Teng (0) XP da jami XP hal qiladi: Ali, Vali, Sardor
+        assertEquals("Ali", dto.rows().get(0).displayName());
+    }
+
+    @Test
+    void classPageIsNullWithoutClassroomOrProfile() {
+        when(profiles.findByClientId("c-9")).thenReturn(Optional.of(profile(9, "c-9", "Yolg'iz", 50, 0)));
+
+        assertNull(service.classPage(Period.WEEK, "c-9"));
+        assertNull(service.classPage(Period.WEEK, "nobody"));
+        assertNull(service.classPage(Period.WEEK, null));
+        assertNull(service.classPage(Period.WEEK, " "));
+    }
+
+    @Test
+    void weekBoardDropsStaffProfiles() {
+        when(profiles.staffProfileIds()).thenReturn(List.of(7L));
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {7L, 500}, new Object[] {1L, 30}));
+        when(profiles.findAllById(any())).thenReturn(List.of(profile(1, "c-1", "Ali", 900, 5)));
+
+        PageDto dto = service.page(Period.WEEK, 0, 50, null);
+
+        assertEquals(1, dto.rows().size());
+        assertEquals("Ali", dto.rows().get(0).displayName());
+        assertEquals(1, dto.total());
+        assertNull(dto.rows().get(0).avatar(), "umumiy jadvalda avatar yo'q");
+    }
+
+    @Test
+    void classPageHidesStaffProfilesButKeepsTheViewer() {
+        LearnerProfile teacher = pupil(10, "c-t", "Ustoz", 9999, 5);
+        LearnerProfile kid = pupil(1, "c-1", "Ali", 50, 5);
+        when(profiles.findByClientId("c-1")).thenReturn(Optional.of(kid));
+        when(profiles.findByClassroomIdOrderByXpDesc(5L)).thenReturn(List.of(teacher, kid));
+        when(profiles.staffProfileIds()).thenReturn(List.of(10L));
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of());
+
+        ClassPageDto dto = service.classPage(Period.ALL, "c-1");
+
+        assertEquals(1, dto.classSize());
+        assertEquals(List.of("Ali"), dto.rows().stream().map(RowDto::displayName).toList());
     }
 }

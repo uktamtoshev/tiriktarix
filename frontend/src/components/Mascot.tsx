@@ -124,7 +124,7 @@ export default function Mascot() {
   if (!ready) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-0 right-3 z-30 flex flex-col items-end sm:right-6">
+    <div className="tt-mascot pointer-events-none fixed bottom-0 right-3 z-30 flex flex-col items-end sm:right-6">
       {out && message && (
         // Pufakcha kontent ustida turadi — shuning uchun unga bosib yopish mumkin
         <button

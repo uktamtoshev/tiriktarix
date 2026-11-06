@@ -15,8 +15,24 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     /** era:/hero: — natija qiyinlik qo'shimchasi bilan saqlanadi, prefiks yetadi. */
     boolean existsByProfileIdAndScopeStartingWith(Long profileId, String scopePrefix);
 
+    /** Butun sinf uchun bitta so'rov (jadval: N+1 siz). */
+    List<QuizResult> findByProfileIdInAndScopeStartingWithAndCreatedAtAfter(
+            java.util.Collection<Long> profileIds, String scopePrefix, OffsetDateTime after);
+
+    List<QuizResult> findByProfileIdInAndScopeAndCreatedAtAfter(
+            java.util.Collection<Long> profileIds, String scope, OffsetDateTime after);
+
     /** film:{id} — scope aynan shu ko'rinishda saqlanadi. */
     boolean existsByProfileIdAndScope(Long profileId, String scope);
+
+    /**
+     * «Ikkinchi imkoniyat» (V339): avvalgi eng yaxshi natijani topish uchun.
+     * era:/hero: — barcha qiyinliklar birga (prefiks «era:x:»).
+     */
+    List<QuizResult> findByProfileIdAndScopeStartingWith(Long profileId, String scopePrefix);
+
+    /** film:{id} — scope aynan shu ko'rinishda saqlanadi. */
+    List<QuizResult> findByProfileIdAndScope(Long profileId, String scope);
 
     /** Kunlik topishmoq: bugungi (Toshkent) urinish bormi. */
     boolean existsByProfileIdAndScopeAndCreatedAtAfter(Long profileId, String scope,
@@ -86,4 +102,17 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     long countByProfileId(Long profileId);
 
     long countByProfileIdAndCreatedAtAfter(Long profileId, OffsetDateTime since);
+
+    // ===== O'qituvchi topshiriqlari (V337) =====
+
+    /**
+     * era:/hero: topshirig'i: topshiriq berilgandan keyingi natijalar. Prefiks
+     * «era:temuriylar:» — oxiridagi ikki nuqta qo'shni davr kodini ushlamaydi.
+     */
+    List<QuizResult> findByProfileIdAndScopeStartingWithAndCreatedAtAfter(
+            Long profileId, String scopePrefix, OffsetDateTime after);
+
+    /** film:{id} — scope aynan shu ko'rinishda saqlanadi. */
+    List<QuizResult> findByProfileIdAndScopeAndCreatedAtAfter(Long profileId, String scope,
+                                                              OffsetDateTime after);
 }

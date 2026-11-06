@@ -54,7 +54,7 @@ class QuizSizeTest {
         when(questionRepository.findByEraId(anyLong())).thenReturn(big);
 
         var service = new QuizService(questionRepository, null, null, null, eraRepository,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
 
         assertEquals(16, service.eraQuiz("temuriylar", 16).size());
         assertEquals(25, service.eraQuiz("temuriylar", 40).size());

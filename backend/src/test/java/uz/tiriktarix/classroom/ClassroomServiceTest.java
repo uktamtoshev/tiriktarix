@@ -95,6 +95,26 @@ class ClassroomServiceTest {
         assertEquals("7-A", service.report(admin, 5L).classroom().nameUz());
     }
 
+    /** B27: ownedClassroom va labelFor boshqa paketdan ham chaqiriladi (AssignmentService). */
+    @Test
+    void ownedClassroomIsPublicAndKeepsOwnershipRule() {
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+
+        assertEquals("7-A", service.ownedClassroom(teacher(100L), 5L).getNameUz());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> service.ownedClassroom(teacher(200L), 5L)).getStatusCode().value());
+        assertEquals("7-A", service.ownedClassroom(new AuthPrincipal(1L, "client-1", "ADMIN"), 5L).getNameUz());
+    }
+
+    @Test
+    void labelForBehavesAsBefore() {
+        assertEquals("Kunlik topishmoq", service.labelFor("riddle", false));
+        assertEquals("Ежедневная загадка", service.labelFor("riddle", true));
+        assertEquals("?", service.labelFor(null, false));
+        // bazada yo'q ajdod — scope o'zi qaytadi
+        assertEquals("hero:yoq", service.labelFor("hero:yoq", false));
+    }
+
     // ============================ Qo'shilish ============================
 
     @Test

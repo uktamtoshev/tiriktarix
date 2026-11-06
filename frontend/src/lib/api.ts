@@ -2,7 +2,9 @@
 
 import { clearAllQuizzes } from "@/lib/quizStorage";
 import { clearAllTranscripts } from "@/lib/chatHistory";
+import { clearAllDecks } from "@/lib/flashcards";
 import { clearInviteCode } from "@/lib/classInvite";
+import { currentLang, type Lang } from "@/lib/lang";
 
 // Docker sborkasida NEXT_PUBLIC_API_URL berilmaydi, shuning uchun standart
 // qiymat — ishlab chiqarish manzili: aks holda brauzer har bir foydalanuvchi
@@ -202,7 +204,29 @@ export type SubmitResult = {
   reviews: AnswerReview[];
   /** Aynan shu XP qo'shilishi tufayli ochilgan jihozlar. */
   newlyUnlocked: UnlockedItem[];
+  /** Avvalgi eng yaxshi natijadan o'tildi — XP bandning yarmi (V339). */
+  recordBeaten: boolean;
+  /** Avvalgi eng yaxshi natija, foizda; birinchi urinishda null. */
+  bestBeforePct: number | null;
+  /** Shu testdagi eng uzun ketma-ket to'g'ri javoblar. */
+  bestStreak: number;
+  /** Seriya uchun qo'shilgan XP (xpEarned ichida): har 5 ta ketma-ket = +1, ko'pi bilan +5. */
+  streakBonusXp: number;
 };
+
+/** Mavzu bo'yicha eng yaxshi natija: barcha qiyinliklar va urinishlar birga (V339). */
+export type BestScore = {
+  /** «era:temuriylar», «hero:amir-temur» yoki «film:9». */
+  baseScope: string;
+  bestScore: number;
+  total: number;
+  bestPct: number;
+  attempts: number;
+};
+
+export function fetchBestScores(): Promise<BestScore[]> {
+  return authApi<BestScore[]>(`/api/quiz/best/${getClientId()}`);
+}
 
 // ===== Kinozal: ko'rish hisobi (+30 XP) va film testi =====
 
@@ -358,6 +382,97 @@ export function openChest(): Promise<ChestResult> {
   return authApi<ChestResult>(`/api/profile/${getClientId()}/daily/chest`, { method: "POST" });
 }
 
+// ===================== Xatolar daftari (B11) =====================
+
+/**
+ * GET /api/review/{clientId}/summary — ochiq xatolar, takrorlashga tayyorlari, yopilganlari.
+ * Daftar chaqiruvlari `authApi` bilan: hisobga bog'langan profilni server faqat egasiga beradi
+ * (token ketadi); mehmon tokensiz ishlayveradi.
+ */
+export type ReviewSummary = {
+  open: number;
+  due: number;
+  closedTotal: number;
+};
+
+/** Daftardagi takrorlash natijasi: oddiy natija + nechta xato yopildi. */
+export type ReviewResult = SubmitResult & { closedCount: number };
+
+export function fetchReviewSummary(): Promise<ReviewSummary> {
+  return authApi<ReviewSummary>(`/api/review/${getClientId()}/summary`);
+}
+
+/**
+ * Takrorlash savollari. `ids` berilmasa — muddati yetgan xatolar (10 tagacha);
+ * berilsa — aynan shu savollar (muddat tekshirilmaydi).
+ */
+export function fetchReviewQuiz(ids?: number[]): Promise<QuizQuestion[]> {
+  const query = ids && ids.length > 0 ? `?ids=${ids.join(",")}` : "";
+  return authApi<QuizQuestion[]>(`/api/review/${getClientId()}/quiz${query}`);
+}
+
+export function submitReview(
+  answers: { questionId: number; chosenIndex: number }[]
+): Promise<ReviewResult> {
+  return authApi<ReviewResult>(`/api/review/${getClientId()}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
+}
+
+// ===================== O'qituvchi topshiriqlari (B27) =====================
+
+/** Topshiriq turi. Server ro'yxatni o'zi beradi — noma'lum tur chizilganda yiqilmasligi kerak. */
+export type AssignmentKind = "QUIZ_ERA" | "QUIZ_HERO" | "FILM" | "HERO_TALK" | "CARDS";
+
+/** Bola holati: talab bajarilgan / qisman (natija chegaradan past) / boshlanmagan. */
+export type AssignmentStatus = "DONE_THRESHOLD" | "DONE" | "NOT_STARTED";
+
+/** GET /api/classroom/assignments/mine — bolaning o'z topshirig'i. */
+export type MyAssignment = {
+  id: number;
+  kind: AssignmentKind;
+  scope: string;
+  titleUz: string;
+  /** null — o'qituvchi sarlavhani o'zi yozgan, ruscha varianti yo'q. */
+  titleRu: string | null;
+  dueAt: string;
+  /** Foizda; null — bajarilgani yetarli. */
+  minScore: number | null;
+  bonusXp: number;
+  status: AssignmentStatus;
+  bestScorePct: number | null;
+  completedAt: string | null;
+  late: boolean;
+  /** «Boshlash» tugmasi olib boradigan sahifa. */
+  href: string;
+};
+
+/**
+ * Bolaning topshiriqlari. YON TA'SIR (server): bajarilganlar yoziladi va bonus
+ * XP beriladi — shuning uchun faqat bola ko'rishi kerak bo'lgan joyda chaqiriladi.
+ */
+export function fetchMyAssignments(): Promise<MyAssignment[]> {
+  return authApi<MyAssignment[]>("/api/classroom/assignments/mine");
+}
+
+/**
+ * Flesh-kartalar to'plami tugaganini yozadi (CARDS topshirig'i uchun fakt).
+ * Token yo'q bo'lsa — hech narsa qilmaydi; xatolar yutiladi: kartalar bu
+ * so'rovga bog'liq emas.
+ */
+export async function reportCardSession(scope: string, cards: number): Promise<void> {
+  if (!getToken()) return;
+  try {
+    await authApi<void>("/api/classroom/cards-session", {
+      method: "POST",
+      body: JSON.stringify({ scope, cards }),
+    });
+  } catch {
+    // jim: kartalar ishini buzmaymiz
+  }
+}
+
 // ============================== Reyting jadvali ==============================
 
 /** ALL — jami XP, MONTH/WEEK — shu oraliqda yig'ilgani. */
@@ -378,6 +493,8 @@ export type LeaderboardRow = {
   streakDays: number;
   /** So'rovchining o'z qatorimi. */
   me: boolean;
+  /** Qahramon/maskot — faqat sinf reytingida (podium va o'z qator); umumiy jadvalda yo'q. */
+  avatar?: ClassPupil["avatar"];
 };
 
 export type LeaderboardPage = {
@@ -405,6 +522,33 @@ export function fetchLeaderboard(
   return api<LeaderboardPage>(`/api/leaderboard?${params}`);
 }
 
+/** «Sinfim» reytingi (B25): sinfdoshlar, o'z o'rnim va haftalik podium. */
+export type ClassLeaderboard = {
+  period: LeaderboardPeriod;
+  classroomId: number;
+  classroomName: string;
+  classSize: number;
+  /** O'quvchining sinfdagi o'rni (1 dan). */
+  classRank: number;
+  /** Butun sinf, tanlangan davr bo'yicha — XP si 0 bo'lganlar ham bor. */
+  rows: LeaderboardRow[];
+  /** Haftalik uchlik (davrdan mustaqil), faqat XP olganlar — 0..3 ta. */
+  podium: LeaderboardRow[];
+  me: LeaderboardRow;
+};
+
+/**
+ * Sinf reytingi. Sinfsiz o'quvchi uchun server 200 va bo'sh tana qaytaradi —
+ * u yerda `null` qaytadi (shunda sahifa kirish formasini ko'rsatadi).
+ * `authApi`: bo'sh javobni `api()` JSON deb o'qib yiqilardi.
+ */
+export async function fetchClassLeaderboard(period: "WEEK" | "ALL"): Promise<ClassLeaderboard | null> {
+  // So'rovchi tokendan aniqlanadi (clientId parametri yo'q — u reytingda ochiq «kalit»)
+  const params = new URLSearchParams({ period });
+  const data = await authApi<ClassLeaderboard | null | undefined>(`/api/leaderboard/class?${params}`);
+  return data ?? null;
+}
+
 export type ChatAnswer = {
   answerUz: string;
   /**
@@ -428,15 +572,129 @@ export function getClientId(): string {
   return id;
 }
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  if (!res.ok) {
-    throw new Error(`API xatosi: ${res.status}`);
+/**
+ * O'qish (GET) so'rovi shuncha vaqtda javob bermasa to'xtatiladi. Og'ir ro'yxatlar
+ * (ajdodlar ~0.7 MB, filmlar, voqealar) sust 2G / maktab Wi-Fi da ham yuklanishi
+ * uchun uzoq; osilib qolishni to'sish — maqsad.
+ */
+export const API_TIMEOUT_MS = 45_000;
+
+/**
+ * Yozuvchi so'rovlar (POST/PUT/PATCH/DELETE: sinov yuborish, ajdod javobi — til modeli)
+ * uchun uzoqroq: server amalni bajarib bo'lgan bo'lsa-yu, mijoz uzib qo'ysa — XP
+ * allaqachon berilgan, qayta urinish esa «mashq» ko'rinadi.
+ */
+export const API_WRITE_TIMEOUT_MS = 60_000;
+
+/** So'rov usuli va chaqiruvchining xohishiga qarab taymaut. */
+function timeoutFor(init: RequestInit | undefined, opts: { timeoutMs?: number } | undefined): number {
+  if (opts?.timeoutMs !== undefined) return opts.timeoutMs;
+  const method = (init?.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD" ? API_TIMEOUT_MS : API_WRITE_TIMEOUT_MS;
+}
+
+/** Xato turi: tarmoq yo'q, server juda sekin, server xato kodi qaytardi. */
+export type ApiErrorKind = "offline" | "timeout" | "http";
+
+const API_ERROR_TEXT: Record<Lang, Record<ApiErrorKind, (status?: number) => string>> = {
+  uz: {
+    offline: () => "Aloqa yo'q. Internetni tekshirib, qayta urinib ko'r.",
+    timeout: () => "Server juda sekin javob beryapti. Birozdan so'ng qayta urinib ko'r.",
+    http: (status) => `Nimadir buzildi (${status ?? "?"}). Qayta urinib ko'r.`,
+  },
+  ru: {
+    offline: () => "Нет связи. Проверь интернет и попробуй ещё раз.",
+    timeout: () => "Сервер отвечает слишком долго. Попробуй чуть позже.",
+    http: (status) => `Что-то сломалось (${status ?? "?"}). Попробуй ещё раз.`,
+  },
+};
+
+/** Bolaga ko'rsatiladigan xato matni — tanlangan tilda (til o'zgarsa, qayta hisoblanadi). */
+export function apiErrorText(kind: ApiErrorKind, lang: Lang, status?: number): string {
+  return (API_ERROR_TEXT[lang] ?? API_ERROR_TEXT.uz)[kind](status);
+}
+
+/**
+ * Tarmoq xatosi: xabar bolalarcha, `kind` esa kod uchun (OfflineNotice sarlavhani
+ * shundan tanlaydi). `http` bo'lsa `status` ham bor.
+ */
+export class ApiError extends Error {
+  kind: ApiErrorKind;
+  status?: number;
+
+  constructor(kind: ApiErrorKind, status?: number, message?: string) {
+    super(message ?? apiErrorText(kind, currentLang(), status));
+    this.name = "ApiError";
+    this.kind = kind;
+    this.status = status;
   }
-  return res.json();
+}
+
+/** Brauzer o'zi «internet yo'q» deb turibdimi. */
+export function isOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+/**
+ * fetch + taymaut + xatolarni tasniflash. Muvaffaqiyatsiz holatda ApiError
+ * (offline/timeout) tashlaydi; `res.ok` tekshiruvi chaqiruvchida.
+ * `work` fetch javobini o'qiydi — taymaut tana o'qilguncha ham amal qiladi.
+ */
+async function timedFetch<R>(
+  url: string,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+  work: (res: Response) => Promise<R>,
+): Promise<R> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  // Chaqiruvchining o'z signali ham to'xtatishi mumkin (masalan, sahifadan chiqib ketish).
+  const outer = init?.signal;
+  const forward = () => controller.abort();
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener("abort", forward, { once: true });
+  }
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return await work(res);
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    const name = (err as { name?: string } | null)?.name;
+    if (name === "AbortError") {
+      // O'zimiz to'xtatgan bo'lsa — taymaut; chaqiruvchi to'xtatgan bo'lsa — o'zi biladi.
+      if (timedOut) throw new ApiError("timeout");
+      throw err;
+    }
+    if (err instanceof TypeError || isOffline()) throw new ApiError("offline");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", forward);
+  }
+}
+
+export async function api<T>(
+  path: string,
+  init?: RequestInit,
+  opts?: { timeoutMs?: number },
+): Promise<T> {
+  return timedFetch(
+    `${API_URL}${path}`,
+    {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    },
+    timeoutFor(init, opts),
+    async (res) => {
+      if (!res.ok) throw new ApiError("http", res.status);
+      return (await res.json()) as T;
+    },
+  );
 }
 
 /**
@@ -750,7 +1008,8 @@ export const TEACHER_NAME_KEY = "tirik-tarix-teacher-name";
  * Panel sayt tokenini «qarz olgan» bo'lsa (B51, adoptSiteSession) uning nusxasi ham
  * o'chadi — aks holda o'qituvchi chiqqandan keyin ham shu kompyuterdan /oqituvchi
  * ochiq qolardi. Alohida kirilgan panel sessiyasiga (boshqa token) tegilmaydi.
- * Tugallanmagan sinovlar, ajdod bilan suhbat va saqlangan sinf kodi ham tozalanadi:
+ * Tugallanmagan sinovlar, ajdod bilan suhbat, flesh-kartalar kolodasi (oxirgi sinov
+ * savollari) va saqlangan sinf kodi ham tozalanadi:
  * umumiy kompyuterda keyingi bola ko'rmasin.
  */
 export function logout() {
@@ -763,34 +1022,46 @@ export function logout() {
   localStorage.removeItem(ROLE_KEY);
   clearAllQuizzes();
   clearAllTranscripts();
+  clearAllDecks();
   clearInviteCode();
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */
-export async function authApi<T>(path: string, init?: RequestInit): Promise<T> {
+export async function authApi<T>(
+  path: string,
+  init?: RequestInit,
+  opts?: { timeoutMs?: number },
+): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
+  return timedFetch(
+    `${API_URL}${path}`,
+    {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init?.headers,
+      },
     },
-  });
-  if (!res.ok) {
-    let message = `API xatosi: ${res.status}`;
-    try {
-      const body = await res.json();
-      if (body?.message) message = body.message;
-    } catch {
-      // javob JSON emas — standart xabar qoladi
-    }
-    // HTTP kodi — chaqiruvchi «topilmadi» (404) va server/tarmoq xatosini ajrata olishi uchun
-    throw Object.assign(new Error(message), { status: res.status });
-  }
-  // Ba'zi endpointlar (masalan, DELETE /api/classroom/leave) 200 bilan bo'sh
-  // tana qaytaradi — bo'shni JSON deb o'qish «Unexpected end of JSON input»
-  // beradi va muvaffaqiyatli amal xato bo'lib ko'rinadi.
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+    timeoutFor(init, opts),
+    async (res) => {
+      if (!res.ok) {
+        // Serverning o'z xabari ustun; bo'lmasa — bolalarcha umumiy matn.
+        let message: string | undefined;
+        try {
+          const body = await res.json();
+          if (body?.message) message = body.message;
+        } catch {
+          // javob JSON emas — standart xabar qoladi
+        }
+        // HTTP kodi — chaqiruvchi «topilmadi» (404) va server/tarmoq xatosini ajrata olishi uchun
+        throw new ApiError("http", res.status, message);
+      }
+      // Ba'zi endpointlar (masalan, DELETE /api/classroom/leave) 200 bilan bo'sh
+      // tana qaytaradi — bo'shni JSON deb o'qish «Unexpected end of JSON input»
+      // beradi va muvaffaqiyatli amal xato bo'lib ko'rinadi.
+      const text = await res.text();
+      return (text ? JSON.parse(text) : undefined) as T;
+    },
+  );
 }

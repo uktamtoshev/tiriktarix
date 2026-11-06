@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
+import uz.tiriktarix.quiz.QuizService.BestScore;
 import uz.tiriktarix.quiz.QuizService.Difficulty;
 import uz.tiriktarix.quiz.QuizService.QuestionDto;
 import uz.tiriktarix.quiz.QuizService.SubmitResult;
@@ -69,6 +72,13 @@ public class QuizController {
     @PostMapping("/check")
     public QuizService.AnswerReview check(@Valid @RequestBody CheckRequest request) {
         return quizService.check(request.questionId(), request.chosenIndex());
+    }
+
+    /** Mavzu bo'yicha eng yaxshi natijalar («Oltin uchun yana N ta» maslahati uchun). */
+    @GetMapping("/best/{clientId}")
+    public List<BestScore> bestScores(@PathVariable String clientId,
+                                      @AuthenticationPrincipal AuthPrincipal principal) {
+        return quizService.bestScores(clientId, principal == null ? null : principal.clientId());
     }
 
     @PostMapping("/submit")

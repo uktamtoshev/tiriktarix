@@ -56,13 +56,14 @@ public class AchievementService {
      * @param weekendDays    test yechilgan dam olish kunlari turi: shanba, yakshanba (0–2)
      * @param earlyQuizzes   Toshkent vaqti bilan ertalab 8 gacha yechilgan testlar
      * @param topOfClassWeek shu hafta sinfda eng ko'p XP to'plagan (sinfsiz bolada false)
+     * @param bestAnswerStreak bitta testdagi eng uzun ketma-ket to'g'ri javoblar (V339)
      */
     public record Inputs(int xp, int streakDays, int totalQuizzes, int perfectQuizzes,
                          int totalQuestions, long conversations, long heroesTalked,
                          boolean riddleSolved,
                          long filmsCompleted, int duelWins, boolean classJoined,
                          int perfectStreak, int erasExplored, int weekendDays, int earlyQuizzes,
-                         boolean topOfClassWeek) {
+                         boolean topOfClassWeek, int bestAnswerStreak) {
     }
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
@@ -113,7 +114,7 @@ public class AchievementService {
                 talks.size(), heroesTalked, riddle,
                 films, p.getDuelWins(), p.getClassroomId() != null,
                 perfectStreak(results), erasExplored(results), weekendDays(results), earlyQuizzes(results),
-                topOfClassWeek(p, results));
+                topOfClassWeek(p, results), bestAnswerStreak(results));
     }
 
     // ============================ Sof hisoblar ============================
@@ -128,6 +129,11 @@ public class AchievementService {
             best = Math.max(best, run);
         }
         return best;
+    }
+
+    /** Hamma testlar ichida eng uzun ketma-ket to'g'ri javoblar qatori (V339). */
+    static int bestAnswerStreak(List<QuizResult> results) {
+        return results.stream().mapToInt(QuizResult::getBestStreak).max().orElse(0);
     }
 
     /** Turli davrlar: «era:temuriylar:hard» va «era:temuriylar:easy» — bitta davr. */
@@ -219,6 +225,7 @@ public class AchievementService {
             case WEEKEND_DAYS -> in.weekendDays();
             case EARLY_QUIZZES -> in.earlyQuizzes();
             case TOP_OF_CLASS_WEEK -> in.topOfClassWeek() ? 1 : 0;
+            case BEST_ANSWER_STREAK -> in.bestAnswerStreak();
         };
     }
 }

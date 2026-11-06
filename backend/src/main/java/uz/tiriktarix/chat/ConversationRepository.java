@@ -34,4 +34,15 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     /** O'qituvchi hisoboti (V320): oxirgi hafta ichida boshlangan suhbatlar. */
     long countByClientIdAndStartedAtAfter(String clientId, OffsetDateTime since);
+
+    /**
+     * O'qituvchi topshirig'i (V337): berilgan vaqtdan keyingi birinchi suhbat
+     * (bor-yo'qligi va qachon boshlangani — muddatga ulgurganini aniqlash uchun).
+     */
+    Optional<Conversation> findFirstByClientIdAndHeroIdAndStartedAtAfterOrderByStartedAtAsc(
+            String clientId, Long heroId, OffsetDateTime after);
+
+    /** Butun sinf uchun bitta so'rov: eng eskisi birinchi (jadval, N+1 siz). */
+    List<Conversation> findByClientIdInAndHeroIdAndStartedAtAfterOrderByStartedAtAsc(
+            java.util.Collection<String> clientIds, Long heroId, OffsetDateTime after);
 }

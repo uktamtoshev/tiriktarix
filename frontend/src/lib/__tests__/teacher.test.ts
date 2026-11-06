@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ClassPupil } from "@/lib/api";
 import { logout, saveSession } from "@/lib/api";
-import { adoptSiteSession, classAverage, getTeacherToken, isIdle, loginCardText, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
+import { adoptSiteSession, classAverage, csvCell, getTeacherToken, isIdle, loginCardText, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
 
 const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
 
@@ -242,5 +242,21 @@ describe("remainingText", () => {
 
   it("hammasi yaratilgan bo'lsa — bo'sh matn", () => {
     expect(remainingText("Ali Valiyev\nMadina Karimova", [], [])).toBe("");
+  });
+});
+
+describe("csvCell: formula in'ektsiyasidan himoya", () => {
+  it("=, +, -, @ bilan boshlangan matn oldiga apostrof oladi", () => {
+    expect(csvCell("=HYPERLINK(\"http://x\")")).toBe('"\'=HYPERLINK(""http://x"")"');
+    expect(csvCell("@SUM(1)")).toBe("\"'@SUM(1)\"");
+    expect(csvCell("+1")).toBe("\"'+1\"");
+    expect(csvCell("-2")).toBe("\"'-2\"");
+    expect(csvCell("\tx")).toBe("\"'\tx\"");
+  });
+  it("oddiy matn va raqamlarga tegmaydi", () => {
+    expect(csvCell("Ali")).toBe('"Ali"');
+    expect(csvCell(-5)).toBe('"-5"');
+    expect(csvCell(null)).toBe('""');
+    expect(csvCell('a"b')).toBe('"a""b"');
   });
 });

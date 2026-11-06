@@ -10,6 +10,8 @@ import Badge from "@/components/ui/Badge";
 import FilterChip from "@/components/ui/FilterChip";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
+import OfflineNotice from "@/components/ui/OfflineNotice";
+import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, eventCard } from "@/lib/content.ru";
 import { matchesQuery } from "@/lib/search";
@@ -22,7 +24,6 @@ const TXT = {
       "От пещеры Селунгур до независимости — важные события в хронологическом порядке. Выбери эпоху, чтобы увидеть только её время.",
     subtitleRU:
       "От призвания Рюрика до наших дней — важные события в хронологическом порядке. Выбери эпоху, чтобы увидеть только её время.",
-    offline: "Нет связи с сервером. Проверьте, запущен ли бэкенд.",
     all: "Все",
     empty: "Для этой эпохи событий не найдено.",
     searchPlaceholder: "Название, место или год…",
@@ -38,7 +39,6 @@ const TXT = {
       "Selungur g'oridan mustaqillikkacha — muhim voqealar xronologik tartibda. Davrni tanlab, faqat o'sha zamonni ko'r.",
     subtitleRU:
       "Ryurikning chorlanishidan bugungi kungacha — muhim voqealar xronologik tartibda. Davrni tanlab, faqat o'sha zamonni ko'r.",
-    offline: "Server bilan aloqa yo'q. Backend ishga tushganini tekshiring.",
     all: "Barchasi",
     empty: "Bu davr uchun voqealar topilmadi.",
     searchPlaceholder: "Voqea nomi, joy yoki yil…",
@@ -54,7 +54,6 @@ const TXT = {
       "Від печери Селунгур до незалежності — важливі події у хронологічному порядку. Обери епоху, щоб побачити лише її час.",
     subtitleRU:
       "Від покликання Рюрика до наших днів — важливі події у хронологічному порядку. Обери епоху, щоб побачити лише її час.",
-    offline: "Немає зв'язку із сервером. Перевірте, чи запущено бекенд.",
     all: "Усі",
     empty: "Для цієї епохи подій не знайдено.",
     searchPlaceholder: "Назва, місце або рік…",
@@ -115,7 +114,13 @@ export default function EventsPage() {
   const [typed, setTyped] = useState<string | null>(null);
   const query = typed ?? urlQ;
   const deferred = useDeferredValue(query);
-  const [error, setError] = useState(false);
+  /* Yuklash holati: natija qaysi (mamlakat, urinish) uchun kelganini eslaydi —
+     kalit o'zgarsa status o'zi «loading»ga qaytadi. */
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${country}|${reloadKey}`;
+  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const status: "loading" | "ready" | "error" =
+    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -127,16 +132,25 @@ export default function EventsPage() {
       (v: T) => {
         if (live) apply(v);
       };
+    const fail = (err: unknown) => {
+      if (live) setOutcome({ key: loadKey, ok: false, err });
+    };
     api<Era[]>(`/api/eras${countryQuery(country)}`)
       .then(keep(setEras))
-      .catch(keep(() => setError(true)));
+      .catch(fail);
     api<HistoricalEvent[]>(`/api/events${countryQuery(country)}`)
-      .then(keep(setEvents))
-      .catch(keep(() => setError(true)));
+      .then(
+        keep((v: HistoricalEvent[]) => {
+          setEvents(v);
+          // Xato allaqachon yozilgan bo'lsa, uni «ready» bilan bosib qo'ymaymiz.
+          setOutcome((prev) => (prev?.key === loadKey ? prev : { key: loadKey, ok: true }));
+        }),
+      )
+      .catch(fail);
     return () => {
       live = false;
     };
-  }, [country]);
+  }, [country, loadKey]);
 
   const eraById = useMemo(() => new Map(eras.map((e) => [e.id, e])), [eras]);
   const visible = useMemo(
@@ -174,10 +188,8 @@ export default function EventsPage() {
         subtitle={t.subtitle}
       />
 
-      {error && (
-        <Panel tone="hollow" className="p-5 text-center">
-          <p className="text-sm text-[#e8a99f]">{t.offline}</p>
-        </Panel>
+      {status === "error" && (
+        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
       <div className="space-y-2.5">
@@ -224,6 +236,8 @@ export default function EventsPage() {
           </FilterChip>
         ))}
       </div>
+
+      {status === "loading" && <SkeletonCards count={4} />}
 
       {/* Zar vaqt o'qi — voqealar unga osilgan lavhalar kabi */}
       <ol key={selected} className="relative space-y-5 ps-10">
@@ -273,7 +287,7 @@ export default function EventsPage() {
         })}
       </ol>
 
-      {visible.length === 0 && !error && (
+      {visible.length === 0 && status === "ready" && (
         <Panel tone="hollow" className="p-8 text-center">
           <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
         </Panel>

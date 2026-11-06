@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Character from "@/components/art/Character";
-import MascotImage from "@/components/mascots/MascotImage";
-import { isMascot } from "@/lib/mascots";
+import AvatarFigure from "@/components/ui/AvatarFigure";
 import { AdminButton, Empty } from "@/components/admin/ui";
 import { ClassPupil, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, ruPlural, xpFor } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
@@ -121,11 +119,7 @@ export default function PupilCards({
               <div className="flex h-20 w-20 shrink-0 items-end justify-center -space-x-5">
                 {heads.map((p) => (
                   <span key={p.profileId} className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-zar/40 bg-steel/70">
-                    {isMascot(p.avatar?.mascot) ? (
-                      <MascotImage code={p.avatar?.mascot} size={34} />
-                    ) : (
-                      <Character gender={p.avatar?.gender} archetype={p.avatar?.archetype} equipped={p.avatar?.equipped ?? {}} size={40} crop="head" />
-                    )}
+                    <AvatarFigure avatar={p.avatar} size={40} crop="head" mascotSize={34} />
                   </span>
                 ))}
               </div>
@@ -152,11 +146,7 @@ export default function PupilCards({
                 <Badge value={xpFor(p, period)} muted={off && xpFor(p, period) === 0} />
                 <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className="flex items-center gap-4">
                   <span className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden ${off ? "opacity-60 grayscale-[0.4]" : ""}`}>
-                    {isMascot(p.avatar?.mascot) ? (
-                      <MascotImage code={p.avatar?.mascot} size={76} />
-                    ) : (
-                      <Character gender={p.avatar?.gender} archetype={p.avatar?.archetype} equipped={p.avatar?.equipped ?? {}} size={80} />
-                    )}
+                    <AvatarFigure avatar={p.avatar} size={80} mascotSize={76} />
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-marble">{shortName(p)}</span>
