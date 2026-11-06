@@ -38,6 +38,10 @@ public class QuizController {
     public record CheckRequest(@NotNull Long questionId, int chosenIndex) {
     }
 
+    /** Savolma-savol javob (B22): {@code hintUsed} — shu savolda maslahat ochilgan. */
+    public record AnswerRequest(@NotNull Long questionId, int chosenIndex, boolean hintUsed) {
+    }
+
     private final QuizService quizService;
 
     public QuizController(QuizService quizService) {
@@ -72,6 +76,21 @@ public class QuizController {
     @PostMapping("/check")
     public QuizService.AnswerReview check(@Valid @RequestBody CheckRequest request) {
         return quizService.check(request.questionId(), request.chosenIndex());
+    }
+
+    /**
+     * Davr/qahramon testida savolma-savol javob: /check bilan bir xil tahlil
+     * ({@code hintUsed} ham qaytadi). XP va yozuv — faqat submit da.
+     */
+    @PostMapping("/answer")
+    public QuizService.AnswerReview answer(@Valid @RequestBody AnswerRequest request) {
+        return quizService.check(request.questionId(), request.chosenIndex(), request.hintUsed());
+    }
+
+    /** Savolga maslahat: kartochkaning birinchi mos jumlasi; kartochkasiz savolga — 404. */
+    @GetMapping("/hint/{id}")
+    public QuizService.HintDto hint(@PathVariable Long id) {
+        return quizService.hint(id);
     }
 
     /** Mavzu bo'yicha eng yaxshi natijalar («Oltin uchun yana N ta» maslahati uchun). */

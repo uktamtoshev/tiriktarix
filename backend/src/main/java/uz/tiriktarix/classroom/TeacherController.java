@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
 
 /** O'qituvchi kabineti (V320). Ruxsat SecurityConfig da: TEACHER yoki ADMIN. */
@@ -25,10 +27,13 @@ public class TeacherController {
 
     private final ClassroomService service;
     private final PupilProvisioningService provisioning;
+    private final AssignmentService assignments;
 
-    public TeacherController(ClassroomService service, PupilProvisioningService provisioning) {
+    public TeacherController(ClassroomService service, PupilProvisioningService provisioning,
+                             AssignmentService assignments) {
         this.service = service;
         this.provisioning = provisioning;
+        this.assignments = assignments;
     }
 
     @GetMapping("/classes")
@@ -48,10 +53,19 @@ public class TeacherController {
         return service.overview(teacher);
     }
 
+    /** {@code days} — «eng qiyin savollar» davri: 7 | 30 | 90 (boshqasi 30 ga to'g'rilanadi). */
     @GetMapping("/classes/{id}")
     public ClassroomService.ClassReport report(@AuthenticationPrincipal AuthPrincipal teacher,
-                                               @PathVariable Long id) {
-        return service.report(teacher, id);
+                                               @PathVariable Long id,
+                                               @RequestParam(defaultValue = "30") int days) {
+        return service.report(teacher, id, days);
+    }
+
+    /** Topshiriq bo'yicha ustun × o'quvchi × savol jadvali (B57); begona sinf — 404. */
+    @GetMapping("/assignments/{id}/grid")
+    public AssignmentService.QuestionGrid questionGrid(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                       @PathVariable Long id) {
+        return assignments.questionGrid(teacher, id);
     }
 
     /** Bitta o'quvchi haqida batafsil — faqat o'z sinfidagi bola. */

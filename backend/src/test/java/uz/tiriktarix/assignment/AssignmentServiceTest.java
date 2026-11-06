@@ -512,11 +512,11 @@ class AssignmentServiceTest {
 
     @Test
     void hrefPerKind() {
-        assertEquals("/testlar?era=x", AssignmentService.hrefFor(Kind.QUIZ_ERA, "era:x"));
-        assertEquals("/qahramonlar/y?mini=1", AssignmentService.hrefFor(Kind.QUIZ_HERO, "hero:y"));
-        assertEquals("/qahramonlar/y", AssignmentService.hrefFor(Kind.HERO_TALK, "hero:y"));
-        assertEquals("/filmlar?film=3", AssignmentService.hrefFor(Kind.FILM, "film:3"));
-        assertEquals("/kutubxona?ajdod=y", AssignmentService.hrefFor(Kind.CARDS, "hero:y"));
-        assertEquals("/kutubxona?davr=x", AssignmentService.hrefFor(Kind.CARDS, "era:x"));
+        assertEquals("/testlar?era=x", AssignmentService.hrefFor(1L, Kind.QUIZ_ERA, "era:x"));
+        assertEquals("/qahramonlar/y?mini=1", AssignmentService.hrefFor(1L, Kind.QUIZ_HERO, "hero:y"));
+        assertEquals("/qahramonlar/y", AssignmentService.hrefFor(1L, Kind.HERO_TALK, "hero:y"));
+        assertEquals("/filmlar?film=3", AssignmentService.hrefFor(1L, Kind.FILM, "film:3"));
+        assertEquals("/kutubxona?ajdod=y", AssignmentService.hrefFor(1L, Kind.CARDS, "hero:y"));
+        assertEquals("/kutubxona?davr=x", AssignmentService.hrefFor(1L, Kind.CARDS, "era:x"));
     }
 }

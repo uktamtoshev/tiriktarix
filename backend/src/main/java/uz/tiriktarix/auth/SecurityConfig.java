@@ -43,6 +43,8 @@ public class SecurityConfig {
                         // O'qituvchi kabineti (V320) — TEACHER; ADMIN ham ko'ra oladi
                         .requestMatchers("/api/teacher/**").hasAnyRole(User.ROLE_TEACHER, User.ROLE_ADMIN)
                         .requestMatchers("/api/classroom/**").authenticated()
+                        // Qo'ng'iroqcha (B29): har bir hisob faqat o'z bildirishnomalarini ko'radi
+                        .requestMatchers("/api/me/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))

@@ -3,7 +3,16 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
-import { api, getClientId, QuizDifficulty, QuizQuestion, SubmitResult, tellMascot } from "@/lib/api";
+import {
+  AnswerReview,
+  api,
+  getClientId,
+  QuizDifficulty,
+  QuizHint,
+  QuizQuestion,
+  SubmitResult,
+  tellMascot,
+} from "@/lib/api";
 import { optionOrders } from "@/lib/quiz";
 import { rememberLast } from "@/lib/lastActivity";
 import { clearQuiz, loadQuiz, matchesQuestions, quizKey, saveQuiz, SavedQuiz } from "@/lib/quizStorage";
@@ -13,6 +22,8 @@ import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
+import { useLite } from "@/lib/lite";
+import QuestionFeedback from "@/components/QuestionFeedback";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
 import { DeckCard, quizToDeck, saveQuizDeck } from "@/lib/flashcards";
 
@@ -41,6 +52,12 @@ const TXT = {
     correctAnswer: "Правильный ответ:",
     prev: "← Предыдущий",
     next: "Следующий →",
+    hint: "Подсказка",
+    hintCost: "С подсказкой — половина XP",
+    noHint: "Для этого вопроса подсказки нет",
+    hintFailed: "Не удалось загрузить подсказку",
+    hintBadge: "с подсказкой",
+    timerPaused: "Таймер на паузе — прочитай разбор и нажми «Дальше»",
     submitting: "Отправляется…",
     finish: "Завершить",
     unansweredLeft: (n: number) => `Без ответа осталось ${n}. Всё равно завершить?`,
@@ -81,6 +98,12 @@ const TXT = {
     correctAnswer: "To'g'ri javob:",
     prev: "← Oldingi",
     next: "Keyingi →",
+    hint: "Maslahat",
+    hintCost: "Maslahat bilan — yarim XP",
+    noHint: "Bu savolga maslahat yo'q",
+    hintFailed: "Maslahatni yuklab bo'lmadi",
+    hintBadge: "maslahat bilan",
+    timerPaused: "Taymer to'xtadi — izohni o'qib, «Keyingi» ni bos",
     submitting: "Yuborilmoqda…",
     finish: "Yakunlash",
     unansweredLeft: (n: number) => `${n} ta savolga javob berilmagan. Baribir yakunlaymi?`,
@@ -121,6 +144,12 @@ const TXT = {
     correctAnswer: "Правильна відповідь:",
     prev: "← Попереднє",
     next: "Наступне →",
+    hint: "Підказка",
+    hintCost: "З підказкою — половина XP",
+    noHint: "Для цього питання підказки немає",
+    hintFailed: "Не вдалося завантажити підказку",
+    hintBadge: "з підказкою",
+    timerPaused: "Таймер на паузі — прочитай розбір і натисни «Далі»",
     submitting: "Надсилається…",
     finish: "Завершити",
     unansweredLeft: (n: number) => `Без відповіді залишилося ${n}. Усе одно завершити?`,
@@ -164,6 +193,11 @@ type Props = {
    * (xatolar daftari: `submitReview`). Natija `SubmitResult` shaklida bo'lishi shart.
    */
   submitter?: (answers: { questionId: number; chosenIndex: number }[]) => Promise<SubmitResult>;
+  /**
+   * Ajdod sahifasining o'zida: «Ajdoddan so'rash» havola o'rniga tugma bo'ladi va
+   * savol matni bilan chaqiriladi (sahifa qayta yuklanmaydi, quti to'ldiriladi).
+   */
+  onAskHero?: (question: string) => void;
   /**
    * `review` — xatolar daftaridagi takrorlash: taymersiz, holat saqlanmaydi,
    * natijada «Yopildi: N ta xato» ko'rsatiladi (XP faqat yopilganlar uchun).
@@ -237,8 +271,12 @@ export default function QuizRunner({
   onReviewNow,
   onExit,
   onStudy,
+  onAskHero,
 }: Props) {
   const isReview = mode === "review";
+  /* B22: savolma-savol tahlil va qulflangan javoblar. Xatolar daftarida (review) eski
+     tartib: javobni o'zgartirish, orqaga qaytish — tahlil faqat yakunda. */
+  const instant = !isReview;
   // Daftardagi takrorlash doim taymersiz — bola shoshmasdan o'ylasin
   const timerSeconds = isReview ? undefined : timerSecondsProp;
   const t = useT(TXT);
@@ -284,6 +322,24 @@ export default function QuizRunner({
   );
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const lite = useLite();
+  /* B22: savolma-savol tahlil. `reviews[i]` — server javobi; tarmoq uzilsa null qoladi
+     (javob baribir submit bilan ketadi). Maslahat faqat era:/hero: sinovlarida va
+     QIYIN rejimdan tashqarida — XP faqat shularda maslahatga qarab o'zgaradi. */
+  const [reviews, setReviews] = useState<(AnswerReview | null)[]>(() => questions.map(() => null));
+  const [hints, setHints] = useState<(QuizHint | null)[]>(() => questions.map(() => null));
+  const [noHint, setNoHint] = useState<(string | null)[]>(() => questions.map(() => null));
+  const [hintLoading, setHintLoading] = useState(false);
+  /* Maslahat ochilgan savollar. `submit` taymer effektidan ham chaqiriladi —
+     eskirgan yopilmaga tushmaslik uchun state emas, ref */
+  const hintUsedRef = useRef<boolean[]>(questions.map(() => false));
+  /* Qaysi savollar uchun tahlil so'rovi allaqachon ketgan (qayta so'ralmaydi) */
+  const askedRef = useRef<Set<number>>(new Set());
+  /* Taymerli rejimda javobdan so'ng taymer to'xtaydi va bola «Keyingi» ni bosguncha turadi:
+     tahlilni (to'g'ri javob, izoh, karta) shoshilmay o'qishi uchun */
+  const [paused, setPaused] = useState(false);
+  const hintAllowed =
+    !isReview && difficulty !== "HARD" && (scope.startsWith("era:") || scope.startsWith("hero:"));
   /* Tiklashda taymer saqlangan joydan davom etadi (kamida 1 soniya: 0 bo'lsa darrov yakunlanadi). */
   const [secondsLeft, setSecondsLeft] = useState(
     restored && timerSeconds && restored.secondsLeft !== null
@@ -306,6 +362,8 @@ export default function QuizRunner({
       const payload = questions.map((q, i) => ({
         questionId: q.id,
         chosenIndex: answers[i] ?? -1,
+        // Daftar (review) serveri maslahatni bilmaydi — unga yuborilmaydi
+        ...(isReview ? {} : { hintUsed: !!hintUsedRef.current[i] }),
       }));
       setSubmitError(false);
       let res: SubmitResult;
@@ -374,7 +432,8 @@ export default function QuizRunner({
   );
 
   useEffect(() => {
-    if (!timerSeconds || result) return;
+    // Tahlil ko'rsatilayotganda (paused) taymer to'xtaydi
+    if (!timerSeconds || result || paused) return;
     const t = setInterval(() => {
       setSecondsLeft((s) => {
         if (s <= 1) {
@@ -390,7 +449,33 @@ export default function QuizRunner({
     }, 1000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timerSeconds]);
+  }, [timerSeconds, paused]);
+
+  /* Tanlangan javob uchun darhol tekshiruv (XP siz, yozuvsiz — hammasi submit da).
+     Tiklangan (F5) javoblar uchun ham shu yerda so'raladi. Xato bo'lsa — jim: bola
+     «Keyingi» ni bosib davom etadi, javob baribir yakunda yuboriladi. */
+  useEffect(() => {
+    if (result || !instant) return;
+    const idx = current;
+    const picked = chosen[idx];
+    if (picked === null || reviews[idx] || askedRef.current.has(idx)) return;
+    askedRef.current.add(idx);
+    void (async () => {
+      try {
+        const review = await api<AnswerReview>("/api/quiz/answer", {
+          method: "POST",
+          body: JSON.stringify({
+            questionId: questions[idx].id,
+            chosenIndex: picked,
+            hintUsed: !!hintUsedRef.current[idx],
+          }),
+        });
+        if (review) setReviews((prev) => prev.map((r, i) => (i === idx ? review : r)));
+      } catch {
+        // aloqa uzildi: tahlilsiz davom etiladi
+      }
+    })();
+  }, [current, chosen, reviews, questions, result, instant]);
 
   /* Holatni saqlash: javob, savol raqami yoki taymer o'zgarganda. Hech narsa
      javoblanmagan yoki yuborish boshlangan bo'lsa — yozilmaydi. */
@@ -577,6 +662,11 @@ export default function QuizRunner({
                     {t.unanswered}
                   </p>
                 )}
+                {r.hintUsed && (
+                  <p className="mt-2 inline-block rounded-sm border border-zar/30 bg-zar/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zar/90">
+                    {t.hintBadge}
+                  </p>
+                )}
                 <p className="mt-2 text-sm text-dust">
                   {t.correctAnswer}{" "}
                   <b className="text-parchment">{quizQuestion(q, lang).options[r.correctIndex]}</b>
@@ -601,6 +691,44 @@ export default function QuizRunner({
   const showConfirm = confirmFinish && unansweredCount > 0;
   const timerRatio = timerSeconds ? secondsLeft / timerSeconds : 0;
   const urgent = secondsLeft <= 10;
+  const review = reviews[current];
+  const answered = instant && chosen[current] !== null;
+  const hint = hints[current];
+
+  /** «Maslahat»: javobdan oldin, bir marta; ochilgach savol XP da yarim hisoblanadi. */
+  async function showHint() {
+    if (hintLoading || answered || hint) return;
+    const idx = current;
+    setHintLoading(true);
+    try {
+      const h = await api<QuizHint>(`/api/quiz/hint/${questions[idx].id}`);
+      // So'rov yo'lda ekan bola javob tanlab bo'lgan bo'lsa: javob «maslahatsiz» yuborilgan,
+      // kech kelgan maslahat ko'rsatilmaydi va XP kamaytirilmaydi.
+      if (askedRef.current.has(idx)) return;
+      hintUsedRef.current[idx] = true;
+      setHints((prev) => prev.map((x, i) => (i === idx ? h : x)));
+    } catch (e) {
+      // 404 — kartochkasiz savol; boshqa xato — aloqa: maslahat ishlatilgan hisoblanmaydi
+      const missing = (e as { status?: number }).status === 404;
+      setNoHint((prev) => prev.map((x, i) => (i === idx ? (missing ? "none" : "failed") : x)));
+    } finally {
+      setHintLoading(false);
+    }
+  }
+
+  /** Javob tanlash: variantlar qulflanadi, tahlil effektda so'raladi; taymer to'xtaydi. */
+  function pick(originalIndex: number) {
+    if (answered) return;
+    const next = [...chosen];
+    next[current] = originalIndex;
+    setChosen(next);
+    if (instant && timerSeconds) setPaused(true);
+  }
+
+  function goNext() {
+    setPaused(false);
+    setCurrent((c) => Math.min(c + 1, questions.length - 1));
+  }
 
   return (
     <div className="space-y-5">
@@ -613,9 +741,13 @@ export default function QuizRunner({
               className={`h-1 rounded-full transition-all duration-300 ${
                 i === current
                   ? "w-7 bg-zar"
-                  : chosen[i] !== null
-                    ? "w-2.5 bg-zar/45"
-                    : "w-2.5 bg-steel-2"
+                  : reviews[i]
+                    ? reviews[i]!.correct
+                      ? "w-2.5 bg-feruza/70"
+                      : "w-2.5 bg-qon/70"
+                    : chosen[i] !== null
+                      ? "w-2.5 bg-zar/45"
+                      : "w-2.5 bg-steel-2"
               }`}
             />
           ))}
@@ -643,7 +775,7 @@ export default function QuizRunner({
             </svg>
             <span
               className={`absolute inset-0 flex items-center justify-center font-display text-xs font-bold ${
-                urgent ? "animate-pulse text-[#e8a99f]" : "text-zar"
+                urgent && !paused ? (lite ? "text-[#e8a99f]" : "animate-pulse text-[#e8a99f]") : "text-zar"
               }`}
             >
               {secondsLeft}
@@ -651,6 +783,11 @@ export default function QuizRunner({
           </div>
         ) : null}
       </div>
+      {timerSeconds && paused ? (
+        <p className="-mt-3 text-end text-[11px] text-dust" role="status">
+          {t.timerPaused}
+        </p>
+      ) : null}
 
       {/* Savol va variantlar */}
       <div key={current} className="tt-reveal space-y-4">
@@ -661,55 +798,110 @@ export default function QuizRunner({
           {order[current].map((originalIndex, displayIndex) => {
             const opt = shown.options[originalIndex];
             const picked = chosen[current] === originalIndex;
+            const showCorrect = !!review && review.correctIndex === originalIndex;
+            const showWrong = !!review && picked && !review.correct;
             return (
               <motion.button
                 key={originalIndex}
-                whileTap={{ scale: 0.985 }}
-                onClick={() => {
-                  const next = [...chosen];
-                  next[current] = originalIndex;
-                  setChosen(next);
-                }}
-                className={`relative flex items-start gap-3 rounded-md border px-4 py-3.5 text-left text-sm transition-colors duration-200 ${
-                  picked
-                    ? "border-zar/70 bg-zar/12 text-marble"
-                    : "border-steel-2 bg-steel/55 text-parchment hover:border-zar/40"
+                whileTap={answered || lite ? undefined : { scale: 0.985 }}
+                disabled={answered}
+                onClick={() => pick(originalIndex)}
+                className={`relative flex min-h-[44px] items-start gap-3 rounded-md border px-4 py-3.5 text-left text-sm transition-colors duration-200 ${
+                  showCorrect
+                    ? "border-feruza/60 bg-feruza/12 text-marble"
+                    : showWrong
+                      ? "border-qon/60 bg-qon/12 text-marble"
+                      : picked
+                        ? "border-zar/70 bg-zar/12 text-marble"
+                        : answered
+                          ? "border-steel-2 bg-steel/55 text-parchment opacity-70"
+                          : "border-steel-2 bg-steel/55 text-parchment hover:border-zar/40"
                 }`}
               >
-                {picked && <CornerFrame />}
+                {picked && !review && <CornerFrame />}
                 <span
                   className={`relative grid h-6 w-6 shrink-0 place-items-center rounded-sm border font-display text-[11px] font-bold ${
-                    picked
-                      ? "border-zar/60 bg-zar/20 text-zar-bright"
-                      : "border-steel-2 bg-obsidian/60 text-dust"
+                    showCorrect
+                      ? "border-feruza/60 bg-feruza/15 text-feruza-bright"
+                      : showWrong
+                        ? "border-qon/60 bg-qon/15 text-[#e8a99f]"
+                        : picked
+                          ? "border-zar/60 bg-zar/20 text-zar-bright"
+                          : "border-steel-2 bg-obsidian/60 text-dust"
                   }`}
                 >
-                  {String.fromCharCode(65 + displayIndex)}
+                  {showCorrect ? "✔" : showWrong ? "✕" : String.fromCharCode(65 + displayIndex)}
                 </span>
                 <span className="relative leading-relaxed">{opt}</span>
               </motion.button>
             );
           })}
         </div>
+
+        {/* Maslahat: javobdan oldin, QIYIN rejimda umuman yo'q */}
+        {hintAllowed && !answered && !hint && !noHint[current] && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-[44px]"
+            disabled={hintLoading}
+            onClick={showHint}
+          >
+            {t.hint}
+          </Button>
+        )}
+        {hintAllowed && noHint[current] && (
+          <p className="text-xs text-dust" role="status">
+            {noHint[current] === "none" ? t.noHint : t.hintFailed}
+          </p>
+        )}
+        {hint && (
+          <Panel tone="parchment" className="p-4">
+            <p className="text-sm leading-relaxed text-[#2b2415]">
+              {lang === "ru" && hint.hintRu ? hint.hintRu : hint.hintUz}
+            </p>
+            <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5f4a12]">
+              {t.hintCost}
+            </p>
+          </Panel>
+        )}
+
+        {review && (
+          <QuestionFeedback
+            review={review}
+            shownOptions={shown.options}
+            lang={lang}
+            question={shown.question}
+            onAskHero={onAskHero}
+          />
+        )}
       </div>
 
-      {/* Navigatsiya */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          disabled={current === 0}
-          onClick={() => setCurrent((c) => c - 1)}
-          className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-marble disabled:opacity-35"
-        >
-          {t.prev}
-        </button>
+      {/* Navigatsiya: javoblar qayd etilgan — orqaga qaytish yo'q */}
+      <div className={`flex items-center gap-3 ${instant ? "justify-end" : "justify-between"}`}>
+        {!instant && (
+          <button
+            disabled={current === 0}
+            onClick={() => setCurrent((c) => c - 1)}
+            className="min-h-[44px] font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-marble disabled:opacity-35"
+          >
+            {t.prev}
+          </button>
+        )}
         {current < questions.length - 1 ? (
-          <Button variant="steel" size="sm" onClick={() => setCurrent((c) => c + 1)}>
+          <Button
+            variant={answered ? "zar" : "steel"}
+            size="sm"
+            className="min-h-[44px]"
+            onClick={goNext}
+          >
             {t.next}
           </Button>
         ) : (
           <Button
             variant="zar"
             size="sm"
+            className="min-h-[44px]"
             disabled={submitting || answeredCount === 0}
             onClick={() => (unansweredCount > 0 ? setConfirmFinish(true) : submit(chosen))}
           >

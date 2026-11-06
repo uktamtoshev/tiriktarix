@@ -13,13 +13,19 @@ import {
   api,
   ChestResult,
   DailyState,
+  Era,
   fetchDaily,
+  fetchTodo,
   getClientId,
   getToken,
   openChest,
   Profile,
+  readLastEra,
   tellMascot,
+  type TodoItem,
 } from "@/lib/api";
+import { countryQuery, useCountry } from "@/lib/country";
+import { formatDue, nextTeacherTask } from "@/lib/todo";
 
 /**
  * «Bugun» bloki — kunning uchta topshirig'i va sandiq (bosh sahifa va profil).
@@ -45,6 +51,12 @@ const TXT = {
       FILM: "1 ta film ko'r",
     } as Record<string, string>,
     go: "Bajarish →",
+    teacherTask: "O'qituvchi topshirig'i",
+    teacherLate: "Kechikdi",
+    lessonName: "Mikro-dars",
+    lessonHint: "3 daqiqa: 5 karta, 3 savol, +XP",
+    lessonGo: "Boshlash →",
+    extra: "Qo'shimcha",
     done: "Bajarildi",
     chestLocked: "Sandiq: uchalasini bajar",
     chestReady: "Sandiqni och",
@@ -68,6 +80,12 @@ const TXT = {
       FILM: "Посмотри 1 фильм",
     } as Record<string, string>,
     go: "Выполнить →",
+    teacherTask: "Задание учителя",
+    teacherLate: "Просрочено",
+    lessonName: "Микро-урок",
+    lessonHint: "3 минуты: 5 карточек, 3 вопроса, +XP",
+    lessonGo: "Начать →",
+    extra: "Дополнительно",
     done: "Готово",
     chestLocked: "Сундук: выполни все три",
     chestReady: "Открыть сундук",
@@ -100,8 +118,12 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
   const t = useT(TXT);
   const { lang } = useLang();
   const lite = useLite();
+  const { country } = useCountry();
   const [daily, setDaily] = useState<DailyState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lessonEra, setLessonEra] = useState<string | null>(null);
+  /** O'qituvchi topshirig'i (B28): ro'yxatning birinchi qatori; sandiq shartiga kirmaydi. */
+  const [task, setTask] = useState<TodoItem | null>(null);
   const [toasts, setToasts] = useState<string[]>([]);
   const alive = useRef(true);
   /** So'rovlar tartibi: faqat eng oxirgi so'rovning javobi qo'llanadi (eski javob yangisini bosib ketmasin). */
@@ -138,6 +160,53 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
       window.removeEventListener("focus", refresh);
     };
   }, [load]);
+
+  /* Mikro-dars (B71): oxirgi ko'rilgan davr, bo'lmasa — birinchi davr. Server
+     to'plamiga (va sandiq shartiga) kirmaydi: bu qo'shimcha, ixtiyoriy qator. */
+  const hasDaily = daily !== null;
+  useEffect(() => {
+    if (!hasDaily) return;
+    let live = true;
+    void (async () => {
+      const stored = readLastEra();
+      if (stored) {
+        if (live) setLessonEra(stored);
+        return;
+      }
+      try {
+        const eras = await api<Era[]>(`/api/eras${countryQuery(country)}`);
+        if (live && Array.isArray(eras) && eras.length > 0) {
+          setLessonEra([...eras].sort((a, b) => a.ordinal - b.ordinal)[0].code);
+        }
+      } catch {
+        // davrlar kelmadi — mikro-dars qatori chizilmaydi, blok buzilmaydi
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [hasDaily, country]);
+
+  useEffect(() => {
+    if (!hasDaily || !getToken()) return;
+    let live = true;
+    const loadTask = (fresh: boolean) =>
+      fetchTodo(fresh)
+        .then((board) => {
+          if (live) setTask(nextTeacherTask(board));
+        })
+        // Topshiriqlar kelmadi — blok qolgan qatorlar bilan chizilaveradi
+        .catch(() => {
+          if (live) setTask(null);
+        });
+    const onXp = () => void loadTask(true);
+    void loadTask(false);
+    window.addEventListener("tirik-xp", onXp);
+    return () => {
+      live = false;
+      window.removeEventListener("tirik-xp", onXp);
+    };
+  }, [hasDaily]);
 
   const dropToast = useCallback(() => setToasts((q) => q.slice(1)), []);
 
@@ -197,6 +266,34 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
         )}
 
         <ul aria-label={t.listLabel} className="mt-6 space-y-3">
+          {task && (
+            <li
+              data-testid="quest-TEACHER"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-zar/40 bg-zar/[0.07] px-4 py-3"
+            >
+              <span aria-hidden className="text-2xl">
+                🎓
+              </span>
+              <div className="min-w-[10rem] flex-1">
+                <p className="text-sm font-semibold text-parchment sm:text-base">
+                  {t.teacherTask}: {lang === "ru" ? task.titleRu || task.titleUz : task.titleUz}
+                </p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold tracking-[0.06em] text-dust">
+                  {task.status === "OVERDUE" && <Badge tone="qon">{t.teacherLate}</Badge>}
+                  {task.dueAt && <span>{formatDue(task.dueAt)}</span>}
+                </p>
+              </div>
+              <ButtonLink
+                href={task.link}
+                variant="zar"
+                size="sm"
+                className="min-h-[44px] shrink-0"
+                aria-label={`${t.go.replace(" →", "")}: ${t.teacherTask}`}
+              >
+                {t.go}
+              </ButtonLink>
+            </li>
+          )}
           {daily.quests.map((q) => {
             const name = t.quest[q.kind] ?? q.kind;
             const pct = q.target > 0 ? Math.min(100, Math.round((q.progress / q.target) * 100)) : 0;
@@ -250,6 +347,32 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
             );
           })}
         </ul>
+
+        {lessonEra && (
+          <div
+            data-testid="micro-lesson-row"
+            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-dashed border-zar/25 bg-obsidian/25 px-4 py-3"
+          >
+            <span aria-hidden className="text-2xl">
+              🧩
+            </span>
+            <div className="min-w-[10rem] flex-1">
+              <p className="text-sm font-semibold text-parchment sm:text-base">{t.lessonName}</p>
+              <p className="mt-0.5 text-[11px] font-semibold tracking-[0.06em] text-dust">
+                {t.extra} · {t.lessonHint}
+              </p>
+            </div>
+            <ButtonLink
+              href={`/mikro-dars/era/${encodeURIComponent(lessonEra)}`}
+              variant="steel"
+              size="sm"
+              className="min-h-[44px] shrink-0"
+              aria-label={`${t.lessonName}: ${t.lessonGo.replace(" →", "")}`}
+            >
+              {t.lessonGo}
+            </ButtonLink>
+          </div>
+        )}
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-zar/15 pt-5">
           {daily.chestOpened ? (

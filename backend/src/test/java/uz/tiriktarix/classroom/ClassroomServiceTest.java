@@ -5,15 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
+import uz.tiriktarix.assignment.AssignmentService;
+import uz.tiriktarix.assignment.ClassroomAssignment.Kind;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.chat.ConversationRepository;
 import uz.tiriktarix.era.EraRepository;
@@ -35,11 +42,13 @@ class ClassroomServiceTest {
     private final ClassroomRepository classrooms = mock(ClassroomRepository.class);
     private final LearnerProfileRepository profiles = mock(LearnerProfileRepository.class);
     private final QuizResultRepository quizResults = mock(QuizResultRepository.class);
+    private final uz.tiriktarix.notification.NotificationService notifications =
+            mock(uz.tiriktarix.notification.NotificationService.class);
     private final ClassroomService service = new ClassroomService(classrooms, profiles,
             quizResults, mock(ConversationRepository.class),
             mock(HeroRepository.class), mock(EraRepository.class), mock(FilmRepository.class),
             mock(FilmWatchRepository.class), mock(AchievementService.class),
-            mock(uz.tiriktarix.avatar.AvatarService.class));
+            mock(uz.tiriktarix.avatar.AvatarService.class), notifications);
 
     private static AuthPrincipal teacher(long userId) {
         return new AuthPrincipal(userId, "client-" + userId, "TEACHER");
@@ -129,8 +138,28 @@ class ClassroomServiceTest {
         assertEquals("7-A", joined.nameUz());
         assertEquals(c.getId(), pupil.getClassroomId());
 
+        // B29: o'qituvchi (100) yangi o'quvchi haqida qo'ng'iroqchada xabar oladi
+        verify(notifications).notifyTeacher(eq(100L),
+                eq(uz.tiriktarix.notification.Notification.TEACHER_NEW_PUPIL), any());
+
         service.leave(principal);
         assertTrue(pupil.getClassroomId() == null);
+    }
+
+    /** O'sha sinfga qayta kirish o'qituvchini bezovta qilmaydi. */
+    @Test
+    void rejoiningTheSameClassDoesNotNotifyTwice() {
+        Classroom c = classroomOf(100L);
+        org.springframework.test.util.ReflectionTestUtils.setField(c, "id", 4L);
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        when(classrooms.findByCode("K7M3PX")).thenReturn(Optional.of(c));
+        when(profiles.findByClientId("client-7")).thenReturn(Optional.of(pupil));
+        AuthPrincipal principal = new AuthPrincipal(7L, "client-7", "USER");
+
+        service.join(principal, "K7M3PX");
+        service.join(principal, "K7M3PX");
+
+        verify(notifications, org.mockito.Mockito.times(1)).notifyTeacher(eq(100L), any(), any());
     }
 
     @Test
@@ -270,6 +299,18 @@ class ClassroomServiceTest {
         assertEquals("riddle", ClassroomService.baseScope("riddle"));
     }
 
+    /** B71: mikro-dars natijasi davr mavzusiga tushadi, yorlig'i «dars N» (indeks 0 dan, ko'rsatish 1 dan). */
+    @Test
+    void microLessonRollsUpIntoItsTopicWithLessonNumberLabel() {
+        assertEquals("era:temuriylar", ClassroomService.baseScope("lesson:era:temuriylar:3"));
+        assertEquals("hero:amir-temur", ClassroomService.baseScope("lesson:hero:amir-temur:0"));
+        // bazada davr yo'q — nom o'rniga kod qoladi, qo'shimcha esa saqlanadi
+        assertEquals("temuriylar · dars 4", service.labelFor("lesson:era:temuriylar:3", false));
+        assertEquals("temuriylar · урок 1", service.labelFor("lesson:era:temuriylar:0", true));
+        // noto'g'ri raqam — scope o'zi qaytadi, server yiqilmaydi
+        assertEquals("lesson:era:temuriylar:abc", service.labelFor("lesson:era:temuriylar:abc", false));
+    }
+
     // ============================ Umumiy statistika ============================
 
     /**
@@ -324,5 +365,225 @@ class ClassroomServiceTest {
     void classNameMustBeShortAndNonEmpty() {
         assertThrows(ResponseStatusException.class, () -> service.create(teacher(1L), "   "));
         assertThrows(ResponseStatusException.class, () -> service.create(teacher(1L), "x".repeat(61)));
+    }
+
+    // ============================ «Vazifalar» (B28) ============================
+
+    /** Toshkent 2026-11-12 10:00 — sinov soatga bog'lanmasin. */
+    private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 11, 12, 10, 0, 0, 0, ZoneOffset.ofHours(5));
+
+    private static AssignmentService.MyAssignment mine(long id, OffsetDateTime due,
+                                                       AssignmentService.Status status, Integer pct) {
+        return new AssignmentService.MyAssignment(id, Kind.QUIZ_ERA, "era:temuriylar", "Temuriylar", null,
+                due, null, 20, status, pct, null, false, "/testlar?era=temuriylar");
+    }
+
+    @Test
+    void todoSplitsAssignmentsByDeadline() {
+        when(profiles.findByClientId("client-7")).thenReturn(Optional.of(new LearnerProfile("client-7")));
+        List<AssignmentService.MyAssignment> list = List.of(
+                mine(1, NOW.plusDays(5), AssignmentService.Status.NOT_STARTED, null),
+                mine(2, NOW.minusHours(3), AssignmentService.Status.NOT_STARTED, null),
+                mine(3, NOW.plusHours(24), AssignmentService.Status.DONE, 40),
+                mine(4, NOW.minusDays(1), AssignmentService.Status.DONE_THRESHOLD, 90));
+
+        ClassroomService.TodoBoard board = service.todo(new AuthPrincipal(1L, "client-7", "USER"), list, NOW);
+
+        assertEquals(List.of(3L, 1L), board.assigned().stream().map(ClassroomService.TodoItem::assignmentId).toList());
+        assertTrue(board.assigned().get(0).soon(), "+24 soat — yaqin");
+        assertFalse(board.assigned().get(1).soon(), "+5 kun — yaqin emas");
+        assertEquals(List.of(2L), board.overdue().stream().map(ClassroomService.TodoItem::assignmentId).toList());
+        assertEquals("OVERDUE", board.overdue().get(0).status());
+        assertEquals(1, board.done().size());
+        assertEquals(90, board.done().get(0).scorePct());
+        assertEquals("DONE", board.done().get(0).status());
+        // Ruscha sarlavha yo'q bo'lsa — o'zbekchasi
+        assertEquals("Temuriylar", board.assigned().get(0).titleRu());
+    }
+
+    @Test
+    void todoMarksRiddleDone() {
+        when(profiles.findByClientId("client-7")).thenReturn(Optional.of(new LearnerProfile("client-7")));
+        when(quizResults.existsByProfileIdAndScopeAndCreatedAtAfter(any(), eq("riddle"), any())).thenReturn(true);
+
+        ClassroomService.TodoBoard board = service.todo(new AuthPrincipal(1L, "client-7", "USER"), List.of(), NOW);
+
+        assertEquals("DONE", board.riddle().status());
+        assertEquals("/#topishmoq", board.riddle().link());
+    }
+
+    @Test
+    void todoWithoutProfileIsEmptyNotAnError() {
+        when(profiles.findByClientId("client-7")).thenReturn(Optional.empty());
+
+        ClassroomService.TodoBoard board = service.todo(new AuthPrincipal(1L, "client-7", "USER"), null, NOW);
+
+        assertTrue(board.assigned().isEmpty());
+        assertEquals("ASSIGNED", board.riddle().status());
+        assertFalse(board.streak().atRisk());
+    }
+
+    /** Seriya faqat kechqurun (18:00 dan) va faqat kecha faol bo'lgan bolada xavf ostida. */
+    @Test
+    void streakAtRiskOnlyEvening() {
+        LocalDate today = LocalDate.of(2026, 11, 12);
+        LocalDate yesterday = today.minusDays(1);
+        assertFalse(ClassroomService.streakAtRisk(3, yesterday, today, 17), "kunduzi — hali erta");
+        assertTrue(ClassroomService.streakAtRisk(3, yesterday, today, 18));
+        assertTrue(ClassroomService.streakAtRisk(3, yesterday, today, 23));
+        assertFalse(ClassroomService.streakAtRisk(3, today, today, 20), "bugun faol");
+        assertFalse(ClassroomService.streakAtRisk(0, yesterday, today, 20), "seriya yo'q");
+        assertFalse(ClassroomService.streakAtRisk(3, today.minusDays(2), today, 20), "seriya allaqachon uzilgan");
+        assertFalse(ClassroomService.streakAtRisk(3, null, today, 20));
+    }
+
+    @Test
+    void todoStreakUsesTashkentClock() {
+        LearnerProfile pupil = new LearnerProfile("client-7");
+        pupil.touch(LocalDate.of(2026, 11, 11));
+        when(profiles.findByClientId("client-7")).thenReturn(Optional.of(pupil));
+        AuthPrincipal me = new AuthPrincipal(1L, "client-7", "USER");
+
+        assertFalse(service.todo(me, List.of(), NOW).streak().atRisk());
+        // 19:00 Toshkent = 14:00 UTC — mintaqa farqi hisobga olinadi
+        assertTrue(service.todo(me, List.of(), NOW.withHour(19)).streak().atRisk());
+        assertTrue(service.todo(me, List.of(), OffsetDateTime.of(2026, 11, 12, 14, 0, 0, 0, ZoneOffset.UTC))
+                .streak().atRisk());
+    }
+
+    // ======================= Savollar hisoboti (B57) =======================
+
+    private final uz.tiriktarix.quiz.QuizAnswerRepository answerRepo = mock(uz.tiriktarix.quiz.QuizAnswerRepository.class);
+    private final uz.tiriktarix.quiz.QuizQuestionRepository questionRepo = mock(uz.tiriktarix.quiz.QuizQuestionRepository.class);
+    private final ClassroomService reporting = new ClassroomService(classrooms, profiles,
+            quizResults, mock(ConversationRepository.class),
+            mock(HeroRepository.class), mock(EraRepository.class), mock(FilmRepository.class),
+            mock(FilmWatchRepository.class), mock(AchievementService.class),
+            mock(uz.tiriktarix.avatar.AvatarService.class), notifications, answerRepo, questionRepo);
+
+    private static LearnerProfile profileWithId(long id, String clientId) {
+        LearnerProfile p = new LearnerProfile(clientId);
+        org.springframework.test.util.ReflectionTestUtils.setField(p, "id", id);
+        return p;
+    }
+
+    private static uz.tiriktarix.quiz.QuizQuestion bankQuestion(long id) {
+        uz.tiriktarix.quiz.QuizQuestion q = new uz.tiriktarix.quiz.QuizQuestion();
+        org.springframework.test.util.ReflectionTestUtils.setField(q, "id", id);
+        q.setQuestionUz("Savol " + id);
+        q.setOptions(List.of("A", "B", "C", "D"));
+        q.setCorrectIndex(0);
+        return q;
+    }
+
+    private static uz.tiriktarix.quiz.QuizAnswer answerOf(long profile, long question, int chosen, boolean correct, int minutes) {
+        uz.tiriktarix.quiz.QuizAnswer a = new uz.tiriktarix.quiz.QuizAnswer(null, profile, question,
+                "era:temuriylar:medium", "QUIZ", chosen, correct, false);
+        org.springframework.test.util.ReflectionTestUtils.setField(a, "answeredAt",
+                OffsetDateTime.now().minusDays(1).plusMinutes(minutes));
+        return a;
+    }
+
+    /** Hisobotda eng qiyin savollar: davr normallashadi, faqat sinf o'quvchilarining javoblari so'raladi. */
+    @Test
+    void reportContainsHardestQuestionsForTheRequestedPeriod() {
+        LearnerProfile pupil = profileWithId(9L, "client-9");
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(List.of(pupil));
+        when(answerRepo.findByProfileIdInAndAnsweredAtAfter(any(), any())).thenReturn(List.of(
+                answerOf(9, 1, 1, false, 0), answerOf(9, 1, 2, false, 1), answerOf(9, 1, 0, true, 2),
+                answerOf(9, 2, 0, true, 3)));
+        when(questionRepo.findAllById(any())).thenReturn(List.of(bankQuestion(1), bankQuestion(2)));
+
+        ClassroomService.ClassReport report = reporting.report(teacher(100L), 5L, 90);
+
+        assertEquals(90, report.days());
+        assertEquals(1, report.hardestQuestions().size(), "ikkinchi savolda 1 urinish — tashlanadi");
+        QuestionReport.QuestionStat stat = report.hardestQuestions().get(0);
+        assertEquals(67, stat.wrongPct());
+        assertEquals(List.of(1L, 1L, 1L, 0L, 0L), stat.distribution());
+        // noto'g'ri davr — 30 kunga to'g'rilanadi
+        assertEquals(30, reporting.report(teacher(100L), 5L, 45).days());
+        verify(answerRepo, org.mockito.Mockito.atLeastOnce())
+                .findByProfileIdInAndAnsweredAtAfter(eq(List.of(9L)), any());
+    }
+
+    /** Eski shakldagi servis (savollar ombori yo'q) hisobotni bo'sh savollar bilan qaytaradi. */
+    @Test
+    void reportWithoutAnswerStoreHasNoHardestQuestions() {
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(List.of());
+
+        ClassroomService.ClassReport report = service.report(teacher(100L), 5L);
+
+        assertTrue(report.hardestQuestions().isEmpty());
+        assertEquals(30, report.days());
+    }
+
+    /** O'quvchi sahifasida xatolar: keyin to'g'ri javob bergan savol fixed=true. */
+    @Test
+    void pupilDetailMarksFixedMistakes() {
+        LearnerProfile pupil = profileWithId(9L, "client-9");
+        pupil.setClassroomId(5L);
+        when(profiles.findById(9L)).thenReturn(Optional.of(pupil));
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(List.of(pupil));
+        when(answerRepo.findByProfileIdOrderByAnsweredAtDesc(9L)).thenReturn(List.of(
+                answerOf(9, 1, 0, true, 10), answerOf(9, 2, 3, false, 5), answerOf(9, 1, 2, false, 0)));
+        when(questionRepo.findAllById(any())).thenReturn(List.of(bankQuestion(1), bankQuestion(2)));
+
+        List<QuestionReport.MistakeRow> mistakes = reporting.pupilDetail(teacher(100L), 9L).mistakes();
+
+        assertEquals(2, mistakes.size());
+        assertEquals(2L, mistakes.get(0).questionId());
+        assertFalse(mistakes.get(0).fixed());
+        assertEquals(1L, mistakes.get(1).questionId());
+        assertTrue(mistakes.get(1).fixed());
+        assertEquals("D", mistakes.get(0).chosen());
+        assertEquals("A", mistakes.get(0).correct());
+    }
+
+    /** Mavzu bo'yicha har bir o'quvchining ENG YAXSHI urinishi (qiyinliklar birlashtirilgan). */
+    @Test
+    void perPupilTakesTheBestAttempt() {
+        List<QuizResult> results = List.of(
+                new QuizResult(7L, "era:temuriylar:easy", 2, 5, 10),
+                new QuizResult(7L, "era:temuriylar:hard", 4, 5, 40),
+                new QuizResult(7L, "era:temuriylar:medium", 1, 5, 5),
+                new QuizResult(8L, "era:temuriylar:easy", 3, 5, 30));
+
+        ClassroomService.TopicStat topic = service.topics(results).get(0);
+
+        assertEquals(2, topic.perPupil().size());
+        ClassroomService.PupilTopicScore first = topic.perPupil().stream()
+                .filter(x -> x.profileId() == 7L).findFirst().orElseThrow();
+        assertEquals(80, first.bestPct());
+        assertEquals(3, first.attempts());
+        assertEquals(60, topic.perPupil().stream().filter(x -> x.profileId() == 8L).findFirst().orElseThrow().bestPct());
+    }
+
+    /** Begona sinf topshirig'ining savollar jadvali — 404, sinf bilan bir xil siyosat. */
+    @Test
+    void questionGridOfForeignClassIs404() {
+        uz.tiriktarix.assignment.ClassroomAssignmentRepository assignmentRepo =
+                mock(uz.tiriktarix.assignment.ClassroomAssignmentRepository.class);
+        AssignmentService assignmentService = new AssignmentService(assignmentRepo,
+                mock(uz.tiriktarix.assignment.AssignmentTargetRepository.class),
+                mock(uz.tiriktarix.assignment.AssignmentCompletionRepository.class),
+                mock(uz.tiriktarix.assignment.CardSessionRepository.class), reporting, profiles, quizResults,
+                mock(FilmWatchRepository.class), mock(ConversationRepository.class), mock(HeroRepository.class),
+                mock(EraRepository.class), mock(FilmRepository.class), notifications,
+                mock(uz.tiriktarix.assignment.AssignmentQuestionRepository.class), answerRepo, questionRepo);
+        uz.tiriktarix.assignment.ClassroomAssignment a = new uz.tiriktarix.assignment.ClassroomAssignment(5L, 100L,
+                Kind.QUESTIONS, "questions", "Xatolar ustida ish", null, OffsetDateTime.now().plusDays(3), null, null, 20);
+        when(assignmentRepo.findById(3L)).thenReturn(Optional.of(a));
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> assignmentService.questionGrid(teacher(200L), 3L));
+        assertEquals(404, ex.getStatusCode().value());
+        ResponseStatusException missing = assertThrows(ResponseStatusException.class,
+                () -> assignmentService.questionGrid(teacher(100L), 99L));
+        assertEquals(404, missing.getStatusCode().value());
     }
 }

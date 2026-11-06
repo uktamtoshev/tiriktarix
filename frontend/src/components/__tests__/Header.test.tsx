@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import type { Profile, Role } from "@/lib/api";
+import type { Profile, Role, TodoBoard, TodoItem } from "@/lib/api";
 import Header from "../Header";
 
 /**
@@ -11,6 +11,17 @@ import Header from "../Header";
 const getRole = vi.fn<() => Role>();
 /** Sarlavhaga qaytariladigan profil — sinovlar activeToday/streakDays ni almashtiradi. */
 const profileOverride = vi.fn<() => Partial<Profile>>(() => ({}));
+/** GET /api/classroom/todo javobi. */
+const todoBoard = vi.fn<() => TodoBoard>();
+
+const EMPTY_BOARD: TodoBoard = {
+  assigned: [],
+  overdue: [],
+  done: [],
+  riddle: null,
+  streak: { days: 0, activeToday: false, atRisk: false },
+  now: "2026-11-12T10:00:00+05:00",
+};
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -35,6 +46,8 @@ vi.mock("@/lib/api", () => ({
       ...profileOverride(),
     }),
   authApi: () => Promise.resolve({ gender: "MALE", archetype: "oddiy-yigit", equipped: {}, items: [], mascot: null }),
+  // «Vazifalar» belgisi (B28): sinov qaytaradigan javobni almashtiradi
+  fetchTodo: () => Promise.resolve(todoBoard()),
   getToken: () => "t",
   getClientId: () => "c1",
   getRole: () => getRole(),
@@ -46,6 +59,9 @@ beforeEach(() => {
   getRole.mockReset();
   profileOverride.mockReset();
   profileOverride.mockReturnValue({});
+  todoBoard.mockReset();
+  todoBoard.mockReturnValue(EMPTY_BOARD);
+  sessionStorage.clear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
 });
 
@@ -120,5 +136,56 @@ describe("Header — seriya belgisi (B04)", () => {
 
     await screen.findByText("120 XP");
     expect(screen.queryByRole("link", { name: /^Seriya:/ })).not.toBeInTheDocument();
+  });
+});
+
+function item(id: string, status: TodoItem["status"], soon = false): TodoItem {
+  return {
+    id, kind: "ASSIGNMENT", titleUz: id, titleRu: id, dueAt: "2026-11-12T13:00:00Z",
+    link: "/testlar", status, soon, scorePct: null, assignmentId: 1,
+  };
+}
+
+describe("Header — «Vazifalar» belgisi (B28)", () => {
+  it("bolada: havola va son (muddati o'tgan + yaqin + yechilmagan topishmoq)", async () => {
+    getRole.mockReturnValue("USER");
+    todoBoard.mockReturnValue({
+      ...EMPTY_BOARD,
+      overdue: [item("a1", "OVERDUE")],
+      assigned: [item("a2", "ASSIGNED", true), item("a3", "ASSIGNED")],
+      riddle: { ...item("riddle", "ASSIGNED"), kind: "RIDDLE", dueAt: null },
+    });
+    render(<Header />);
+
+    const link = await screen.findByTestId("todo-link");
+    expect(link).toHaveAttribute("href", "/vazifalar");
+    await waitFor(() => expect(screen.getByTestId("todo-badge")).toHaveTextContent("3"));
+    expect(link).toHaveAttribute("aria-label", "Vazifalar — 3 ta");
+    // Kesh: keyingi sahifada son darhol chiziladi
+    expect(JSON.parse(sessionStorage.getItem("tirik-vazifa-badge") ?? "{}").count).toBe(3);
+  });
+
+  it("son nol bo'lsa kruzhok yo'q; o'qituvchida havola umuman yo'q", async () => {
+    getRole.mockReturnValue("USER");
+    render(<Header />);
+    await screen.findByTestId("todo-link");
+    await waitFor(() => expect(todoBoard).toHaveBeenCalled());
+    expect(screen.queryByTestId("todo-badge")).not.toBeInTheDocument();
+  });
+
+  it("5 daqiqadan yangi kesh bo'lsa serverga bormaydi", async () => {
+    getRole.mockReturnValue("USER");
+    sessionStorage.setItem("tirik-vazifa-badge", JSON.stringify({ count: 4, at: Date.now(), uid: "c1" }));
+    render(<Header />);
+    await waitFor(() => expect(screen.getByTestId("todo-badge")).toHaveTextContent("4"));
+    expect(todoBoard).not.toHaveBeenCalled();
+  });
+
+  it("o'qituvchi hisobida «Vazifalar» havolasi yo'q", async () => {
+    getRole.mockReturnValue("TEACHER");
+    render(<Header />);
+    await screen.findByRole("link", { name: "O'qituvchi paneli" });
+    expect(screen.queryByTestId("todo-link")).not.toBeInTheDocument();
+    expect(todoBoard).not.toHaveBeenCalled();
   });
 });

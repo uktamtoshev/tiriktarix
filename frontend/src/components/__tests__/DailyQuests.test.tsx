@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import DailyQuests from "../DailyQuests";
 import { Lang, useLang } from "@/lib/lang";
-import type { ChestResult, DailyState } from "@/lib/api";
+import { resetTodoCache, type ChestResult, type DailyState } from "@/lib/api";
 
 /**
  * «Bugun» bloki: server holatidan uchta qator chiziladi, sandiq faqat hammasi
@@ -43,6 +43,8 @@ const CHEST: ChestResult = {
 };
 
 let daily: DailyState = STATE;
+/** GET /api/classroom/todo javobi (B28). */
+let todo: unknown = { assigned: [], overdue: [], done: [], riddle: null, streak: { days: 0, activeToday: false, atRisk: false }, now: "" };
 let guestXp = 0;
 const calls: { url: string; method: string }[] = [];
 
@@ -52,7 +54,9 @@ function jsonResponse(body: unknown) {
 
 beforeEach(() => {
   localStorage.clear();
+  resetTodoCache();
   daily = STATE;
+  todo = { assigned: [], overdue: [], done: [], riddle: null, streak: { days: 0, activeToday: false, atRisk: false }, now: "" };
   guestXp = 0;
   calls.length = 0;
   vi.stubGlobal(
@@ -66,6 +70,7 @@ beforeEach(() => {
         return jsonResponse(CHEST);
       }
       if (url.endsWith("/daily")) return jsonResponse(daily);
+      if (url.endsWith("/classroom/todo")) return jsonResponse(todo);
       return jsonResponse({ xp: guestXp });
     }),
   );
@@ -110,6 +115,39 @@ describe("DailyQuests", () => {
     // Bajarilmagan qatorda havola, bajarilganida "Bajarildi" muhri
     expect(screen.getByTestId("quest-QUIZ").querySelector("a")).toHaveAttribute("href", "/testlar");
     expect(screen.getByTestId("quest-RIDDLE")).toHaveTextContent("Bajarildi");
+  });
+
+  it("o'qituvchi topshirig'i birinchi qator bo'lib turadi va sandiq shartiga kirmaydi (B28)", async () => {
+    signIn();
+    todo = {
+      assigned: [
+        {
+          id: "a5", kind: "ASSIGNMENT", titleUz: "Temuriylar davri", titleRu: "Эпоха Тимуридов",
+          dueAt: "2026-11-12T13:00:00Z", link: "/testlar?era=temuriylar", status: "ASSIGNED",
+          soon: true, scorePct: null, assignmentId: 5,
+        },
+      ],
+      overdue: [], done: [], riddle: null, streak: { days: 0, activeToday: false, atRisk: false }, now: "",
+    };
+    render(<DailyQuests />);
+    const row = await screen.findByTestId("quest-TEACHER");
+    expect(row).toHaveTextContent("O'qituvchi topshirig'i: Temuriylar davri");
+    expect(row.querySelector("a")).toHaveAttribute("href", "/testlar?era=temuriylar");
+    // Birinchi qator — o'qituvchiniki, undan keyin serverning uchta qatori
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).toBe(row);
+    expect(items).toHaveLength(4);
+    expect(screen.getByRole("button", { name: /Sandiq: uchalasini bajar/ })).toBeDisabled();
+  });
+
+  it("Mikro-dars qatori: oxirgi ko'rilgan davrga olib boradi, topshiriqlar soniga kirmaydi", async () => {
+    signIn();
+    localStorage.setItem("tirik-last-era", "temuriylar");
+    render(<DailyQuests />);
+    const row = await screen.findByTestId("micro-lesson-row");
+    expect(row).toHaveTextContent("Mikro-dars");
+    expect(row.querySelector("a")).toHaveAttribute("href", "/mikro-dars/era/temuriylar");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("ruscha tilda ruscha matn", async () => {

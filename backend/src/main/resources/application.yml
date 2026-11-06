@@ -71,6 +71,10 @@ tirik-tarix:
     era-test-size: 20
     film-quiz-size: 10
     xp-per-correct: 10
+    # Mikro-dars (B71): 5 kartochka -> 3 savol -> to'g'ri javobga 5 XP (birinchi urinishda)
+    lesson-cards: 5
+    lesson-questions: 3
+    lesson-xp-per-correct: 5
   uploads:
     # Metodist yuklagan portretlar shu papkada yotadi va backend ularni
     # /uploads/** manzilida beradi. Bo'sh bo'lsa — ~/.tirik-tarix/uploads.

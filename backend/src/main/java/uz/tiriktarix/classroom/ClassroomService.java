@@ -4,7 +4,10 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.Comparator;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.chat.Conversation;
@@ -22,10 +28,17 @@ import uz.tiriktarix.film.FilmWatch;
 import uz.tiriktarix.film.FilmWatchRepository;
 import uz.tiriktarix.hero.Hero;
 import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.notification.Notification;
+import uz.tiriktarix.notification.NotificationMessages;
+import uz.tiriktarix.notification.NotificationService;
 import uz.tiriktarix.profile.AchievementService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
 import uz.tiriktarix.profile.Levels;
+import uz.tiriktarix.quiz.QuizAnswer;
+import uz.tiriktarix.quiz.QuizAnswerRepository;
+import uz.tiriktarix.quiz.QuizQuestion;
+import uz.tiriktarix.quiz.QuizQuestionRepository;
 import uz.tiriktarix.quiz.QuizResult;
 import uz.tiriktarix.quiz.QuizResultRepository;
 
@@ -81,7 +94,13 @@ public class ClassroomService {
      * ({@code era:temuriylar:hard}) birlashtiriladi — o'qituvchiga «Temuriylar
      * davri qiyin kelyapti» muhim, «qiyin variant qiyin kelyapti» emas.
      */
-    public record TopicStat(String scope, String label, String labelRu, long attempts, long pupils, int avgScorePct) {
+    public record TopicStat(String scope, String label, String labelRu, long attempts, long pupils, int avgScorePct,
+                            /** Har bir o'quvchining shu mavzudagi eng yaxshi natijasi (jurnal jadvali, B79). */
+                            List<PupilTopicScore> perPupil) {
+    }
+
+    /** O'quvchining mavzu bo'yicha eng yaxshi urinishi (foiz) va urinishlar soni. */
+    public record PupilTopicScore(Long profileId, int bestPct, int attempts) {
     }
 
     /**
@@ -89,7 +108,9 @@ public class ClassroomService {
      * (eng zaifi birinchi) va sinf eng ko'p gaplashgan ajdodlar.
      */
     public record ClassReport(ClassView classroom, List<PupilRow> pupils, List<WeekActivity> weeks,
-                              List<TopicStat> topics, List<HeroTalk> heroes) {
+                              List<TopicStat> topics, List<HeroTalk> heroes,
+                              /** Eng qiyin savollar (B57): davr ichida, kamida 3 urinish, xato ulushi bo'yicha. */
+                              List<QuestionReport.QuestionStat> hardestQuestions, int days) {
     }
 
     // ===== Bitta o'quvchi haqida batafsil (o'qituvchi platformasi) =====
@@ -115,7 +136,9 @@ public class ClassroomService {
     public record PupilDetail(PupilRow pupil, String schoolUz, String classroomName, Long classroomId,
                               int classRank, long classSize, int xpIntoLevel, int xpForNext,
                               List<WeekActivity> weeks, List<QuizRow> quizzes, List<HeroTalk> heroes,
-                              List<AchievementService.Achievement> achievements, List<FilmRow> films) {
+                              List<AchievementService.Achievement> achievements, List<FilmRow> films,
+                              /** Xatolar (B57): har savol bo'yicha eng oxirgisi, yangilari birinchi. */
+                              List<QuestionReport.MistakeRow> mistakes) {
     }
 
     // ===== Umumiy statistika — o'qituvchining barcha sinflari bo'yicha =====
@@ -165,6 +188,29 @@ public class ClassroomService {
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
+    // ===== «Vazifalar» (B28): o'quvchining ishlar ro'yxati =====
+
+    /** «Seriya xavf ostida» deb ogohlantirish boshlanadigan soat (Toshkent). */
+    static final int STREAK_WARN_HOUR = 18;
+    /** Muddati shuncha soatdan kam qolgan topshiriq «yaqin» (soon) hisoblanadi. */
+    static final int SOON_HOURS = 48;
+
+    /**
+     * Bitta ish. {@code kind}: ASSIGNMENT | RIDDLE; {@code status}: ASSIGNED | OVERDUE | DONE;
+     * {@code soon} — muddati {@value #SOON_HOURS} soat ichida (faqat ASSIGNED uchun).
+     * {@code titleRu} doim to'ldirilgan (o'qituvchi sarlavhasi bo'lsa — o'zbekchasi).
+     */
+    public record TodoItem(String id, String kind, String titleUz, String titleRu, OffsetDateTime dueAt,
+                           String link, String status, boolean soon, Integer scorePct, Long assignmentId) {
+    }
+
+    public record StreakInfo(int days, boolean activeToday, boolean atRisk) {
+    }
+
+    public record TodoBoard(List<TodoItem> assigned, List<TodoItem> overdue, List<TodoItem> done,
+                            TodoItem riddle, StreakInfo streak, OffsetDateTime now) {
+    }
+
     private final ClassroomRepository classrooms;
     private final LearnerProfileRepository profiles;
     private final QuizResultRepository quizResults;
@@ -175,13 +221,43 @@ public class ClassroomService {
     private final FilmWatchRepository filmWatches;
     private final AchievementService achievements;
     private final AvatarService avatars;
+    /** Qo'ng'iroqcha (B29); null bo'lsa (eski sinovlar) bildirishnoma yozilmaydi. */
+    private final NotificationService notifications;
+    /** Savollar hisoboti (B57); null bo'lsa (eski sinovlar) hisobot bo'sh qaytadi. */
+    private final QuizAnswerRepository quizAnswers;
+    private final QuizQuestionRepository questionBank;
     private final SecureRandom random = new SecureRandom();
 
+    /** Bildirishnomasiz shakl: faqat sinovlar uchun. */
     public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
                             QuizResultRepository quizResults, ConversationRepository conversations,
                             HeroRepository heroes, EraRepository eras, FilmRepository films,
                             FilmWatchRepository filmWatches, AchievementService achievements,
                             AvatarService avatars) {
+        this(classrooms, profiles, quizResults, conversations, heroes, eras, films, filmWatches,
+                achievements, avatars, null);
+    }
+
+    /** Savollar hisobotisiz shakl (bildirishnomali): eski sinovlar uchun. */
+    public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
+                            QuizResultRepository quizResults, ConversationRepository conversations,
+                            HeroRepository heroes, EraRepository eras, FilmRepository films,
+                            FilmWatchRepository filmWatches, AchievementService achievements,
+                            AvatarService avatars, NotificationService notifications) {
+        this(classrooms, profiles, quizResults, conversations, heroes, eras, films, filmWatches,
+                achievements, avatars, notifications, null, null);
+    }
+
+    @Autowired
+    public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
+                            QuizResultRepository quizResults, ConversationRepository conversations,
+                            HeroRepository heroes, EraRepository eras, FilmRepository films,
+                            FilmWatchRepository filmWatches, AchievementService achievements,
+                            AvatarService avatars, NotificationService notifications,
+                            QuizAnswerRepository quizAnswers, QuizQuestionRepository questionBank) {
+        this.quizAnswers = quizAnswers;
+        this.questionBank = questionBank;
+        this.notifications = notifications;
         this.avatars = avatars;
         this.classrooms = classrooms;
         this.profiles = profiles;
@@ -214,13 +290,53 @@ public class ClassroomService {
                 .stream().map(this::view).toList();
     }
 
-    @Transactional(readOnly = true)
     public ClassReport report(AuthPrincipal teacher, Long classroomId) {
+        return report(teacher, classroomId, QuestionReport.DEFAULT_DAYS);
+    }
+
+    /** {@code days} — «eng qiyin savollar» davri: 7 | 30 | 90, boshqasi 30 ga to'g'rilanadi. */
+    @Transactional(readOnly = true)
+    public ClassReport report(AuthPrincipal teacher, Long classroomId, int days) {
         Classroom c = ownedClassroom(teacher, classroomId);
         OffsetDateTime now = OffsetDateTime.now(TASHKENT);
         Gathered g = gather(c, now);
+        int period = QuestionReport.normalizeDays(days);
+        List<Long> profileIds = g.rows().stream().map(PupilRow::profileId).toList();
         return new ClassReport(view(c), g.rows(), weeks(g.results(), g.talks(), now),
-                topics(g.results()), heroTalks(g.talks(), CLASS_TOP_HEROES));
+                topics(g.results()), heroTalks(g.talks(), CLASS_TOP_HEROES),
+                hardestQuestions(profileIds, now.minusDays(period)), period);
+    }
+
+    /** Sinfning davr ichidagi javoblari bo'yicha eng qiyin savollar — savollar BITTA so'rovda olinadi. */
+    private List<QuestionReport.QuestionStat> hardestQuestions(List<Long> profileIds, OffsetDateTime since) {
+        if (quizAnswers == null || questionBank == null || profileIds.isEmpty()) {
+            return List.of();
+        }
+        List<QuizAnswer> answers = quizAnswers.findByProfileIdInAndAnsweredAtAfter(profileIds, since);
+        return QuestionReport.hardest(answers, questionsOf(answers), this::topicOf);
+    }
+
+    private Map<Long, QuizQuestion> questionsOf(List<QuizAnswer> answers) {
+        Set<Long> ids = answers.stream().map(QuizAnswer::getQuestionId).filter(i -> i != null).collect(Collectors.toSet());
+        if (ids.isEmpty() || questionBank == null) {
+            return Map.of();
+        }
+        return questionBank.findAllById(ids).stream().collect(Collectors.toMap(QuizQuestion::getId, q -> q, (x, y) -> x));
+    }
+
+    /** Savolning mavzusi: avval ajdod, bo'lmasa davr (slug/kod va yorliq). */
+    private QuestionReport.Topic topicOf(QuizQuestion q) {
+        Hero hero = q.getHeroId() == null ? null : heroes.findById(q.getHeroId()).orElse(null);
+        if (hero != null) {
+            String scope = "hero:" + hero.getSlug();
+            return new QuestionReport.Topic(hero.getSlug(), null, labelFor(scope, false), labelFor(scope, true));
+        }
+        var era = q.getEraId() == null ? null : eras.findById(q.getEraId()).orElse(null);
+        if (era != null) {
+            String scope = "era:" + era.getCode();
+            return new QuestionReport.Topic(null, era.getCode(), labelFor(scope, false), labelFor(scope, true));
+        }
+        return QuestionReport.Topic.NONE;
     }
 
     /** Sinf bo'yicha yig'ilgan xom ma'lumot: qatorlar va ular tuzilgan ro'yxatlar. */
@@ -361,7 +477,17 @@ public class ClassroomService {
         return new PupilDetail(row(p, now, results, talks), p.getSchoolUz(), c.getNameUz(), c.getId(),
                 rank, Math.max(classmates.size(), 1), lvl.xpIntoLevel(), lvl.xpForNext(),
                 weeks(results, talks, now), quizzes, heroTalks(talks, Integer.MAX_VALUE),
-                achievements.compute(achievements.inputsFor(p, results, talks)), filmRows);
+                achievements.compute(achievements.inputsFor(p, results, talks)), filmRows,
+                mistakesOf(p.getId()));
+    }
+
+    /** Bolaning xatolari (B57): javoblar eng yangisi birinchi; savollar bitta so'rovda. */
+    private List<QuestionReport.MistakeRow> mistakesOf(Long profileId) {
+        if (quizAnswers == null || questionBank == null) {
+            return List.of();
+        }
+        List<QuizAnswer> answers = quizAnswers.findByProfileIdOrderByAnsweredAtDesc(profileId);
+        return QuestionReport.mistakes(answers, questionsOf(answers));
     }
 
     // ============================ Jamlanmalar ============================
@@ -413,7 +539,7 @@ public class ClassroomService {
                     long pupils = e.getValue().stream().map(QuizResult::getProfileId).distinct().count();
                     return new TopicStat(e.getKey(), labelFor(e.getKey(), false), labelFor(e.getKey(), true),
                             e.getValue().size(), pupils,
-                            (int) Math.round(100.0 * correct / asked));
+                            (int) Math.round(100.0 * correct / asked), perPupil(e.getValue()));
                 })
                 .sorted((a, b) -> a.avgScorePct() != b.avgScorePct()
                         ? Integer.compare(a.avgScorePct(), b.avgScorePct())
@@ -421,9 +547,35 @@ public class ClassroomService {
                 .toList();
     }
 
-    /** «era:temuriylar:hard» → «era:temuriylar»; qolganlari o'zgarmaydi. */
+    /**
+     * Mavzu bo'yicha har bir o'quvchining eng yaxshi urinishi (foiz) — jurnal jadvali uchun.
+     * Mikro-darslar (3 savol) kirmaydi: aks holda 3/3 dars butun davr uchun «5» baho bo'lib qolardi.
+     */
+    static List<PupilTopicScore> perPupil(List<QuizResult> results) {
+        Map<Long, int[]> best = new LinkedHashMap<>();
+        for (QuizResult r : results) {
+            if (r.getProfileId() == null || r.getTotal() <= 0) continue;
+            if (r.getScope() != null && r.getScope().startsWith("lesson:")) continue;
+            int pct = (int) Math.round(100.0 * r.getScore() / r.getTotal());
+            int[] cur = best.computeIfAbsent(r.getProfileId(), k -> new int[] {0, 0});
+            cur[0] = Math.max(cur[0], pct);
+            cur[1]++;
+        }
+        return best.entrySet().stream()
+                .map(e -> new PupilTopicScore(e.getKey(), e.getValue()[0], e.getValue()[1]))
+                .toList();
+    }
+
+    /**
+     * «era:temuriylar:hard» → «era:temuriylar»; mikro-dars «lesson:era:temuriylar:3» ham
+     * shu mavzuga (B71) tushadi; qolganlari o'zgarmaydi.
+     */
     static String baseScope(String scope) {
         if (scope == null) return "?";
+        if (scope.startsWith("lesson:")) {
+            String[] parts = scope.split(":");
+            return parts.length >= 3 ? parts[1] + ":" + parts[2] : scope;
+        }
         if (scope.startsWith("era:")) {
             String[] parts = scope.split(":");
             return parts.length > 2 ? parts[0] + ":" + parts[1] : scope;
@@ -451,6 +603,14 @@ public class ClassroomService {
     public String labelFor(String scope, boolean ru) {
         if (scope == null) return "?";
         if ("riddle".equals(scope)) return ru ? "Ежедневная загадка" : "Kunlik topishmoq";
+        if (scope.startsWith("lesson:")) {
+            // «lesson:era:temuriylar:3» → «Temuriylar davri · dars 4» (indeks 0 dan, ko'rsatish 1 dan)
+            String[] parts = scope.split(":");
+            String topic = baseScope(scope);
+            int number = lessonNumber(parts);
+            if (number <= 0 || topic.equals(scope)) return scope;
+            return labelFor(topic, ru) + (ru ? " · урок " : " · dars ") + number;
+        }
         if (scope.startsWith("hero:")) {
             return heroes.findBySlug(scope.substring(5))
                     .map(h -> ru ? firstNonBlank(h.getNameRu(), h.getNameUz()) : h.getNameUz()).orElse(scope);
@@ -475,6 +635,16 @@ public class ClassroomService {
             }
         }
         return scope;
+    }
+
+    /** «lesson:era:x:3» → 4 (1 dan boshlab); raqam noto'g'ri bo'lsa 0. */
+    private static int lessonNumber(String[] parts) {
+        if (parts.length < 4) return 0;
+        try {
+            return Integer.parseInt(parts[3]) + 1;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static String firstNonBlank(String preferred, String fallback) {
@@ -506,9 +676,22 @@ public class ClassroomService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Bunday kodli sinf topilmadi. Kodni o'qituvchingdan qayta so'ra."));
         LearnerProfile p = profileOf(pupil);
+        Long previous = p.getClassroomId();
         p.setClassroomId(c.getId());
         profiles.save(p);
+        // Qo'ng'iroqcha (B29): o'qituvchi yangi o'quvchini ko'radi; o'sha sinfga qayta kirish xabar bermaydi
+        if (notifications != null && (previous == null || !previous.equals(c.getId()))) {
+            notifications.notifyTeacher(c.getTeacherUserId(), Notification.TEACHER_NEW_PUPIL,
+                    NotificationMessages.newPupil(joinedName(p), c.getId()));
+        }
         return MyClass.of(c);
+    }
+
+    /** Qo'ng'iroqchadagi ism (faqat o'qituvchi ko'radi): ism va familiya, bo'lmasa taxallus. */
+    private static String joinedName(LearnerProfile p) {
+        String full = ((p.getFirstName() == null ? "" : p.getFirstName()) + " "
+                + (p.getLastName() == null ? "" : p.getLastName())).trim();
+        return full.isEmpty() ? p.getDisplayName() : full;
     }
 
     /** Kod bo'yicha sinfning qisqa ko'rinishi; kod {@link #join} dagidek to'g'rilanadi, topilmasa — 404. */
@@ -532,6 +715,68 @@ public class ClassroomService {
     public MyClass myClass(AuthPrincipal pupil) {
         Long id = profileOf(pupil).getClassroomId();
         return id == null ? null : classrooms.findById(id).map(MyClass::of).orElse(null);
+    }
+
+    /**
+     * «Vazifalar»: o'qituvchi topshiriqlari (muddati o'tgan / tayinlangan / bajarilgan),
+     * kunlik topishmoq va seriya holati — bitta javobda. Topshiriqlar ro'yxatini
+     * {@link AssignmentService#mine} beradi (bajarilishni hisoblash va bonus XP o'sha yerda —
+     * ikkala joy bir-biriga zid bo'lmasin), bu yerda faqat guruhlanadi.
+     */
+    @Transactional(readOnly = true)
+    public TodoBoard todo(AuthPrincipal pupil, List<AssignmentService.MyAssignment> mine) {
+        return todo(pupil, mine, OffsetDateTime.now(TASHKENT));
+    }
+
+    /** Vaqt tashqaridan beriladi — sinov soatga bog'lanib qolmasin. */
+    TodoBoard todo(AuthPrincipal pupil, List<AssignmentService.MyAssignment> mine, OffsetDateTime now) {
+        ZonedDateTime local = now.atZoneSameInstant(TASHKENT);
+        LocalDate today = local.toLocalDate();
+        LearnerProfile p = profiles.findByClientId(pupil.clientId()).orElse(null);
+        boolean riddleDone = p != null && quizResults.existsByProfileIdAndScopeAndCreatedAtAfter(
+                p.getId(), "riddle", today.atStartOfDay(TASHKENT).toOffsetDateTime());
+        StreakInfo streak = p == null
+                ? new StreakInfo(0, false, false)
+                : new StreakInfo(p.getStreakDays(), today.equals(p.getLastActiveDate()),
+                        streakAtRisk(p.getStreakDays(), p.getLastActiveDate(), today, local.getHour()));
+        return buildTodo(mine == null ? List.of() : mine, riddleDone, streak, now);
+    }
+
+    /**
+     * Seriya xavf ostida: seriya bor, bola kecha faol edi (bugun hali yo'q) va kech tushdi.
+     * Kechadan oldin faol bo'lsa — seriya allaqachon uzilgan, xavf haqida gapirish noto'g'ri
+     * (ProfileController.ProfileDto bilan bir xil qoida, qo'shimcha: soat).
+     */
+    static boolean streakAtRisk(int streakDays, LocalDate lastActive, LocalDate today, int hour) {
+        return streakDays > 0 && lastActive != null && lastActive.plusDays(1).equals(today)
+                && hour >= STREAK_WARN_HOUR;
+    }
+
+    /** Sof guruhlash: holat muddatdan va bajarilganligidan; ro'yxatlar muddat bo'yicha o'sish tartibida. */
+    static TodoBoard buildTodo(List<AssignmentService.MyAssignment> mine, boolean riddleDone,
+                               StreakInfo streak, OffsetDateTime now) {
+        List<TodoItem> assigned = new ArrayList<>();
+        List<TodoItem> overdue = new ArrayList<>();
+        List<TodoItem> done = new ArrayList<>();
+        OffsetDateTime soonEdge = now.plusHours(SOON_HOURS);
+        for (AssignmentService.MyAssignment a : mine) {
+            boolean finished = a.status() == AssignmentService.Status.DONE_THRESHOLD;
+            boolean late = !finished && a.dueAt() != null && a.dueAt().isBefore(now);
+            String status = finished ? "DONE" : late ? "OVERDUE" : "ASSIGNED";
+            boolean soon = !finished && !late && a.dueAt() != null && !a.dueAt().isAfter(soonEdge);
+            String titleRu = a.titleRu() != null && !a.titleRu().isBlank() ? a.titleRu() : a.titleUz();
+            TodoItem item = new TodoItem("a" + a.id(), "ASSIGNMENT", a.titleUz(), titleRu, a.dueAt(),
+                    a.href(), status, soon, finished ? a.bestScorePct() : null, a.id());
+            (finished ? done : late ? overdue : assigned).add(item);
+        }
+        Comparator<TodoItem> byDue = Comparator.comparing(TodoItem::dueAt,
+                Comparator.nullsLast(Comparator.naturalOrder()));
+        assigned.sort(byDue);
+        overdue.sort(byDue);
+        done.sort(byDue);
+        TodoItem riddle = new TodoItem("riddle", "RIDDLE", "Kunlik topishmoq", "Ежедневная загадка", null,
+                "/#topishmoq", riddleDone ? "DONE" : "ASSIGNED", false, null, null);
+        return new TodoBoard(assigned, overdue, done, riddle, streak, now);
     }
 
     // ============================== Yordamchilar ==============================

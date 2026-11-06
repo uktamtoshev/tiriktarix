@@ -252,27 +252,29 @@ export default function StatistikaPage() {
             </AdminCard>
           </div>
 
-          <AdminCard title={t.weakTopics} action={<span className="text-[11px] text-dust">{t.weakHint}</span>}>
-            {o.topics.length === 0 ? <Empty>{t.noQuizzes}</Empty> : (
-              <Table head={t.topicsHead}>
-                {o.topics.map((topic) => (
-                  <Row key={topic.scope}>
-                    <Cell className="font-semibold">{inLang(topic.labelRu, topic.label, lang)}</Cell>
-                    <Cell className="text-dust">{topic.attempts}</Cell>
-                    <Cell className="text-dust">{topic.pupils}</Cell>
-                    <Cell>
-                      <div className="flex items-center gap-3">
-                        <div className="h-2 w-32 rounded-sm bg-steel/70">
-                          <div className={`h-2 rounded-sm ${topic.avgScorePct < 50 ? "bg-qon/70" : topic.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${topic.avgScorePct}%` }} />
+          <div id="mavzular" className="scroll-mt-24">
+            <AdminCard title={t.weakTopics} action={<span className="text-[11px] text-dust">{t.weakHint}</span>}>
+              {o.topics.length === 0 ? <Empty>{t.noQuizzes}</Empty> : (
+                <Table head={t.topicsHead}>
+                  {o.topics.map((topic) => (
+                    <Row key={topic.scope}>
+                      <Cell className="font-semibold">{inLang(topic.labelRu, topic.label, lang)}</Cell>
+                      <Cell className="text-dust">{topic.attempts}</Cell>
+                      <Cell className="text-dust">{topic.pupils}</Cell>
+                      <Cell>
+                        <div className="flex items-center gap-3">
+                          <div className="h-2 w-32 rounded-sm bg-steel/70">
+                            <div className={`h-2 rounded-sm ${topic.avgScorePct < 50 ? "bg-qon/70" : topic.avgScorePct >= 75 ? "bg-feruza/70" : "bg-zar/70"}`} style={{ width: `${topic.avgScorePct}%` }} />
+                          </div>
+                          <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
                         </div>
-                        <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
-                      </div>
-                    </Cell>
-                  </Row>
-                ))}
-              </Table>
-            )}
-          </AdminCard>
+                      </Cell>
+                    </Row>
+                  ))}
+                </Table>
+              )}
+            </AdminCard>
+          </div>
         </>
       )}
     </div>

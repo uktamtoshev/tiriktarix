@@ -4,6 +4,7 @@ import { clearAllQuizzes } from "@/lib/quizStorage";
 import { clearAllTranscripts } from "@/lib/chatHistory";
 import { clearAllDecks } from "@/lib/flashcards";
 import { clearInviteCode } from "@/lib/classInvite";
+import { clearTodoBadge } from "@/lib/todo";
 import { currentLang, type Lang } from "@/lib/lang";
 
 // Docker sborkasida NEXT_PUBLIC_API_URL berilmaydi, shuning uchun standart
@@ -191,6 +192,33 @@ export type AnswerReview = {
   correct: boolean;
   explanationUz: string | null;
   explanationRu: string | null;
+  // ===== B22: javobdan so'ng havolalar va izoh zaxirasi. Eski javoblarda yo'q. =====
+  /** Tasdiqlangan fakt kartochkasi (yo'q bo'lsa null) — «Kartani o'qish» havolasi. */
+  factCardId?: number | null;
+  /** Kartochka matni: izoh bo'sh bo'lsa shu ko'rsatiladi. */
+  factUz?: string | null;
+  factRu?: string | null;
+  /** Savol qahramonga bog'langan bo'lsa — «Ajdoddan so'rash» havolasi. */
+  heroSlug?: string | null;
+  heroNameUz?: string | null;
+  heroNameRu?: string | null;
+  /** Shu savolda maslahat ishlatilgan (XP yarim). */
+  hintUsed?: boolean;
+};
+
+/** GET /api/quiz/hint/{id}: kartochkaning birinchi mos jumlasi (ruscha yo'q bo'lsa hintRu null). */
+export type QuizHint = {
+  questionId: number;
+  hintUz: string;
+  hintRu: string | null;
+  factCardId: number | null;
+};
+
+/** /api/quiz/submit javobi: hintUsed ixtiyoriy, lekin mijoz doim yuboradi. */
+export type AnswerItem = {
+  questionId: number;
+  chosenIndex: number;
+  hintUsed: boolean;
 };
 
 export type SubmitResult = {
@@ -226,6 +254,52 @@ export type BestScore = {
 
 export function fetchBestScores(): Promise<BestScore[]> {
   return authApi<BestScore[]>(`/api/quiz/best/${getClientId()}`);
+}
+
+// ===== Mikro-dars (B71): 3 daqiqalik «kartochkalar -> savollar -> +XP» =====
+
+/**
+ * Bitta dars: davr/qahramon kartochkalarining porsiyasi (4-6 ta, «Batafsil»siz)
+ * va 2-3 ta savol. `scope` ni mijoz o'zgartirmay `/api/quiz/submit` ga yuboradi.
+ */
+export type Lesson = {
+  /** «era:temuriylar» yoki «hero:amir-temur». */
+  topic: string;
+  /** Joriy dars raqami, 0 dan. */
+  index: number;
+  total: number;
+  /** Barcha darslar o'tilgan — bu takrorlash. */
+  cycleDone: boolean;
+  cards: FactCard[];
+  questions: QuizQuestion[];
+  /** «lesson:era:temuriylar:3». */
+  scope: string;
+};
+
+export function fetchNextLesson(kind: "era" | "hero", key: string): Promise<Lesson> {
+  return api<Lesson>(
+    `/api/lessons/${kind}/${encodeURIComponent(key)}/next?clientId=${encodeURIComponent(getClientId())}`,
+  );
+}
+
+const LAST_ERA_KEY = "tirik-last-era";
+
+/** Oxirgi ko'rilgan davr kodi — «Bugun» blokidagi Mikro-dars shunga olib boradi. */
+export function rememberLastEra(code: string): void {
+  try {
+    localStorage.setItem(LAST_ERA_KEY, code);
+  } catch {
+    // maxfiy rejim: eslab qolinmaydi, boshqa hech narsa buzilmaydi
+  }
+}
+
+export function readLastEra(): string | null {
+  try {
+    const code = localStorage.getItem(LAST_ERA_KEY);
+    return code && /^[\w-]+$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
 }
 
 // ===== Kinozal: ko'rish hisobi (+30 XP) va film testi =====
@@ -423,7 +497,7 @@ export function submitReview(
 // ===================== O'qituvchi topshiriqlari (B27) =====================
 
 /** Topshiriq turi. Server ro'yxatni o'zi beradi — noma'lum tur chizilganda yiqilmasligi kerak. */
-export type AssignmentKind = "QUIZ_ERA" | "QUIZ_HERO" | "FILM" | "HERO_TALK" | "CARDS";
+export type AssignmentKind = "QUIZ_ERA" | "QUIZ_HERO" | "FILM" | "HERO_TALK" | "CARDS" | "QUESTIONS";
 
 /** Bola holati: talab bajarilgan / qisman (natija chegaradan past) / boshlanmagan. */
 export type AssignmentStatus = "DONE_THRESHOLD" | "DONE" | "NOT_STARTED";
@@ -454,6 +528,94 @@ export type MyAssignment = {
  */
 export function fetchMyAssignments(): Promise<MyAssignment[]> {
   return authApi<MyAssignment[]>("/api/classroom/assignments/mine");
+}
+
+// ============================ «Vazifalar» (B28) ============================
+
+/** Bitta ish: o'qituvchi topshirig'i yoki kunlik topishmoq. */
+export type TodoItem = {
+  id: string;
+  kind: "ASSIGNMENT" | "RIDDLE" | "STREAK";
+  titleUz: string;
+  /** Doim to'ldirilgan (ruscha yo'q bo'lsa — o'zbekcha sarlavha). */
+  titleRu: string;
+  /** null — muddati yo'q (topishmoq). */
+  dueAt: string | null;
+  link: string;
+  status: "ASSIGNED" | "OVERDUE" | "DONE";
+  /** Muddatigacha 48 soatdan kam (faqat ASSIGNED). */
+  soon: boolean;
+  scorePct: number | null;
+  assignmentId: number | null;
+};
+
+export type StreakInfo = { days: number; activeToday: boolean; atRisk: boolean };
+
+/** GET /api/classroom/todo — o'quvchining barcha ishlari bitta javobda. */
+export type TodoBoard = {
+  assigned: TodoItem[];
+  overdue: TodoItem[];
+  done: TodoItem[];
+  riddle: TodoItem | null;
+  streak: StreakInfo;
+  now: string;
+};
+
+/** Bir vaqtdagi `fetchTodo` chaqiruvlari shuncha ms ichida bitta javobni baham ko'radi. */
+const TODO_SHARE_MS = 4000;
+let todoShared: { key: string; at: number; promise: Promise<TodoBoard>; settled: boolean } | null = null;
+
+/**
+ * Bolaning ishlar ro'yxati. YON TA'SIR (server, `assignments/mine` kabi): bajarilgan
+ * topshiriqlar yoziladi va bonus XP beriladi.
+ */
+export function fetchTodo(fresh = false): Promise<TodoBoard> {
+  const key = getToken() ?? "";
+  const now = Date.now();
+  // Shapka, «Bugun» va /vazifalar bir paytda so'raydi: bitta so'rov hammaga yetadi.
+  // `fresh` (XP/xabar voqeasidan keyin) tugagan javobni emas, faqat yo'ldagi so'rovni baham ko'radi.
+  if (todoShared && todoShared.key === key) {
+    if (!todoShared.settled || (!fresh && now - todoShared.at < TODO_SHARE_MS)) {
+      return todoShared.promise;
+    }
+  }
+  const promise = authApi<TodoBoard>("/api/classroom/todo");
+  const entry = { key, at: now, promise, settled: false };
+  void promise.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.settled = true;
+    },
+  );
+  todoShared = entry;
+  // Xato keshda qolmasin — keyingi chaqiruv qayta urinadi
+  promise.catch(() => {
+    if (todoShared === entry) todoShared = null;
+  });
+  return promise;
+}
+
+/** Chiqishda yoki hisob almashganda umumiy javob eskirmasin (testlar uchun ham). */
+export function resetTodoCache(): void {
+  todoShared = null;
+}
+
+/** «Xatolar ustida ish» topshirig'ining savollari (GET /api/classroom/assignments/{id}/questions). */
+export function fetchAssignmentQuestions(id: number): Promise<QuizQuestion[]> {
+  return authApi<QuizQuestion[]>(`/api/classroom/assignments/${id}/questions`);
+}
+
+/** Topshiriq savollariga javoblar: XP yo'q, javoblar topshiriq hisobiga yoziladi. */
+export function submitAssignmentAnswers(
+  id: number,
+  answers: { questionId: number; chosenIndex: number; hintUsed?: boolean }[]
+): Promise<SubmitResult> {
+  return authApi<SubmitResult>(`/api/classroom/assignments/${id}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
 }
 
 /**
@@ -906,7 +1068,36 @@ export type ClassPupil = {
 export type WeekActivity = { weeksAgo: number; quizzes: number; chats: number; xp: number };
 
 /** Sinf bo'yicha mavzu natijasi — eng zaifi ro'yxatda birinchi. */
-export type TopicStat = { scope: string; label: string; labelRu?: string | null; attempts: number; pupils: number; avgScorePct: number };
+export type TopicStat = {
+  scope: string; label: string; labelRu?: string | null; attempts: number; pupils: number; avgScorePct: number;
+  /** Har bir o'quvchining mavzudagi eng yaxshi natijasi (B57) — jurnal jadvali uchun. */
+  perPupil?: PupilTopicScore[] | null;
+};
+
+export type PupilTopicScore = { profileId: number; bestPct: number; attempts: number };
+
+/**
+ * Sinf bo'yicha bitta savol (B57). `distribution` — variantlar tartibida tanlanganlar soni,
+ * OXIRGI element — javobsiz; yig'indi `attempts` ga teng.
+ */
+export type QuestionStat = {
+  questionId: number;
+  questionUz: string;
+  questionRu: string | null;
+  options: string[];
+  optionsRu: string[] | null;
+  correctIndex: number;
+  factCardId: number | null;
+  heroSlug: string | null;
+  eraCode: string | null;
+  scopeLabel: string | null;
+  scopeLabelRu: string | null;
+  attempts: number;
+  pupils: number;
+  wrongPct: number;
+  distribution: number[];
+  hintUsed: number;
+};
 
 export type HeroTalk = { slug: string | null; nameUz: string; nameRu?: string | null; conversations: number; last: string | null };
 
@@ -916,6 +1107,10 @@ export type ClassReport = {
   weeks: WeekActivity[];
   topics: TopicStat[];
   heroes: HeroTalk[];
+  /** Eng qiyin savollar (B57); eski serverda yo'q bo'lishi mumkin. */
+  hardestQuestions?: QuestionStat[];
+  /** Hisobot davri, kun: 7 | 30 | 90. */
+  days?: number;
 };
 
 export type EquipSlot = "HEAD" | "BODY" | "WEAPON" | "SHIELD" | "ACCESSORY";
@@ -1024,6 +1219,8 @@ export function logout() {
   clearAllTranscripts();
   clearAllDecks();
   clearInviteCode();
+  clearTodoBadge();
+  resetTodoCache();
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */
@@ -1065,3 +1262,23 @@ export async function authApi<T>(
     },
   );
 }
+
+// ============================ Qo'ng'iroqcha (B29) ============================
+
+/** Sayt ichidagi bildirishnoma (GET /api/me/notifications). Matn ikki tilda keladi. */
+export type NotificationItem = {
+  id: number;
+  kind: string;
+  titleUz: string;
+  titleRu: string | null;
+  bodyUz: string | null;
+  bodyRu: string | null;
+  link: string | null;
+  createdAt: string;
+  read: boolean;
+};
+
+export type NotificationFeed = {
+  unread: number;
+  items: NotificationItem[];
+};

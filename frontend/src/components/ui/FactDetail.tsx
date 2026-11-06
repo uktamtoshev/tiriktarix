@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@/lib/lang";
 
 const TXT = {
@@ -25,6 +25,7 @@ export default function FactDetail({
   source,
   tone = "parchment",
   loadDetail,
+  defaultOpen = false,
 }: {
   /** Matn darhol bo'lsa — shu yerda; null bo'lsa `loadDetail` orqali keladi. */
   detailUz: string | null;
@@ -38,25 +39,52 @@ export default function FactDetail({
    * yuklangach yopib-ochilganda qayta so'ralmaydi.
    */
   loadDetail?: () => Promise<string>;
+  /** Boshidanoq ochiq (masalan, testdan «Kartani o'qish» bilan kelganda). */
+  defaultOpen?: boolean;
 }) {
   const t = useT(TXT);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState<string | null>(detailUz);
-  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "failed">(
+    defaultOpen && detailUz === null && loadDetail ? "loading" : "idle",
+  );
   const parchment = tone === "parchment";
+
+  const load = () => {
+    if (!loadDetail) return;
+    setStatus("loading");
+    loadDetail()
+      .then((loaded) => {
+        setText(loaded);
+        setStatus("idle");
+      })
+      .catch(() => setStatus("failed"));
+  };
+
+  /* Boshidan ochiq bo'lsa, matn ham darrov yuklanadi (holat yuqorida «loading» qilib qo'yilgan) */
+  useEffect(() => {
+    if (!defaultOpen || detailUz !== null || !loadDetail) return;
+    let live = true;
+    loadDetail()
+      .then((loaded) => {
+        if (!live) return;
+        setText(loaded);
+        setStatus("idle");
+      })
+      .catch(() => {
+        if (live) setStatus("failed");
+      });
+    return () => {
+      live = false;
+    };
+    // Faqat o'rnatilganda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    if (next && text === null && loadDetail && status !== "loading") {
-      setStatus("loading");
-      loadDetail()
-        .then((loaded) => {
-          setText(loaded);
-          setStatus("idle");
-        })
-        .catch(() => setStatus("failed"));
-    }
+    if (next && text === null && status !== "loading") load();
   };
 
   return (

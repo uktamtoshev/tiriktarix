@@ -10,6 +10,9 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
 
     List<QuizQuestion> findByEraId(Long eraId);
 
+    /** Mikro-dars (B71): dars kartochkalariga tayangan savollar. */
+    List<QuizQuestion> findByFactCardIdIn(java.util.Collection<Long> factCardIds);
+
     // ===== Boshqaruv paneli =====
 
     List<QuizQuestion> findAllByOrderByIdAsc();

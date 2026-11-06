@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  classAverage, ClassPupil, ClassReport, fmtDate, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, pupilName, pupilsCsv,
+  addManyToNextLesson, classAverage, ClassPupil, ClassReport, createQuestionsAssignment, dueInDays, fmtDate, inLang,
+  isIdle, Period, PERIOD_LABEL, PERIODS, pickedQuestionIds, pupilName, pupilsCsv, questionsCsv, questionText,
   rankPupils, ruPlural, teacherApi, xpFor,
 } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
@@ -14,6 +15,9 @@ import PupilCards from "@/components/teacher/PupilCards";
 import FirstVisitTips from "@/components/teacher/FirstVisitTips";
 import ClassInvite from "@/components/teacher/ClassInvite";
 import Assignments from "@/components/teacher/Assignments";
+import GradeTable from "@/components/teacher/GradeTable";
+import QuestionBars from "@/components/teacher/QuestionBars";
+import { buildRows, DEFAULT_THRESHOLDS, PupilScore, topicScores } from "@/lib/grades";
 import { markStep } from "@/lib/teacherOnboarding";
 
 type Sort = "week" | "xp" | "avg" | "name";
@@ -76,6 +80,25 @@ const TXT = {
     weekPill: (q: number, c: number) => `${q} test · ${c} suhbat`,
     remove: "Chiqarish",
     confirmRemove: (name: string) => `${name} ni sinfdan chiqarasizmi? Progressi saqlanadi.`,
+    journal: "Jurnal",
+    journalAvg: "Jurnal (o'rtacha)",
+    journalAvgTitle: "o'rtacha natija",
+    journalHide: "Jurnalni yopish",
+    hardest: "Eng qiyin savollar",
+    hardestHint: (days: number) => `Xato ulushi bo'yicha, ${days} kun`,
+    periodLabel: "Davr",
+    periods: (n: number) => `${n} kun`,
+    hardHead: ["Savol", "Xato %", "Urinishlar", "Taqsimot", ""],
+    tooFew: "Hali yetarli javob yo'q (kamida 3 urinish)",
+    makeAssignment: "Shu savollardan topshiriq",
+    creating: "Yaratilmoqda…",
+    createFailed: "Topshiriq yaratilmadi. Qayta urinib ko'ring.",
+    addNext: "Keyingi darsga qo'shish",
+    added: "Qo'shildi ✔",
+    csvQuestions: "CSV",
+    pickHint: (n: number) => `Tanlangan: ${n}. Tanlamasangiz — xatosi 40 % dan yuqori savollar olinadi.`,
+    pickRow: (q: string) => `Tanlash: ${q}`,
+    attemptsOf: (a: number, p: number) => `${a} (${p} o'quvchi)`,
   },
   ru: {
     loading: "Загрузка…",
@@ -126,8 +149,37 @@ const TXT = {
     weekPill: (q: number, c: number) => `${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")}`,
     remove: "Исключить",
     confirmRemove: (name: string) => `Исключить ${name} из класса? Прогресс сохранится.`,
+    journal: "Журнал",
+    journalAvg: "Журнал (средний)",
+    journalAvgTitle: "средний результат",
+    journalHide: "Скрыть журнал",
+    hardest: "Самые трудные вопросы",
+    hardestHint: (days: number) => `По доле ошибок, ${days} ${ruPlural(days, "день", "дня", "дней")}`,
+    periodLabel: "Период",
+    periods: (n: number) => `${n} ${ruPlural(n, "день", "дня", "дней")}`,
+    hardHead: ["Вопрос", "Ошибок %", "Попытки", "Распределение", ""],
+    tooFew: "Пока мало ответов (минимум 3 попытки)",
+    makeAssignment: "Задание из этих вопросов",
+    creating: "Создаём…",
+    createFailed: "Не удалось создать задание. Попробуйте ещё раз.",
+    addNext: "В следующий урок",
+    added: "Добавлено ✔",
+    csvQuestions: "CSV",
+    pickHint: (n: number) => `Выбрано: ${n}. Если ничего не выбрано — берутся вопросы с долей ошибок выше 40 %.`,
+    pickRow: (q: string) => `Выбрать: ${q}`,
+    attemptsOf: (a: number, p: number) => `${a} (${p} ${ruPlural(p, "ученик", "ученика", "учеников")})`,
   },
 };
+
+/** Davr tugmalari (B57): serverdagi QuestionReport.DAYS bilan bir xil. */
+const HARD_DAYS = [7, 30, 90] as const;
+
+/** «#topshiriq-12» — shu topshiriq tafsiloti ochiladi (o'quvchi sahifasidan o'tish). */
+function assignmentFromHash(): number | null {
+  if (typeof window === "undefined") return null;
+  const m = /^#topshiriq-(\d+)$/.exec(window.location.hash);
+  return m ? Number(m[1]) : null;
+}
 
 /** Natija ulushi uchun yorliq rangi: 50 % dan past — ogohlantirish, 75 % dan yuqori — yaxshi. */
 function scoreTone(pct: number | null): "ok" | "warn" | "dust" {
@@ -157,20 +209,51 @@ export default function SinfPage() {
   /** Kartochkalar — sinfni «yuzidan» ko'rish (ClassDojo uslubi); jadval — raqamlar bilan ishlash. */
   const [view, setView] = useState<View>("cards");
   /** «Hisobot» — odatdagi sahifa; «Topshiriqlar» — muddatli topshiriqlar (B27). */
-  const [tab, setTab] = useState<Tab>("report");
+  // B55: «Diqqat talab» havolasi #topshiriqlar bilan kelsa — shu yorliq ochiladi
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && (window.location.hash === "#topshiriqlar" || assignmentFromHash() !== null)
+      ? "assignments"
+      : "report",
+  );
+  /** B57: yaratilgan «savollar ro'yxati» topshirig'i — «Topshiriqlar» yorlig'i uni darrov ochadi. */
+  const [openAssignment, setOpenAssignment] = useState<number | null>(assignmentFromHash);
+  /** B57: «Eng qiyin savollar» davri (kun), tanlangan savollar va holatlar. */
+  const [days, setDays] = useState<number>(30);
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
+  const [addedNext, setAddedNext] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  /** B79: qaysi mavzuning jurnal jadvali ochiq (scope) va butun sinf «o'rtacha» jadvali. */
+  const [journalTopic, setJournalTopic] = useState<string | null>(null);
+  const [journalAvg, setJournalAvg] = useState(false);
 
+  /** So'rovlar tartibi: davr tugmalari tez bosilganda eski javob yangisini bosib ketmasin. */
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
-    teacherApi<ClassReport>(`/api/teacher/classes/${id}`)
+    const seq = ++loadSeq.current;
+    teacherApi<ClassReport>(`/api/teacher/classes/${id}?days=${days}`)
       .then((r) => {
+        if (seq !== loadSeq.current) return;
         setReport(r);
         setError(null);
       })
-      .catch((e: Error) => setError(e.message));
-  }, [id]);
+      .catch((e: Error) => {
+        if (seq === loadSeq.current) setError(e.message);
+      });
+  }, [id, days]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // B55: #oquvchilar kabi langarga hisobot yuklangach suramiz (karta undan oldin yo'q edi)
+  const anchored = useRef(false);
+  useEffect(() => {
+    if (!report || anchored.current) return;
+    anchored.current = true;
+    const hash = window.location.hash.slice(1);
+    if (hash) document.getElementById(hash)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [report]);
 
   // Hisobot ochildi va sinfda o'quvchi bor — cheklistning 4-qadami (B81)
   useEffect(() => {
@@ -203,6 +286,57 @@ export default function SinfPage() {
   const avg = classAverage(all);
   const quizzesWeek = all.reduce((n, p) => n + p.quizzesWeek, 0);
   const chatsWeek = all.reduce((n, p) => n + p.chatsWeek, 0);
+
+  /** Butun sinf: o'quvchining umumiy o'rtacha foizi bo'yicha jurnal qatorlari. */
+  const avgRows = useMemo(() => {
+    const scores = new Map<number, PupilScore>(all.map((p) => [p.profileId, p.avgScorePct === null ? null : { pct: p.avgScorePct }]));
+    return buildRows(all, scores, DEFAULT_THRESHOLDS);
+  }, [all]);
+
+  const hardest = useMemo(() => report?.hardestQuestions ?? [], [report]);
+  const togglePicked = (qid: number) => {
+    setAddedNext(false);
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(qid)) next.add(qid);
+      return next;
+    });
+  };
+  const changeDays = (n: number) => {
+    setDays(n);
+    setPicked(new Set());
+    setAddedNext(false);
+  };
+  const addToNextLesson = () => {
+    addManyToNextLesson(pickedQuestionIds(hardest, picked));
+    setAddedNext(true);
+  };
+  const makeAssignment = async () => {
+    const ids = pickedQuestionIds(hardest, picked);
+    if (ids.length === 0 || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createQuestionsAssignment(id, { questionIds: ids, dueAt: dueInDays(7) });
+      setOpenAssignment(created.id);
+      setTab("assignments");
+      document.getElementById("sinf-bolimlar")?.scrollIntoView?.({ block: "start" });
+    } catch (e) {
+      setCreateError(e instanceof Error && e.message ? e.message : t.createFailed);
+    } finally {
+      setCreating(false);
+    }
+  };
+  const exportQuestionsCsv = () => {
+    if (!report) return;
+    const blob = new Blob([questionsCsv(hardest, lang)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `savollar-${report.classroom.nameUz.replace(/[^\p{L}\p{N}-]+/gu, "_")}-${days}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const exportCsv = () => {
     if (!report) return;
@@ -240,7 +374,7 @@ export default function SinfPage() {
 
           <FirstVisitTips />
 
-          <div role="group" aria-label={t.tabsLabel} className="inline-flex overflow-hidden rounded-sm border border-zar/30">
+          <div id="sinf-bolimlar" role="group" aria-label={t.tabsLabel} className="inline-flex scroll-mt-24 overflow-hidden rounded-sm border border-zar/30">
             {([["report", t.tabReport], ["assignments", t.tabAssignments]] as [Tab, string][]).map(([v, label]) => (
               <button
                 key={v}
@@ -255,7 +389,7 @@ export default function SinfPage() {
             ))}
           </div>
 
-          {tab === "assignments" && <Assignments classroomId={id} pupils={report.pupils} />}
+          {tab === "assignments" && <Assignments classroomId={id} pupils={report.pupils} initialOpenId={openAssignment} />}
 
           {tab === "report" && (
           <>
@@ -351,10 +485,14 @@ export default function SinfPage() {
               </div>
 
               {/* ===================== Mavzular ===================== */}
+              <div id="mavzular" className="scroll-mt-24">
               <AdminCard title={t.topics} action={<span className="text-[11px] text-dust">{t.topicsHint}</span>}>
                 {report.topics.length === 0 ? <Empty>{t.noQuizzes}</Empty> : (
-                  <Table head={t.topicsHead}>
-                    {report.topics.map((topic) => (
+                  <Table head={[...t.topicsHead, ""]}>
+                    {report.topics.map((topic) => {
+                      const scores = topicScores(topic);
+                      const open = scores !== null && journalTopic === topic.scope;
+                      return [
                       <Row key={topic.scope}>
                         <Cell className="font-semibold">{inLang(topic.labelRu, topic.label, lang)}</Cell>
                         <Cell className="text-dust">{topic.attempts}</Cell>
@@ -367,13 +505,98 @@ export default function SinfPage() {
                             <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
                           </div>
                         </Cell>
-                      </Row>
-                    ))}
+                        <Cell className="text-right">
+                          {scores && (
+                            <AdminButton
+                              size="sm"
+                              className="min-h-[44px]"
+                              variant={open ? "zar" : undefined}
+                              aria-expanded={open}
+                              aria-label={`${t.journal}: ${inLang(topic.labelRu, topic.label, lang)}`}
+                              onClick={() => setJournalTopic(open ? null : topic.scope)}
+                            >
+                              {t.journal}
+                            </AdminButton>
+                          )}
+                        </Cell>
+                      </Row>,
+                      open && scores && (
+                        <tr key={`${topic.scope}:journal`}>
+                          <td colSpan={5} className="px-0 py-3">
+                            <GradeTable
+                              key={topic.scope}
+                              rows={buildRows(all, scores, DEFAULT_THRESHOLDS)}
+                              transferKey={`topic:${id}:${topic.scope}`}
+                              title={inLang(topic.labelRu, topic.label, lang)}
+                            />
+                          </td>
+                        </tr>
+                      ),
+                      ];
+                    })}
                   </Table>
                 )}
               </AdminCard>
+              </div>
+
+              {/* ===================== Eng qiyin savollar (B57) ===================== */}
+              <div id="savollar" className="scroll-mt-24">
+              <AdminCard
+                title={t.hardest}
+                action={
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.periodLabel}>
+                    <span className="text-[11px] text-dust">{t.hardestHint(days)}</span>
+                    {HARD_DAYS.map((n) => (
+                      <AdminButton key={n} size="sm" className="min-h-[44px]" variant={days === n ? "zar" : undefined} aria-pressed={days === n} onClick={() => changeDays(n)}>
+                        {t.periods(n)}
+                      </AdminButton>
+                    ))}
+                  </div>
+                }
+              >
+                {hardest.length === 0 ? <Empty>{t.tooFew}</Empty> : (
+                  <>
+                    <Table head={t.hardHead}>
+                      {hardest.map((q) => (
+                        <Row key={q.questionId}>
+                          <Cell className="max-w-xs font-semibold">
+                            <span className="block text-marble">{questionText(q, lang)}</span>
+                            {q.scopeLabel && <span className="mt-0.5 block text-[11px] font-normal text-dust">{inLang(q.scopeLabelRu, q.scopeLabel, lang)}</span>}
+                          </Cell>
+                          <Cell><Pill tone={q.wrongPct >= 50 ? "warn" : "dust"}>{q.wrongPct} %</Pill></Cell>
+                          <Cell className="text-dust">{t.attemptsOf(q.attempts, q.pupils)}</Cell>
+                          <Cell><QuestionBars stat={q} lang={lang} /></Cell>
+                          <Cell className="text-right">
+                            <label className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center">
+                              <input
+                                type="checkbox"
+                                className="h-5 w-5 accent-[#c8a247]"
+                                checked={picked.has(q.questionId)}
+                                onChange={() => togglePicked(q.questionId)}
+                                aria-label={t.pickRow(questionText(q, lang))}
+                              />
+                            </label>
+                          </Cell>
+                        </Row>
+                      ))}
+                    </Table>
+                    <p className="mt-3 text-[11px] text-dust">{t.pickHint(picked.size)}</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <AdminButton variant="zar" className="min-h-[44px]" disabled={creating || pickedQuestionIds(hardest, picked).length === 0} onClick={makeAssignment}>
+                        {creating ? t.creating : t.makeAssignment}
+                      </AdminButton>
+                      <AdminButton className="min-h-[44px]" disabled={pickedQuestionIds(hardest, picked).length === 0} onClick={addToNextLesson}>{t.addNext}</AdminButton>
+                      {addedNext && <Pill tone="ok">{t.added}</Pill>}
+                      <AdminButton className="min-h-[44px]" onClick={exportQuestionsCsv}>{t.csvQuestions}</AdminButton>
+                    </div>
+                    {createError && <div className="mt-3"><Notice>{createError}</Notice></div>}
+                  </>
+                )}
+              </AdminCard>
+              </div>
 
               {/* ===================== O'quvchilar: kartochkalar / jadval ===================== */}
+              <div id="oquvchilar" className="scroll-mt-24">
               <AdminCard
                 title={t.pupils}
                 action={
@@ -412,8 +635,16 @@ export default function SinfPage() {
                   {t.sorts.map(([s, label]) => (
                     <AdminButton key={s} size="sm" variant={sort === s ? "zar" : undefined} onClick={() => setSort(s)} aria-pressed={sort === s}>{label}</AdminButton>
                   ))}
+                  <AdminButton size="sm" className="min-h-[44px]" variant={journalAvg ? "zar" : undefined} aria-pressed={journalAvg} onClick={() => setJournalAvg((v) => !v)}>
+                    {journalAvg ? t.journalHide : t.journalAvg}
+                  </AdminButton>
                   <span className="ml-auto text-[11px] text-dust">{t.clickName}</span>
                 </div>
+                {journalAvg && (
+                  <div className="mb-4">
+                    <GradeTable rows={avgRows} transferKey={`avg:${id}`} title={`${report.classroom.nameUz} · ${t.journalAvgTitle}`} />
+                  </div>
+                )}
                 {pupils.length === 0 ? <Empty>{t.notFound}</Empty> : (
                   <Table head={t.tableHead}>
                     {pupils.map((p) => {
@@ -445,6 +676,7 @@ export default function SinfPage() {
                 </>
                 )}
               </AdminCard>
+              </div>
             </>
           )}
           </>

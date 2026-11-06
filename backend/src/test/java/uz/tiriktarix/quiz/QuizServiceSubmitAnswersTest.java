@@ -102,7 +102,7 @@ class QuizServiceSubmitAnswersTest {
         question(2L);
         question(3L);
 
-        service.submit("client-7", "era:temuriylar", Difficulty.HARD, List.of(
+        service.submit("client-7", "era:temuriylar", Difficulty.MEDIUM, List.of(
                 new AnswerItem(1L, 1, null),
                 new AnswerItem(2L, 0, null),
                 new AnswerItem(3L, 1, Boolean.TRUE)));
@@ -112,7 +112,7 @@ class QuizServiceSubmitAnswersTest {
         for (QuizAnswer row : rows) {
             assertEquals(RESULT_ID, row.getResultId());
             assertEquals(PROFILE_ID, row.getProfileId());
-            assertEquals("era:temuriylar:hard", row.getScope());
+            assertEquals("era:temuriylar:medium", row.getScope());
             assertEquals(QuizAnswer.SOURCE_QUIZ, row.getSource());
         }
         assertEquals(1L, rows.get(0).getQuestionId());

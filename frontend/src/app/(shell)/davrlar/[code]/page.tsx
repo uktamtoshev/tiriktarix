@@ -12,11 +12,12 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { api, Era } from "@/lib/api";
+import { api, Era, rememberLastEra } from "@/lib/api";
 import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import { useLang, useT } from "@/lib/lang";
 import { countryQuery, useCountry } from "@/lib/country";
@@ -31,6 +32,9 @@ const TXT = {
     empty: "Развёрнутый текст для этой эпохи ещё не собран.",
     sources: "Использованная литература",
     unverified: "Текст проходит проверку методиста.",
+    microOverline: "3 минуты",
+    microTitle: "Короткий урок: 5 карточек и 3 вопроса",
+    microStart: "Начать микро-урок",
   },
   uz: {
     loading: "Yuklanmoqda…",
@@ -40,6 +44,9 @@ const TXT = {
     empty: "Bu davr uchun kengaytirilgan matn hali yig'ilmagan.",
     sources: "Foydalanilgan adabiyotlar",
     unverified: "Matn metodist tekshiruvidan o'tmoqda.",
+    microOverline: "3 daqiqa",
+    microTitle: "Qisqa dars: 5 karta va 3 savol",
+    microStart: "Mikro-dars boshlash",
   },
   uk: {
     loading: "Завантаження…",
@@ -49,6 +56,9 @@ const TXT = {
     empty: "Розгорнутий текст для цієї епохи ще не зібрано.",
     sources: "Використана література",
     unverified: "Текст проходить перевірку методиста.",
+    microOverline: "3 хвилини",
+    microTitle: "Короткий урок: 5 карток і 3 питання",
+    microStart: "Почати мікро-урок",
   },
 };
 
@@ -79,6 +89,11 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   const [eras, setEras] = useState<Era[] | null>(null);
   // Fon: shu davrning manzarasi (lib/backdrop.tsx)
   useBackdropEra(code);
+
+  // «Bugun» blokidagi Mikro-dars shu davrga olib boradi
+  useEffect(() => {
+    rememberLastEra(code);
+  }, [code]);
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -143,6 +158,23 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-dust">
           {eraDescription(era, lang)}
         </p>
+      </Panel>
+
+      <Panel corners className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-[12rem] flex-1">
+          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+            {t.microOverline}
+          </p>
+          <p className="mt-1.5 text-sm font-semibold text-parchment sm:text-base">{t.microTitle}</p>
+        </div>
+        <ButtonLink
+          href={`/mikro-dars/era/${encodeURIComponent(era.code)}`}
+          variant="zar"
+          size="md"
+          className="min-h-[44px]"
+        >
+          {t.microStart}
+        </ButtonLink>
       </Panel>
 
       <SectionTitle overline={t.overline} title={eraName(era, lang)} />

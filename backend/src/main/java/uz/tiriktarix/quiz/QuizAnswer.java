@@ -53,7 +53,7 @@ public class QuizAnswer {
 
     private boolean correct;
 
-    /** Hozircha doim false — maydon B22 (maslahat) uchun oldindan ochilgan. */
+    /** Shu savolda maslahat ishlatilgan (B22): XP yarim bo'ladi, o'qituvchi hisobotida ko'rinadi. */
     private boolean hintUsed;
 
     private OffsetDateTime answeredAt;

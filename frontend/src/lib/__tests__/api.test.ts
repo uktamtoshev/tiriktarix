@@ -201,3 +201,53 @@ describe("apiErrorText()", () => {
     expect(apiErrorText("http", "uz", 418)).toBe("Nimadir buzildi (418). Qayta urinib ko'r.");
   });
 });
+
+describe("fetchTodo()", () => {
+  const BOARD = { assigned: [], overdue: [], done: [], riddle: null, streak: {}, now: "2026-11-06T10:00:00+05:00" };
+
+  it("bir vaqtdagi chaqiruvlar (shapka, «Bugun», sahifa) bitta so'rovni baham ko'radi", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => BOARD, text: async () => JSON.stringify(BOARD) });
+    vi.stubGlobal("fetch", fetchMock);
+    const { fetchTodo } = await load("uz");
+    const [a, b, c] = await Promise.all([fetchTodo(), fetchTodo(), fetchTodo()]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+  });
+
+  it("xato keshda qolmaydi: keyingi chaqiruv qayta so'raydi", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ ok: true, status: 200, json: async () => BOARD, text: async () => JSON.stringify(BOARD) });
+    vi.stubGlobal("fetch", fetchMock);
+    const { fetchTodo } = await load("uz");
+    await expect(fetchTodo()).rejects.toBeDefined();
+    await expect(fetchTodo()).resolves.toMatchObject({ assigned: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("fresh=true tugagan javobni emas, faqat yo'ldagi so'rovni baham ko'radi", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => BOARD, text: async () => JSON.stringify(BOARD) });
+    vi.stubGlobal("fetch", fetchMock);
+    const { fetchTodo } = await load("uz");
+    const first = fetchTodo(true);
+    const second = fetchTodo(true); // yo'lda — birinchisiga qo'shiladi
+    await Promise.all([first, second]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await fetchTodo(true); // tugagan, voqeadan keyin — yangi so'rov
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await fetchTodo(); // fresh emas, 4 soniya ichida — keshdan
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("resetTodoCache() dan keyin yangi so'rov ketadi", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => BOARD, text: async () => JSON.stringify(BOARD) });
+    vi.stubGlobal("fetch", fetchMock);
+    const { fetchTodo, resetTodoCache } = await load("uz");
+    await fetchTodo();
+    resetTodoCache();
+    await fetchTodo();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

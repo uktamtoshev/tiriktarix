@@ -4,23 +4,30 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.config.AppProperties;
+import uz.tiriktarix.common.TextNormalizer;
 import uz.tiriktarix.era.EraRepository;
+import uz.tiriktarix.factcard.FactCard;
+import uz.tiriktarix.factcard.FactCardRepository;
 import uz.tiriktarix.film.Film;
 import uz.tiriktarix.film.FilmRepository;
 import uz.tiriktarix.film.FilmRules;
 import uz.tiriktarix.film.FilmWatchService;
 import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.lesson.LessonService;
+import uz.tiriktarix.notification.NotificationService;
 import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.ProfileService;
@@ -90,9 +97,31 @@ public class QuizService {
         }
     }
 
+    /**
+     * Bitta javobning tahlili. B22: izoh bo'sh bo'lsa mijoz {@code factUz/factRu}
+     * (fakt kartochkasi matni) ni ko'rsatadi; {@code factCardId} va {@code heroSlug}
+     * «Kartani o'qish» / «Ajdoddan so'rash» havolalari uchun (yo'q bo'lsa null);
+     * {@code hintUsed} — shu savolda maslahat ishlatilgan.
+     */
     public record AnswerReview(Long questionId, int chosenIndex, int correctIndex,
                                boolean correct, String explanationUz,
-                               String explanationRu) {
+                               String explanationRu, Long factCardId,
+                               String factUz, String factRu, String heroSlug,
+                               String heroNameUz, String heroNameRu, boolean hintUsed) {
+
+        /** Kartochka, qahramon va maslahatsiz qisqa shakl (eski chaqiruvlar va testlar uchun). */
+        public AnswerReview(Long questionId, int chosenIndex, int correctIndex,
+                            boolean correct, String explanationUz, String explanationRu) {
+            this(questionId, chosenIndex, correctIndex, correct, explanationUz, explanationRu,
+                    null, null, null, null, null, null, false);
+        }
+    }
+
+    /**
+     * Savolga maslahat (B22): fakt kartochkasining birinchi mos jumlasi.
+     * {@code hintRu} — ruscha matn yo'q bo'lsa null (mijoz o'zbekchasini ko'rsatadi).
+     */
+    public record HintDto(Long questionId, String hintUz, String hintRu, Long factCardId) {
     }
 
     /**
@@ -141,6 +170,20 @@ public class QuizService {
 
         record FilmScope(Film film) implements Scope {
         }
+
+        /**
+         * Mikro-dars (B71): {@code lesson:{kind}:{key}:{index}}. {@code inner} — dars
+         * mavzusi (davr yoki qahramon), {@code topic} — «era:temuriylar» ko'rinishida.
+         */
+        record LessonScope(Scope inner, String topic, int index) implements Scope {
+        }
+
+        /**
+         * O'qituvchi topshirig'i «Xatolar ustida ish» (QUESTIONS): faqat o'qituvchi tanlagan
+         * aniq savollar. XP yo'q — bonus topshiriq bajarilganda alohida beriladi.
+         */
+        record AssignmentScope(Long assignmentId, Set<Long> questionIds) implements Scope {
+        }
     }
 
     private final QuizQuestionRepository questionRepository;
@@ -154,7 +197,28 @@ public class QuizService {
     private final AvatarService avatarService;
     private final AppProperties properties;
     private final ReviewService reviewService;
+    private final FactCardRepository factCardRepository;
+    /** Qo'ng'iroqcha (B29): yangi yutuq haqida xabar. null bo'lsa (eski sinovlar) xabar yozilmaydi. */
+    private final NotificationService notifications;
 
+    /** Kartochkasiz shakl: faqat testlar uchun (B22 gacha yozilgan sinovlar shuni chaqiradi). */
+    QuizService(QuizQuestionRepository questionRepository,
+                QuizResultRepository resultRepository,
+                QuizAnswerRepository answerRepository,
+                HeroRepository heroRepository,
+                EraRepository eraRepository,
+                FilmRepository filmRepository,
+                FilmWatchService filmWatchService,
+                ProfileService profileService,
+                AvatarService avatarService,
+                AppProperties properties,
+                ReviewService reviewService) {
+        this(questionRepository, resultRepository, answerRepository, heroRepository, eraRepository,
+                filmRepository, filmWatchService, profileService, avatarService, properties,
+                reviewService, null);
+    }
+
+    /** Qo'ng'iroqchasiz to'liq shakl (B22 sinovlari shuni chaqiradi). */
     public QuizService(QuizQuestionRepository questionRepository,
                        QuizResultRepository resultRepository,
                        QuizAnswerRepository answerRepository,
@@ -165,7 +229,28 @@ public class QuizService {
                        ProfileService profileService,
                        AvatarService avatarService,
                        AppProperties properties,
-                       ReviewService reviewService) {
+                       ReviewService reviewService,
+                       FactCardRepository factCardRepository) {
+        this(questionRepository, resultRepository, answerRepository, heroRepository, eraRepository,
+                filmRepository, filmWatchService, profileService, avatarService, properties,
+                reviewService, factCardRepository, null);
+    }
+
+    @Autowired
+    public QuizService(QuizQuestionRepository questionRepository,
+                       QuizResultRepository resultRepository,
+                       QuizAnswerRepository answerRepository,
+                       HeroRepository heroRepository,
+                       EraRepository eraRepository,
+                       FilmRepository filmRepository,
+                       FilmWatchService filmWatchService,
+                       ProfileService profileService,
+                       AvatarService avatarService,
+                       AppProperties properties,
+                       ReviewService reviewService,
+                       FactCardRepository factCardRepository,
+                       NotificationService notifications) {
+        this.notifications = notifications;
         this.questionRepository = questionRepository;
         this.resultRepository = resultRepository;
         this.answerRepository = answerRepository;
@@ -177,6 +262,7 @@ public class QuizService {
         this.avatarService = avatarService;
         this.properties = properties;
         this.reviewService = reviewService;
+        this.factCardRepository = factCardRepository;
     }
 
     /**
@@ -288,6 +374,12 @@ public class QuizService {
         if (target instanceof Scope.FilmScope film) {
             return filmPool(film.film());
         }
+        if (target instanceof Scope.LessonScope lesson) {
+            return poolOf(lesson.inner());
+        }
+        if (target instanceof Scope.AssignmentScope a) {
+            return questionRepository.findAllById(a.questionIds());
+        }
         // Scope.Riddle — butun bank
         return questionRepository.findAllByOrderByIdAsc();
     }
@@ -333,21 +425,141 @@ public class QuizService {
     }
 
     /**
-     * Bitta savolni darhol tekshirish — «savolma-savol» rejimi (film testi).
-     * XP bermaydi va natija yozmaydi: yakuniy hisob baribir submit orqali o'tadi.
+     * Bitta savolni darhol tekshirish — «savolma-savol» rejimi (film testi va
+     * davr/qahramon testlari). XP bermaydi va natija yozmaydi: yakuniy hisob
+     * baribir submit orqali o'tadi.
      */
     public AnswerReview check(Long questionId, int chosenIndex) {
+        return check(questionId, chosenIndex, false);
+    }
+
+    /** {@code hintUsed} — mijoz shu savolda maslahat ochgan (faqat qaytarib beriladi). */
+    public AnswerReview check(Long questionId, int chosenIndex, boolean hintUsed) {
         QuizQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Savol topilmadi: " + questionId));
-        boolean correct = question.getCorrectIndex() == chosenIndex;
+        return review(question, chosenIndex, hintUsed);
+    }
+
+    /**
+     * Javob tahlili: to'g'ri/noto'g'ri, izoh, tasdiqlangan kartochka matni (izoh
+     * bo'sh bo'lsa zaxira) va qahramon havolasi. Kartochka faqat {@code verified}
+     * bo'lsa beriladi — kutubxonada ham faqat tasdiqlangani ko'rinadi.
+     */
+    private AnswerReview review(QuizQuestion question, int chosenIndex, boolean hintUsed) {
+        FactCard card = verifiedCard(question);
+        var hero = question.getHeroId() == null || heroRepository == null
+                ? null : heroRepository.findById(question.getHeroId()).orElse(null);
         return new AnswerReview(question.getId(), chosenIndex, question.getCorrectIndex(),
-                correct, question.getExplanationUz(), question.getExplanationRu());
+                question.getCorrectIndex() == chosenIndex,
+                question.getExplanationUz(), question.getExplanationRu(),
+                card == null ? null : card.getId(),
+                card == null ? null : card.getFactUz(),
+                card == null ? null : card.getFactRu(),
+                hero == null ? null : hero.getSlug(),
+                hero == null ? null : hero.getNameUz(),
+                hero == null ? null : hero.getNameRu(),
+                hintUsed);
+    }
+
+    /** Savolning tasdiqlangan fakt kartochkasi; bog'lanmagan yoki tasdiqlanmagan bo'lsa null. */
+    private FactCard verifiedCard(QuizQuestion question) {
+        if (factCardRepository == null || question.getFactCardId() == null) {
+            return null;
+        }
+        return factCardRepository.findById(question.getFactCardId())
+                .filter(FactCard::isVerified)
+                .orElse(null);
+    }
+
+    // ============================ Maslahat (B22) ============================
+
+    /**
+     * Savolga maslahat: kartochkaning birinchi jumlasi, unda to'g'ri javob
+     * bo'lmasa. Kartochkasiz savolga maslahat yo'q — 404.
+     */
+    @Transactional(readOnly = true)
+    public HintDto hint(Long questionId) {
+        QuizQuestion question = questionRepository.findById(questionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Savol topilmadi"));
+        FactCard card = verifiedCard(question);
+        String hintUz = card == null ? null
+                : safeHint(card.getFactUz(), optionAt(question.getOptions(), question.getCorrectIndex()),
+                        card.getTopicUz());
+        if (hintUz == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bu savolga maslahat yo'q");
+        }
+        String hintRu = card.getFactRu() == null || card.getFactRu().isBlank() ? null
+                : safeHint(card.getFactRu(), optionAt(question.getOptionsRu(), question.getCorrectIndex()),
+                        card.getTopicRu() != null ? card.getTopicRu() : card.getTopicUz());
+        return new HintDto(question.getId(), hintUz, hintRu, card.getId());
+    }
+
+    private static String optionAt(List<String> options, int index) {
+        return options != null && index >= 0 && index < options.size() ? options.get(index) : null;
+    }
+
+    /**
+     * Maslahat matni: faktning birinchi jumlasi; unda to'g'ri variant matni bo'lsa —
+     * ikkinchisi; ikkalasida ham bo'lsa (yoki matn bo'sh bo'lsa) — kartochka mavzusi.
+     * Taqqoslash {@link TextNormalizer} bilan, harf registriga bog'liq emas; bo'sh
+     * to'g'ri variant hech narsani yashirmaydi.
+     */
+    static String safeHint(String fact, String correctOption, String topic) {
+        String answer = TextNormalizer.normalize(correctOption);
+        if (fact != null && !fact.isBlank()) {
+            String[] sentences = fact.trim().split("(?<=[.!?])\\s+");
+            for (int i = 0; i < Math.min(2, sentences.length); i++) {
+                String sentence = sentences[i].trim();
+                if (sentence.isEmpty()) {
+                    continue;
+                }
+                if (answer.isEmpty() || !TextNormalizer.normalize(sentence).contains(answer)) {
+                    return sentence;
+                }
+            }
+        }
+        return topic == null || topic.isBlank() ? null : topic;
     }
 
     @Transactional
     public SubmitResult submit(String clientId, String scope, Difficulty difficulty,
                                List<AnswerItem> answers) {
+        checkAnswers(difficulty, answers);
+        Scope target = resolveScope(scope);
+        // Kunlik topishmoq — bitta savol; undan ko'p javob bank bo'ylab XP yig'ish yo'li bo'lardi
+        if (target instanceof Scope.Riddle && answers.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topishmoqda bitta savol bor");
+        }
+        // Mikro-dars: savollar soni dars hajmidan oshmasin (aks holda butun davr pulidan XP yig'ilardi)
+        if (target instanceof Scope.LessonScope && answers.size() > lessonQuestionLimit()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Darsda " + lessonQuestionLimit() + " tadan ko'p savol bo'lmaydi");
+        }
+        return submitResolved(clientId, scope, target, difficulty, answers);
+    }
+
+    /**
+     * Topshiriq savollariga javoblar (B57): savollar ro'yxatini chaqiruvchi (AssignmentService)
+     * tekshirib beradi. Javoblar quiz_answers ga yoziladi — topshiriq shundan hisoblanadi.
+     * XP yo'q: bonus topshiriq bajarilganda alohida beriladi.
+     */
+    @Transactional
+    public SubmitResult submitAssignment(String clientId, Long assignmentId, Collection<Long> questionIds,
+                                         List<AnswerItem> answers) {
+        checkAnswers(Difficulty.EASY, answers);
+        Scope target = new Scope.AssignmentScope(assignmentId, Set.copyOf(questionIds));
+        return submitResolved(clientId, "assignment:" + assignmentId, target, Difficulty.EASY, answers);
+    }
+
+    /** Bir darsdagi savollar soni (sozlama; 0 bo'lsa standart). */
+    private int lessonQuestionLimit() {
+        int configured = properties.quiz().lessonQuestions();
+        return configured <= 0 ? AppProperties.Quiz.DEFAULT_LESSON_QUESTIONS : configured;
+    }
+
+    /** Javoblar ro'yxati umumiy tekshiruvi: bo'sh emas, chegarada, takrorsiz, qiyin rejimda maslahatsiz. */
+    private void checkAnswers(Difficulty difficulty, List<AnswerItem> answers) {
         if (answers == null || answers.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Javoblar bo'sh");
         }
@@ -363,15 +575,20 @@ public class QuizService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Savol takrorlangan yoki bo'sh");
             }
         }
-        Scope target = resolveScope(scope);
-        // Kunlik topishmoq — bitta savol; undan ko'p javob bank bo'ylab XP yig'ish yo'li bo'lardi
-        if (target instanceof Scope.Riddle && answers.size() > 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Topishmoqda bitta savol bor");
+        // Qiyin rejimda maslahat yo'q: mijoz yashirgan bo'lsa ham serverda tekshiramiz (B22)
+        if (difficulty == Difficulty.HARD
+                && answers.stream().anyMatch(a -> Boolean.TRUE.equals(a.hintUsed()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Qiyin rejimda maslahat yo'q");
         }
+    }
+
+    /** Sinov natijasini hisoblab yozadi: {@code target} allaqachon aniqlangan va tekshirilgan. */
+    private SubmitResult submitResolved(String clientId, String scope, Scope target, Difficulty difficulty,
+                                        List<AnswerItem> answers) {
         List<AnswerReview> reviews = new ArrayList<>();
-        // reviews bilan parallel: shu javobda maslahat ishlatilganmi (B22 uchun)
-        List<Boolean> hints = new ArrayList<>();
         int score = 0;
+        // Maslahat bilan to'g'ri topilgan savollar soni: XP da yarim og'irlik (B22)
+        int hintedCorrect = 0;
         for (AnswerItem answer : answers) {
             QuizQuestion question = questionRepository.findById(answer.questionId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -382,17 +599,22 @@ public class QuizService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Savol bu sinovga tegishli emas: " + question.getId());
             }
-            boolean correct = question.getCorrectIndex() == answer.chosenIndex();
-            if (correct) {
+            boolean hinted = Boolean.TRUE.equals(answer.hintUsed());
+            AnswerReview review = review(question, answer.chosenIndex(), hinted);
+            if (review.correct()) {
                 score++;
+                if (hinted) {
+                    hintedCorrect++;
+                }
             }
-            reviews.add(new AnswerReview(question.getId(), answer.chosenIndex(),
-                    question.getCorrectIndex(), correct, question.getExplanationUz(),
-                    question.getExplanationRu()));
-            hints.add(Boolean.TRUE.equals(answer.hintUsed()));
+            reviews.add(review);
         }
 
         LearnerProfile before = profileService.getOrCreate(clientId);
+        // Mikro-dars manzili haqiqiy bo'lishi shart: aks holda har yangi indeks «birinchi urinish» bo'lib XP yig'ilardi
+        if (target instanceof Scope.LessonScope lesson) {
+            verifyLessonIndex(lesson, before.getId());
+        }
         // XP: birinchi urinish — to'liq band; avvalgi eng yaxshidan o'tilsa — bandning
         // yarmi; aks holda mashq (natija yoziladi, XP yo'q). Topishmoq — kuniga bir marta.
         List<QuizResult> previous = previousResults(before.getId(), scope, target);
@@ -401,7 +623,9 @@ public class QuizService {
         int pct = percent(score, answers.size());
         int bestStreak = bestStreak(reviews);
         int band;
-        boolean bonusAllowed = !(target instanceof Scope.Riddle);
+        // Seriya bonusi topishmoq va mikro-darsda yo'q (dars 3 savol — seriya baribir 0)
+        boolean bonusAllowed = !(target instanceof Scope.Riddle) && !(target instanceof Scope.LessonScope)
+                && !(target instanceof Scope.AssignmentScope);
         if (target instanceof Scope.FilmScope f) {
             // Film testi XP olish uchun film avval to'liq (halol) ko'rilgan bo'lishi kerak
             boolean watched = filmWatchService.hasCompletedWatch(before.getId(), f.film().getId());
@@ -409,8 +633,16 @@ public class QuizService {
             bonusAllowed = watched;
         } else {
             band = xpFor(target, difficulty, score, answers.size());
+            if (target instanceof Scope.EraScope || target instanceof Scope.HeroScope) {
+                band = hintAdjusted(band, score, hintedCorrect);
+            }
         }
-        XpOutcome outcome = xpOutcome(bestBefore, pct, band, earnedBefore);
+        XpOutcome outcome = target instanceof Scope.LessonScope
+                ? lessonOutcome(!previous.isEmpty(), band)
+                : xpOutcome(bestBefore, pct, band, earnedBefore);
+        if (target instanceof Scope.AssignmentScope) {
+            outcome = new XpOutcome(0, false, false);
+        }
         boolean firstAttempt = outcome.firstAttempt();
         boolean recordBeaten = outcome.recordBeaten();
         // Seriya bonusi faqat XP beriladigan urinishda (birinchi yoki rekord): aks holda
@@ -421,6 +653,8 @@ public class QuizService {
         // Jihoz ochilishini aniqlash uchun sinovdan oldingi to'liq holatni eslab qolamiz:
         // XP va seriyadan tashqari kvest ko'rsatkichlari ham (xatosiz testlar, ballar).
         var statsBefore = avatarService.statsOf(before);
+        // Yutuqlar (B29): sinovdan oldingi holat — keyin yangi olinganlari qo'ng'iroqchaga tushadi
+        var achievementsBefore = notifications == null ? null : notifications.earnedAchievements(before);
         LearnerProfile profile = profileService.recordActivity(clientId, xpEarned);
         // Yangi natija kvest ko'rsatkichlariga darhol qo'shilishi uchun flush qilamiz
         String stored = storedScope(scope, target, difficulty);
@@ -434,7 +668,7 @@ public class QuizService {
         for (int i = 0; i < reviews.size(); i++) {
             AnswerReview review = reviews.get(i);
             perQuestion.add(new QuizAnswer(result.getId(), profile.getId(), review.questionId(),
-                    stored, source, review.chosenIndex(), review.correct(), hints.get(i)));
+                    stored, source, review.chosenIndex(), review.correct(), review.hintUsed()));
         }
         answerRepository.saveAll(perQuestion);
         // Noto'g'ri javoblar xatolar daftariga tushadi (V338); to'g'rilari daftarga tegmaydi
@@ -443,12 +677,64 @@ public class QuizService {
             filmWatchService.markQuizXpAwarded(profile.getId(), f.film().getId());
         }
         var unlocked = avatarService.newlyUnlocked(statsBefore, avatarService.statsOf(profile));
+        if (notifications != null) {
+            notifications.notifyNewAchievements(profile, achievementsBefore);
+        }
         return new SubmitResult(score, answers.size(), xpEarned, profile.getXp(),
                 profile.getStreakDays(), firstAttempt, reviews, unlocked,
                 recordBeaten, bestBefore, bestStreak, streakBonus);
     }
 
     // ============================ «Ikkinchi imkoniyat» (V339) ============================
+
+    /**
+     * Dars indeksi haqiqiymi: {@code 0 ≤ indeks < darslar soni}, va hali o'tilmagan dars
+     * faqat navbatdagisi bo'lishi mumkin (GET /next qaytargan). O'tilgan darsni takrorlash
+     * ruxsat (XP 0). Kartochka ombori yo'q bo'lsa (eski sinovlar) tekshiruv o'tkazilmaydi.
+     */
+    private void verifyLessonIndex(Scope.LessonScope lesson, Long profileId) {
+        if (factCardRepository == null) {
+            return;
+        }
+        List<FactCard> cards = lesson.inner() instanceof Scope.HeroScope h
+                ? factCardRepository.findByHeroIdAndVerifiedTrue(h.heroId())
+                : factCardRepository.findByEraIdAndVerifiedTrue(((Scope.EraScope) lesson.inner()).eraId());
+        int total = LessonService.portions(cards, properties.quiz().lessonCards()).size();
+        if (lesson.index() >= total) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri dars manzili");
+        }
+        String stored = "lesson:" + lesson.topic() + ":" + lesson.index();
+        if (!resultRepository.findByProfileIdAndScope(profileId, stored).isEmpty()) {
+            return;
+        }
+        String prefix = "lesson:" + lesson.topic() + ":";
+        int expected = LessonService.position(
+                resultRepository.countDistinctScopeStartingWith(profileId, prefix),
+                resultRepository.countByProfileIdAndScopeStartingWith(profileId, prefix), total).index();
+        if (lesson.index() != expected) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu dars hali ochilmagan");
+        }
+    }
+
+    /**
+     * Mikro-dars XP qoidasi: XP faqat shu darsning birinchi urinishida (to'liq band);
+     * takrorda rekord ham yo'q — dars 3 savoldan iborat, «rekord» bilan XP yig'ib bo'lmaydi.
+     */
+    static XpOutcome lessonOutcome(boolean alreadyDone, int band) {
+        return alreadyDone ? new XpOutcome(0, false, false) : new XpOutcome(band, true, false);
+    }
+
+    /**
+     * Maslahat bilan to'g'ri topilgan savol XP da yarim og'irlik oladi (B22):
+     * {@code round(band × (score − 0.5 × hintedCorrect) / score)}.
+     * Masalan, 10 tadan 10 to'g'ri, hammasi maslahat bilan, OSON: round(15 × 0.5) = 8.
+     */
+    static int hintAdjusted(int band, int score, int hintedCorrect) {
+        if (band <= 0 || hintedCorrect <= 0) {
+            return band;
+        }
+        return (int) Math.round(band * (score - 0.5 * hintedCorrect) / Math.max(1, score));
+    }
 
     /** Ball foizi (butun songa tushirib): 14/20 → 70. */
     static int percent(int score, int total) {
@@ -512,8 +798,12 @@ public class QuizService {
 
     /** Shu mavzu bo'yicha avvalgi natijalar; topishmoq uchun bo'sh (u alohida tekshiriladi). */
     private List<QuizResult> previousResults(Long profileId, String scope, Scope target) {
-        if (target instanceof Scope.Riddle) {
+        if (target instanceof Scope.Riddle || target instanceof Scope.AssignmentScope) {
             return List.of();
+        }
+        // Mikro-dars natijasi aynan «lesson:...:{index}» (qiyinlik qo'shimchasiz)
+        if (target instanceof Scope.LessonScope) {
+            return resultRepository.findByProfileIdAndScope(profileId, scope);
         }
         // Film natijasi aynan «film:{id}», era:/hero: — qiyinlik qo'shimchasi bilan (barchasi birga)
         return target instanceof Scope.FilmScope
@@ -554,7 +844,9 @@ public class QuizService {
     static List<BestScore> bestScoresOf(List<QuizResult> results) {
         java.util.Map<String, BestScore> byScope = new java.util.LinkedHashMap<>();
         for (QuizResult r : results) {
-            if (r.getTotal() <= 0 || "riddle".equals(r.getScope())) {
+            // Topishmoq va mikro-darslar («lesson:...») mavzuning eng yaxshi natijasiga kirmaydi
+            if (r.getTotal() <= 0 || "riddle".equals(r.getScope())
+                    || (r.getScope() != null && r.getScope().startsWith("lesson:"))) {
                 continue;
             }
             String base = baseScope(r.getScope());
@@ -587,6 +879,9 @@ public class QuizService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Davr topilmadi"));
             return new Scope.EraScope(era.getId());
         }
+        if (scope.startsWith("lesson:")) {
+            return resolveLessonScope(scope);
+        }
         if (scope.startsWith("film:")) {
             Long filmId;
             try {
@@ -601,7 +896,35 @@ public class QuizService {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noma'lum sinov turi: " + scope);
     }
 
+    /** «lesson:era:temuriylar:3» → LessonScope; shakl yoki raqam noto'g'ri bo'lsa 400. */
+    private Scope resolveLessonScope(String scope) {
+        String[] parts = scope.split(":", -1);
+        boolean kindOk = parts.length == 4 && ("era".equals(parts[1]) || "hero".equals(parts[1]));
+        if (!kindOk || parts[2].isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri dars manzili");
+        }
+        int index;
+        try {
+            index = Integer.parseInt(parts[3]);
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri dars manzili");
+        }
+        if (index < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri dars manzili");
+        }
+        String topic = parts[1] + ":" + parts[2];
+        return new Scope.LessonScope(resolveScope(topic), topic, index);
+    }
+
     private boolean belongs(QuizQuestion question, Scope target) {
+        // Mikro-dars savollari mavzu (davr/qahramon) puliga tegishli
+        if (target instanceof Scope.LessonScope lesson) {
+            return belongs(question, lesson.inner());
+        }
+        // Topshiriq: faqat o'qituvchi tanlagan savollar
+        if (target instanceof Scope.AssignmentScope a) {
+            return a.questionIds().contains(question.getId());
+        }
         // Kunlik topishmoq butun bankdan tanlanadi
         if (target instanceof Scope.Riddle) {
             return true;
@@ -618,9 +941,17 @@ public class QuizService {
     }
 
     private int xpFor(Scope target, Difficulty difficulty, int score, int total) {
+        // Topshiriq savollari: XP yo'q, bonus topshiriq bajarilganda beriladi
+        if (target instanceof Scope.AssignmentScope) {
+            return 0;
+        }
         // Kunlik topishmoq (bitta savol) — eski qoida: har to'g'ri javob uchun XP
         if (target instanceof Scope.Riddle) {
             return score * properties.quiz().xpPerCorrect();
+        }
+        // Mikro-dars: har to'g'ri javob uchun qat'iy XP (3 savol → eng ko'pi 15)
+        if (target instanceof Scope.LessonScope) {
+            return score * properties.quiz().lessonXpPerCorrect();
         }
         // Film testi: 70% dan — 30, 50% dan — 20 (pul kichik bo'lsa proporsional)
         if (target instanceof Scope.FilmScope) {
@@ -646,7 +977,8 @@ public class QuizService {
             return "riddle";
         }
         // Film testida qiyinlik yo'q — scope aynan «film:{id}» bo'lib saqlanadi
-        if (target instanceof Scope.FilmScope) {
+        if (target instanceof Scope.FilmScope || target instanceof Scope.LessonScope
+                || target instanceof Scope.AssignmentScope) {
             return scope;
         }
         return scope + ":" + difficulty.name().toLowerCase();

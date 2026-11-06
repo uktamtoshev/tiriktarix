@@ -17,7 +17,8 @@ import Button from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
 import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
-import { quizExplanation, quizQuestion } from "@/lib/content.ru";
+import { quizQuestion } from "@/lib/content.ru";
+import QuestionFeedback from "@/components/QuestionFeedback";
 
 const TXT = {
   ru: {
@@ -35,9 +36,6 @@ const TXT = {
     practiceMode: "Режим тренировки — XP даётся только с первой попытки",
     needed: (n: number) => `Чтобы получить XP, нужно было минимум ${n} верных ответов.`,
     retry: "Ещё раз",
-    correct: "Верно! ✔",
-    wrong: "Неверно…",
-    correctAnswer: "Правильный ответ:",
     next: "Следующий →",
     submitting: "Отправляется…",
     finish: "Завершить",
@@ -57,9 +55,6 @@ const TXT = {
     practiceMode: "Mashq rejimi — XP faqat birinchi urinishda beriladi",
     needed: (n: number) => `XP olish uchun kamida ${n} ta to'g'ri javob kerak edi.`,
     retry: "Yana urinish",
-    correct: "To'g'ri! ✔",
-    wrong: "Noto'g'ri…",
-    correctAnswer: "To'g'ri javob:",
     next: "Keyingisi →",
     submitting: "Yuborilmoqda…",
     finish: "Yakunlash",
@@ -79,9 +74,6 @@ const TXT = {
     practiceMode: "Режим тренування — XP дається лише з першої спроби",
     needed: (n: number) => `Щоб отримати XP, потрібно було щонайменше ${n} правильних відповідей.`,
     retry: "Ще раз",
-    correct: "Правильно! ✔",
-    wrong: "Неправильно…",
-    correctAnswer: "Правильна відповідь:",
     next: "Наступне →",
     submitting: "Надсилається…",
     finish: "Завершити",
@@ -314,26 +306,12 @@ export default function FilmQuiz({
         </div>
 
         {review && (
-          <div
-            className={`tt-reveal rounded-md border p-4 text-sm ${
-              review.correct ? "border-feruza/45 bg-feruza/10" : "border-qon/50 bg-qon/10"
-            }`}
-          >
-            <p className="font-semibold text-marble">
-              {review.correct ? t.correct : t.wrong}
-            </p>
-            {!review.correct && (
-              <p className="mt-1.5 text-dust">
-                {t.correctAnswer}{" "}
-                <b className="text-parchment">{shown.options[review.correctIndex]}</b>
-              </p>
-            )}
-            {quizExplanation(review, lang) && (
-              <p className="mt-1.5 italic leading-relaxed text-dust/85">
-                {quizExplanation(review, lang)}
-              </p>
-            )}
-          </div>
+          <QuestionFeedback
+            review={review}
+            shownOptions={shown.options}
+            lang={lang}
+            question={shown.question}
+          />
         )}
       </div>
 

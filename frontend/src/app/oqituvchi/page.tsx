@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { teacherApi, TeacherClass } from "@/lib/teacher";
+import { AssignmentSummary, fetchOpenAssignments, teacherApi, TeacherClass, TeacherOverview } from "@/lib/teacher";
+import { readVisit, SinceVisit, sinceLastVisit, visitMarkFor, writeVisit } from "@/lib/insights";
 import { useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Empty, Notice, Pill, Spinner, StatTile } from "@/components/admin/ui";
 import FirstLessonChecklist from "@/components/teacher/FirstLessonChecklist";
 import ClassInvite from "@/components/teacher/ClassInvite";
+import Insights from "@/components/teacher/Insights";
+
+/** Proyektorda ochiq turgan sahifa shu oraliqda o'zini yangilaydi (B55). */
+/** Avto-yangilash oralig'i: ogir so'rovlar (umumiy ko'rsatkich, topshiriqlar) tez-tez ketmasin. */
+const REFRESH_MS = 300_000;
 
 const TXT = {
   uz: {
@@ -60,19 +66,100 @@ export default function OqituvchiBoshPage() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const [overview, setOverview] = useState<TeacherOverview | null>(null);
+  const [assignments, setAssignments] = useState<AssignmentSummary[]>([]);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [since, setSince] = useState<SinceVisit | null>(null);
+  /** Oxirgi muvaffaqiyatli yuklangan umumiy raqamlar — sahifadan chiqqanda metkaga yoziladi. */
+  const overviewRef = useRef<TeacherOverview | null>(null);
+  const visitChecked = useRef(false);
+  const lastLoadAt = useRef(0);
+  /** So'rovlar tartibi: kechikib kelgan eski javob yangisini bosib ketmasin. */
+  const loadSeq = useRef(0);
 
-  const load = useCallback(() => {
-    teacherApi<TeacherClass[]>("/api/teacher/classes")
-      .then((list) => {
+  /**
+   * Sinflar, umumiy ko'rsatkichlar va topshiriqlar parallel yuklanadi. Umumiy
+   * ko'rsatkichlar yoki topshiriqlar yiqilsa — sahifa baribir ishlaydi
+   * (faqat «Diqqat talab» kartasi chiqmaydi yoki topshiriqsiz hisoblanadi).
+   */
+  const load = useCallback((): Promise<void> => {
+    lastLoadAt.current = Date.now();
+    const seq = ++loadSeq.current;
+    const classesP = teacherApi<TeacherClass[]>("/api/teacher/classes");
+    const overviewP = teacherApi<TeacherOverview>("/api/teacher/overview").catch(() => null);
+    const assignmentsP = classesP.then(fetchOpenAssignments).catch((): AssignmentSummary[] => []);
+    return Promise.all([classesP, overviewP, assignmentsP])
+      .then(([list, ov, open]) => {
+        if (seq !== loadSeq.current) return;
         setClasses(list);
         setError(null);
+        setAssignments(open);
+        if (ov) {
+          setOverview(ov);
+          overviewRef.current = ov;
+          // Birinchi muvaffaqiyatli yuklanishda — o'tgan tashrif bilan solishtirish
+          if (!visitChecked.current) {
+            visitChecked.current = true;
+            setSince(sinceLastVisit(readVisit(), ov, new Date()));
+          }
+        }
+        setLoadedAt(new Date());
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        if (seq === loadSeq.current) setError(e.message);
+      });
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  /** «Yangilash» tugmasi. */
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  // Avto-yangilash: faqat tab ko'rinib turganda; qaytganda — 5 daqiqadan oshgan bo'lsa darrov
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastLoadAt.current > REFRESH_MS) void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load]);
+
+  // Tashrif metkasi sahifadan chiqqanda yoziladi (avto-yangilashda emas) —
+  // aks holda «o'tgan tashrifdan» banneri o'zi o'chib ketardi
+  useEffect(() => {
+    const save = () => {
+      if (overviewRef.current) writeVisit(visitMarkFor(overviewRef.current));
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") save();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      save();
+    };
+  }, []);
+
+  const dismissSince = () => {
+    if (overviewRef.current) writeVisit(visitMarkFor(overviewRef.current));
+    setSince(null);
+  };
 
   const create = async () => {
     if (!name.trim() || busy) return;
@@ -80,7 +167,7 @@ export default function OqituvchiBoshPage() {
     try {
       await teacherApi<TeacherClass>("/api/teacher/classes", { method: "POST", body: JSON.stringify({ nameUz: name.trim() }) });
       setName("");
-      load();
+      void load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -107,6 +194,18 @@ export default function OqituvchiBoshPage() {
       </header>
 
       {error && <Notice>{error}</Notice>}
+
+      {classes && classes.length > 0 && overview && loadedAt && (
+        <Insights
+          overview={overview}
+          assignments={assignments}
+          loadedAt={loadedAt}
+          onRefresh={refresh}
+          refreshing={refreshing}
+          since={since}
+          onDismissSince={dismissSince}
+        />
+      )}
 
       {classes && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

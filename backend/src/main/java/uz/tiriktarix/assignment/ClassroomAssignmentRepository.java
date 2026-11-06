@@ -16,4 +16,8 @@ public interface ClassroomAssignmentRepository extends JpaRepository<ClassroomAs
     /** Xuddi shu turdagi va mavzudagi hali amal qiladigan topshiriq bormi (takrorni rad etish uchun). */
     boolean existsByClassroomIdAndKindAndScopeAndClosedAtIsNullAndDueAtAfter(
             Long classroomId, ClassroomAssignment.Kind kind, String scope, java.time.OffsetDateTime now);
+
+    /** Muddati [from, to) oralig'iga tushgan yopilmagan topshiriqlar — tungi bildirishnomalar (B29). */
+    List<ClassroomAssignment> findByClosedAtIsNullAndDueAtGreaterThanEqualAndDueAtLessThan(
+            java.time.OffsetDateTime from, java.time.OffsetDateTime to);
 }

@@ -23,7 +23,7 @@ export function AdminCard({
 }) {
   return (
     <section
-      className={`rounded-md border border-zar/20 bg-basalt/70 shadow-[0_18px_40px_-28px_rgba(0,0,0,0.9)] ${className}`}
+      className={`min-w-0 rounded-md border border-zar/20 bg-basalt/70 shadow-[0_18px_40px_-28px_rgba(0,0,0,0.9)] ${className}`}
     >
       {(title || action) && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zar/15 px-4 py-3">
@@ -154,7 +154,8 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="-mx-4 overflow-x-auto px-4">
+    // relative: sr-only (absolute) yacheykalar aylanma konteynerdan tashqariga chiqib, sahifani kengaytirmasin
+    <div className="relative -mx-4 overflow-x-auto px-4">
       <table className="w-full min-w-[720px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-zar/20 text-left">

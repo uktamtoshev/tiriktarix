@@ -7,6 +7,7 @@ import { adoptSiteSession, fetchTeacherName, getTeacherName, getTeacherToken, te
 import { useT } from "@/lib/lang";
 import Logo from "@/components/ui/Logo";
 import LangSwitch from "@/components/ui/LangSwitch";
+import NotificationBell from "@/components/NotificationBell";
 import { Spinner } from "@/components/admin/ui";
 
 const TXT = {
@@ -108,6 +109,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
             >
               {t.guide}
             </Link>
+            <NotificationBell mode="teacher" />
             <LangSwitch />
             <span className="hidden text-dust/70 sm:inline">{name}</span>
             <button onClick={signOut} className={`${NAV_LINK} text-dust hover:text-marble`}>{t.signOut}</button>

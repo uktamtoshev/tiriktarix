@@ -14,6 +14,7 @@ export const ASSIGNMENT_KIND_LABEL: Texts<Record<AssignmentKind, string>> = {
     FILM: "Film",
     HERO_TALK: "Ajdod bilan suhbat",
     CARDS: "Flesh-kartalar",
+    QUESTIONS: "Savollar ro'yxati",
   },
   ru: {
     QUIZ_ERA: "Тест по эпохе",
@@ -21,6 +22,7 @@ export const ASSIGNMENT_KIND_LABEL: Texts<Record<AssignmentKind, string>> = {
     FILM: "Фильм",
     HERO_TALK: "Беседа с предком",
     CARDS: "Флеш-карточки",
+    QUESTIONS: "Список вопросов",
   },
 };
 

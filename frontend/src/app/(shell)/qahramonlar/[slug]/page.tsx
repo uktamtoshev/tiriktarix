@@ -56,6 +56,8 @@ const TXT = {
     microQuiz: "Мини-тест",
     microQuizTitle: "Мини-тест — что ты запомнил из беседы?",
     microQuizHint: "У тебя есть одна минута.",
+    microLesson: "Микро-урок",
+    microLessonHint: "3 минуты: карточки и вопросы",
     suggestionsTitle: "О чём можно спросить",
     moreTopics: (n: number) => `Ещё ${n} тем…`,
     fewerTopics: "Свернуть",
@@ -95,6 +97,8 @@ const TXT = {
     microQuiz: "Mikro-sinov",
     microQuizTitle: "Mikro-sinov — suhbatdan nimani esladingiz?",
     microQuizHint: "Bir daqiqa vaqting bor.",
+    microLesson: "Mikro-dars",
+    microLessonHint: "3 daqiqa: kartalar va savollar",
     suggestionsTitle: "Nima haqida so'rash mumkin",
     moreTopics: (n: number) => `Yana ${n} ta mavzu…`,
     fewerTopics: "Yig'ish",
@@ -133,6 +137,8 @@ const TXT = {
     microQuiz: "Міні-тест",
     microQuizTitle: "Міні-тест — що ти запам'ятав із бесіди?",
     microQuizHint: "У тебе є одна хвилина.",
+    microLesson: "Мікро-урок",
+    microLessonHint: "3 хвилини: картки та питання",
     suggestionsTitle: "Про що можна запитати",
     moreTopics: (n: number) => `Ще ${n} тем…`,
     fewerTopics: "Згорнути",
@@ -537,6 +543,30 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heroReady]);
 
+  /* Testdagi «Ajdoddan so'rash» (B22) «?savol=...» bilan olib keladi: savol kiritish
+     maydoniga tushadi, LEKIN avtomatik yuborilmaydi — bola o'zgartirib yoki shundayligicha
+     yuboradi. Manzildan bir marta o'qiladi. */
+  const askHandled = useRef(false);
+  useEffect(() => {
+    if (!heroReady || askHandled.current) return;
+    askHandled.current = true;
+    const asked = new URLSearchParams(window.location.search).get("savol");
+    if (asked && asked.trim()) {
+      Promise.resolve().then(() => {
+        setInput(asked.slice(0, CHAT_MAX_LENGTH));
+        chatInputRef.current?.focus({ preventScroll: false });
+      });
+    }
+  }, [heroReady]);
+
+  /** Mini-testdan «Ajdoddan so'rash»: shu sahifada savolni maydonga qo'yadi (yubormaydi). */
+  function prefillQuestion(question: string) {
+    setInput(question.slice(0, CHAT_MAX_LENGTH));
+    const el = chatInputRef.current;
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.focus({ preventScroll: true });
+  }
+
   // Suhbat o'zgarganda saqlanadi (yuklanish tugamaguncha — yo'q)
   useEffect(() => {
     if (loadedSlugRef.current !== slug) return;
@@ -640,6 +670,20 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
       >
         <span aria-hidden>←</span> {t.backToHall}
       </Link>
+
+      {/* Mikro-dars: ajdod kartochkalari va savollari, ~3 daqiqa. Doim ochiq
+          (Mikro-sinov esa suhbatdan keyin chiqadi). */}
+      <div className="flex flex-wrap items-center gap-3">
+        <ButtonLink
+          href={`/mikro-dars/hero/${encodeURIComponent(slug)}`}
+          variant="steel"
+          size="sm"
+          className="min-h-[44px]"
+        >
+          {t.microLesson}
+        </ButtonLink>
+        <span className="text-xs text-dust">{t.microLessonHint}</span>
+      </div>
 
       {/*
         Joylashuv telefonda: [ixcham ajdod qatori] → [karta, ochilsa] → [suhbat].
@@ -843,6 +887,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                     scope={`hero:${slug}`}
                     difficulty="MEDIUM"
                     timerSeconds={60}
+                    onAskHero={prefillQuestion}
                     renderNext={(r) => {
                       const era = eras.find((e) => e.id === hero.eraId);
                       return (

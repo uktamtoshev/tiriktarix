@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
 
 /** O'quvchi tomoni: sinfga kod bilan qo'shilish va chiqish. Kirgan hisob talab qilinadi. */
@@ -22,10 +23,23 @@ public class ClassroomController {
 
     private final ClassroomService service;
     private final CodeGuessThrottle codeGuessThrottle;
+    private final AssignmentService assignmentService;
 
-    public ClassroomController(ClassroomService service, CodeGuessThrottle codeGuessThrottle) {
+    public ClassroomController(ClassroomService service, CodeGuessThrottle codeGuessThrottle,
+                               AssignmentService assignmentService) {
         this.service = service;
         this.codeGuessThrottle = codeGuessThrottle;
+        this.assignmentService = assignmentService;
+    }
+
+    /**
+     * «Vazifalar» (B28): topshiriqlar, kunlik topishmoq va seriya — bitta so'rovda.
+     * Topshiriqlar {@code assignments/mine} bilan bir xil manbadan (u bajarilganlarni yozadi va
+     * bonus XP beradi — yon ta'sir shu yerda ham bor, ikki ro'yxat zid bo'lmasligi uchun).
+     */
+    @GetMapping("/todo")
+    public ClassroomService.TodoBoard todo(@AuthenticationPrincipal AuthPrincipal pupil) {
+        return service.todo(pupil, assignmentService.mine(pupil));
     }
 
     /** null — sinfga qo'shilmagan (JSON da bo'sh javob emas, aynan null). */

@@ -23,11 +23,18 @@ public class ClassroomAssignment {
 
     /** Topshiriq turi. Bazada matn sifatida saqlanadi (CHECK bilan cheklangan). */
     public enum Kind {
-        QUIZ_ERA, QUIZ_HERO, FILM, HERO_TALK, CARDS;
+        QUIZ_ERA, QUIZ_HERO, FILM, HERO_TALK, CARDS,
+        /** Aniq savollar ro'yxati (B57: «Shu savollardan topshiriq»), scope doim {@code questions}. */
+        QUESTIONS;
 
         /** Sinov turlari — natijaga ({@code minScore}) qaraladi. */
         public boolean isQuiz() {
             return this == QUIZ_ERA || this == QUIZ_HERO;
+        }
+
+        /** Natija foizi (chegara) mazmunli turlar: sinov, film testi va savollar ro'yxati. */
+        public boolean hasScore() {
+            return isQuiz() || this == FILM || this == QUESTIONS;
         }
     }
 

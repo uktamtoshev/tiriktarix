@@ -7,10 +7,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +27,15 @@ import uz.tiriktarix.film.FilmRepository;
 import uz.tiriktarix.film.FilmWatch;
 import uz.tiriktarix.film.FilmWatchRepository;
 import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.notification.Notification;
+import uz.tiriktarix.notification.NotificationMessages;
+import uz.tiriktarix.notification.NotificationService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
+import uz.tiriktarix.quiz.QuizAnswer;
+import uz.tiriktarix.quiz.QuizAnswerRepository;
+import uz.tiriktarix.quiz.QuizQuestion;
+import uz.tiriktarix.quiz.QuizQuestionRepository;
 import uz.tiriktarix.quiz.QuizResult;
 import uz.tiriktarix.quiz.QuizResultRepository;
 
@@ -68,13 +77,29 @@ public class AssignmentService {
     static final int MAX_OPEN_PER_CLASS = 30;
     /** Bir topshiriqda tanlab beriladigan o'quvchilar chegarasi. */
     static final int MAX_TARGET_PUPILS = 200;
+    /** «Shu savollardan topshiriq»: bir topshiriqdagi savollar chegarasi (B57). */
+    static final int MAX_QUESTIONS = 20;
+    /** QUESTIONS topshirig'ining standart sarlavhasi (o'qituvchi o'zgartirmasa — ikki tilda). */
+    static final String QUESTIONS_TITLE_UZ = "Xatolar ustida ish";
+    static final String QUESTIONS_TITLE_RU = "Работа над ошибками";
+    /** QUESTIONS topshirig'ining scope qiymati — mavzu emas, savollar ro'yxati. */
+    static final String QUESTIONS_SCOPE = "questions";
+    /** Savollar jadvalidagi ustunlar chegarasi (sinov/film topshirig'ida javoblardan yig'iladi). */
+    static final int MAX_GRID_QUESTIONS = 40;
 
     /**
      * Butun sinf uchun BIR martada yuklangan faktlar (jadval/ro'yxat): har bir bola uchun
      * alohida so'rov (N+1) o'rniga. Kalit — profil id (suhbat uchun clientId).
      */
     private record Facts(Map<Long, List<QuizResult>> quizzes, Map<Long, FilmWatch> watches,
-                         Map<String, Conversation> talks, Map<Long, CardSession> cards) {
+                         Map<String, Conversation> talks, Map<Long, CardSession> cards,
+                         /** QUESTIONS: bolalarning topshiriq savollariga javoblari va savollar ro'yxati (B57). */
+                         Map<Long, List<QuizAnswer>> answers, List<Long> questionIds) {
+        Facts(Map<Long, List<QuizResult>> quizzes, Map<Long, FilmWatch> watches,
+              Map<String, Conversation> talks, Map<Long, CardSession> cards) {
+            this(quizzes, watches, talks, cards, Map.of(), List.of());
+        }
+
         static final Facts EMPTY = new Facts(Map.of(), Map.of(), Map.of(), Map.of());
     }
 
@@ -85,8 +110,33 @@ public class AssignmentService {
         DONE_THRESHOLD, DONE, NOT_STARTED
     }
 
+    /**
+     * {@code questionIds} (B57) berilsa va {@code kind} bo'sh bo'lsa — topshiriq QUESTIONS turida:
+     * mavzu emas, aniq savollar ro'yxati (≤{@value #MAX_QUESTIONS}).
+     */
     public record CreateRequest(Kind kind, String scope, String titleUz, OffsetDateTime dueAt,
-                                Integer minScore, Integer attempts, List<Long> profileIds) {
+                                Integer minScore, Integer attempts, List<Long> profileIds,
+                                List<Long> questionIds) {
+        /** Savollar ro'yxatisiz shakl (mavzu bo'yicha topshiriq). */
+        public CreateRequest(Kind kind, String scope, String titleUz, OffsetDateTime dueAt,
+                             Integer minScore, Integer attempts, List<Long> profileIds) {
+            this(kind, scope, titleUz, dueAt, minScore, attempts, profileIds, null);
+        }
+    }
+
+    /** Savollar jadvalidagi ustun: savol matni ikki tilda. */
+    public record GridQuestion(Long id, String questionUz, String questionRu) {
+    }
+
+    public record GridPupil(Long profileId, String name) {
+    }
+
+    /**
+     * Ustun × o'quvchi × savol jadvali (B57). {@code cells}: profil → savol → «OK» | «WRONG»;
+     * javob bermagan juftlik uchun yozuv yo'q (bo'sh katak).
+     */
+    public record QuestionGrid(Long assignmentId, List<GridQuestion> questions, List<GridPupil> pupils,
+                               Map<Long, Map<Long, String>> cells) {
     }
 
     /**
@@ -131,13 +181,47 @@ public class AssignmentService {
     private final HeroRepository heroes;
     private final EraRepository eras;
     private final FilmRepository films;
+    /** Qo'ng'iroqcha (B29); eski sinovlar uchun null bo'lishi mumkin — u holda bildirishnoma yozilmaydi. */
+    private final NotificationService notifications;
+    /** Savollar hisoboti (B57); null bo'lsa (eski sinovlar) QUESTIONS topshirig'i yaratilmaydi. */
+    private final AssignmentQuestionRepository assignmentQuestions;
+    private final QuizAnswerRepository quizAnswers;
+    private final QuizQuestionRepository questionBank;
 
+    /** Bildirishnomasiz shakl: faqat sinovlar uchun. */
     public AssignmentService(ClassroomAssignmentRepository assignments, AssignmentTargetRepository targets,
                              AssignmentCompletionRepository completions, CardSessionRepository cardSessions,
                              ClassroomService classroomService, LearnerProfileRepository profiles,
                              QuizResultRepository quizResults, FilmWatchRepository filmWatches,
                              ConversationRepository conversations, HeroRepository heroes,
                              EraRepository eras, FilmRepository films) {
+        this(assignments, targets, completions, cardSessions, classroomService, profiles, quizResults,
+                filmWatches, conversations, heroes, eras, films, null);
+    }
+
+    /** Savollar ro'yxatisiz shakl (bildirishnomali): eski sinovlar uchun. */
+    public AssignmentService(ClassroomAssignmentRepository assignments, AssignmentTargetRepository targets,
+                             AssignmentCompletionRepository completions, CardSessionRepository cardSessions,
+                             ClassroomService classroomService, LearnerProfileRepository profiles,
+                             QuizResultRepository quizResults, FilmWatchRepository filmWatches,
+                             ConversationRepository conversations, HeroRepository heroes,
+                             EraRepository eras, FilmRepository films, NotificationService notifications) {
+        this(assignments, targets, completions, cardSessions, classroomService, profiles, quizResults,
+                filmWatches, conversations, heroes, eras, films, notifications, null, null, null);
+    }
+
+    @Autowired
+    public AssignmentService(ClassroomAssignmentRepository assignments, AssignmentTargetRepository targets,
+                             AssignmentCompletionRepository completions, CardSessionRepository cardSessions,
+                             ClassroomService classroomService, LearnerProfileRepository profiles,
+                             QuizResultRepository quizResults, FilmWatchRepository filmWatches,
+                             ConversationRepository conversations, HeroRepository heroes,
+                             EraRepository eras, FilmRepository films, NotificationService notifications,
+                             AssignmentQuestionRepository assignmentQuestions, QuizAnswerRepository quizAnswers,
+                             QuizQuestionRepository questionBank) {
+        this.assignmentQuestions = assignmentQuestions;
+        this.quizAnswers = quizAnswers;
+        this.questionBank = questionBank;
         this.assignments = assignments;
         this.targets = targets;
         this.completions = completions;
@@ -150,6 +234,7 @@ public class AssignmentService {
         this.heroes = heroes;
         this.eras = eras;
         this.films = films;
+        this.notifications = notifications;
     }
 
     // ============================== O'qituvchi ==============================
@@ -157,21 +242,33 @@ public class AssignmentService {
     @Transactional
     public AssignmentView create(AuthPrincipal teacher, Long classroomId, CreateRequest request) {
         classroomService.ownedClassroom(teacher, classroomId);
-        if (request == null || request.kind() == null || request.scope() == null || request.scope().isBlank()) {
+        if (request == null) {
             throw bad("Topshiriq turi va mavzusi kerak");
         }
-        Kind kind = request.kind();
-        String scope = request.scope().trim();
+        // «Shu savollardan topshiriq» (B57): tur yozilmagan, lekin savollar ro'yxati bor
+        List<Long> questionIds = request.questionIds() == null ? List.of()
+                : request.questionIds().stream().filter(i -> i != null).distinct().toList();
+        boolean fixedList = request.kind() == Kind.QUESTIONS || (request.kind() == null && !questionIds.isEmpty());
+        if (!fixedList && (request.kind() == null || request.scope() == null || request.scope().isBlank())) {
+            throw bad("Topshiriq turi va mavzusi kerak");
+        }
+        Kind kind = fixedList ? Kind.QUESTIONS : request.kind();
+        String scope = fixedList ? QUESTIONS_SCOPE : request.scope().trim();
         OffsetDateTime now = OffsetDateTime.now();
         if (request.dueAt() == null || !request.dueAt().isAfter(now)) {
             throw bad("Muddat kelajakda bo'lsin");
         }
-        validateScope(kind, scope);
+        if (fixedList) {
+            validateQuestions(questionIds);
+        } else {
+            validateScope(kind, scope);
+        }
         // Bonus XP «ko'paytirib» olinmasin: bir sinfda topshiriqlar soni va bir xil topshiriq takrori cheklangan
         if (assignments.countByClassroomIdAndClosedAtIsNull(classroomId) >= MAX_OPEN_PER_CLASS) {
             throw bad("Sinfda ochiq topshiriqlar " + MAX_OPEN_PER_CLASS + " tadan oshmasin — eskilarini yoping");
         }
-        if (assignments.existsByClassroomIdAndKindAndScopeAndClosedAtIsNullAndDueAtAfter(
+        // Savollar ro'yxati har safar boshqacha — takror tekshirilmaydi
+        if (!fixedList && assignments.existsByClassroomIdAndKindAndScopeAndClosedAtIsNullAndDueAtAfter(
                 classroomId, kind, scope, now)) {
             throw bad("Bu mavzu bo'yicha topshiriq allaqachon bor — muddatini uzaytiring yoki uni yoping");
         }
@@ -180,16 +277,16 @@ public class AssignmentService {
         }
 
         // Faqat sinovlarda (va filmda) natija talab qilinadi; qolganlarida bajarilgani yetarli
-        Integer minScore = (kind.isQuiz() || kind == Kind.FILM) ? request.minScore() : null;
+        Integer minScore = kind.hasScore() ? request.minScore() : null;
         if (minScore != null && (minScore < 1 || minScore > 100)) {
             throw bad("Chegara 1–100 % oralig'ida bo'lsin");
         }
-        Integer attempts = (kind.isQuiz() || kind == Kind.FILM) ? request.attempts() : null;
+        Integer attempts = kind.hasScore() ? request.attempts() : null;
         if (attempts != null && (attempts < 1 || attempts > 20)) {
             throw bad("Urinishlar soni 1–20 bo'lsin");
         }
 
-        String defaultUz = orElse(classroomService.labelFor(scope, false), scope);
+        String defaultUz = fixedList ? QUESTIONS_TITLE_UZ : orElse(classroomService.labelFor(scope, false), scope);
         String typed = request.titleUz() == null ? "" : request.titleUz().trim();
         if (typed.length() > MAX_TITLE) {
             throw bad("Sarlavha " + MAX_TITLE + " belgidan oshmasin");
@@ -197,7 +294,7 @@ public class AssignmentService {
         // O'qituvchi sarlavhani o'zgartirmagan bo'lsa — ruscha sarlavha ham bor; o'zgartirsa — uning so'zi
         boolean untouched = typed.isEmpty() || typed.equals(defaultUz);
         String titleUz = untouched ? defaultUz : typed;
-        String titleRu = untouched ? classroomService.labelFor(scope, true) : null;
+        String titleRu = untouched ? (fixedList ? QUESTIONS_TITLE_RU : classroomService.labelFor(scope, true)) : null;
 
         List<LearnerProfile> picked = List.of();
         if (request.profileIds() != null && !request.profileIds().isEmpty()) {
@@ -214,7 +311,17 @@ public class AssignmentService {
         for (LearnerProfile p : picked) {
             targets.save(new AssignmentTarget(saved.getId(), p.getId()));
         }
-        return view(saved, profiles.findByClassroomIdOrderByXpDesc(classroomId));
+        for (int i = 0; i < questionIds.size() && fixedList; i++) {
+            assignmentQuestions.save(new AssignmentQuestion(saved.getId(), questionIds.get(i), i));
+        }
+        List<LearnerProfile> pupils = profiles.findByClassroomIdOrderByXpDesc(classroomId);
+        // Qo'ng'iroqcha (B29): nishon tanlangan bo'lsa — faqat ularga, aks holda butun sinfga
+        if (notifications != null) {
+            List<LearnerProfile> audience = picked.isEmpty() ? pupils : picked;
+            notifications.notifyPupils(audience.stream().map(LearnerProfile::getId).toList(),
+                    Notification.ASSIGNMENT_NEW, NotificationMessages.assignmentNew(titleUz, titleRu));
+        }
+        return view(saved, pupils);
     }
 
     @Transactional(readOnly = true)
@@ -232,6 +339,95 @@ public class AssignmentService {
         Set<Long> only = targetIds(a);
         List<GridRow> rows = rowsOf(a, profiles.findByClassroomIdOrderByXpDesc(a.getClassroomId()), only);
         return new AssignmentGrid(summary(a, rows, only.size()), rows);
+    }
+
+    /**
+     * Ustun × o'quvchi × savol jadvali (B57). QUESTIONS topshirig'ida ustunlar — tanlangan
+     * savollar; sinov/film topshirig'ida — topshiriq berilgandan keyin bolalar javob bergan
+     * savollar. Katak: bolaning shu savoldagi ENG OXIRGI javobi (OK | WRONG), javob yo'q — bo'sh.
+     * Begona sinf topshirig'i — 404 (ownedAssignment).
+     */
+    @Transactional(readOnly = true)
+    public QuestionGrid questionGrid(AuthPrincipal teacher, Long assignmentId) {
+        ClassroomAssignment a = ownedAssignment(teacher, assignmentId);
+        Set<Long> only = targetIds(a);
+        List<LearnerProfile> shown = profiles.findByClassroomIdOrderByXpDesc(a.getClassroomId()).stream()
+                .filter(p -> only.isEmpty() || only.contains(p.getId()))
+                .sorted(Comparator.comparing(AssignmentService::pupilName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        List<GridPupil> pupils = shown.stream().map(p -> new GridPupil(p.getId(), pupilName(p))).toList();
+        if (quizAnswers == null || questionBank == null || shown.isEmpty()) {
+            return new QuestionGrid(a.getId(), List.of(), pupils, Map.of());
+        }
+        List<Long> ids = shown.stream().map(LearnerProfile::getId).toList();
+        OffsetDateTime since = a.getCreatedAt();
+        List<Long> fixed = null;
+        List<QuizAnswer> answers = switch (a.getKind()) {
+            case QUESTIONS -> {
+                fixed = questionIdsOf(a.getId());
+                yield fixed.isEmpty() ? List.<QuizAnswer>of()
+                        : quizAnswers.findByProfileIdInAndQuestionIdInAndAnsweredAtAfter(ids, fixed, since);
+            }
+            case QUIZ_ERA, QUIZ_HERO -> quizAnswers
+                    .findByProfileIdInAndScopeStartingWithAndAnsweredAtAfter(ids, a.getScope() + ":", since);
+            case FILM -> quizAnswers.findByProfileIdInAndScopeAndAnsweredAtAfter(ids, a.getScope(), since);
+            case HERO_TALK, CARDS -> List.<QuizAnswer>of();
+        };
+        List<Long> columns = fixed != null ? fixed : questionColumns(answers);
+        Map<Long, QuizQuestion> bank = columns.isEmpty() ? Map.of()
+                : questionBank.findAllById(columns).stream()
+                        .collect(Collectors.toMap(QuizQuestion::getId, q -> q, (x, y) -> x));
+        List<GridQuestion> questions = columns.stream().map(bank::get).filter(q -> q != null)
+                .map(q -> new GridQuestion(q.getId(), q.getQuestionUz(),
+                        orElse(q.getQuestionRu(), q.getQuestionUz())))
+                .toList();
+        return new QuestionGrid(a.getId(), questions, pupils,
+                buildCells(answers, questions.stream().map(GridQuestion::id).collect(Collectors.toSet())));
+    }
+
+    /** Sinov/film topshirig'ida ustunlar: javob berilgan savollar, birinchi javob tartibida (≤{@value #MAX_GRID_QUESTIONS}). */
+    static List<Long> questionColumns(List<QuizAnswer> answers) {
+        return answers.stream()
+                .sorted(Comparator.comparing(QuizAnswer::getAnsweredAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(QuizAnswer::getQuestionId).filter(i -> i != null)
+                .distinct().limit(MAX_GRID_QUESTIONS).toList();
+    }
+
+    /** Profil → savol → «OK» | «WRONG»: har juftlikning eng oxirgi javobi. Faqat {@code questionIds} dagi savollar. */
+    static Map<Long, Map<Long, String>> buildCells(List<QuizAnswer> answers, Set<Long> questionIds) {
+        Map<Long, Map<Long, QuizAnswer>> last = new HashMap<>();
+        for (QuizAnswer x : answers) {
+            if (x.getProfileId() == null || x.getQuestionId() == null || !questionIds.contains(x.getQuestionId())) continue;
+            last.computeIfAbsent(x.getProfileId(), k -> new HashMap<>()).merge(x.getQuestionId(), x,
+                    (old, now) -> newer(now, old) ? now : old);
+        }
+        Map<Long, Map<Long, String>> cells = new HashMap<>();
+        last.forEach((profile, byQuestion) -> {
+            Map<Long, String> row = new HashMap<>();
+            byQuestion.forEach((q, x) -> row.put(q, x.isCorrect() ? "OK" : "WRONG"));
+            cells.put(profile, row);
+        });
+        return cells;
+    }
+
+    /** {@code a} {@code b} dan keyinmi (vaqti noma'lum — eskiroq hisoblanadi). */
+    private static boolean newer(QuizAnswer a, QuizAnswer b) {
+        if (a.getAnsweredAt() == null) return false;
+        return b.getAnsweredAt() == null || a.getAnsweredAt().isAfter(b.getAnsweredAt());
+    }
+
+    private static String pupilName(LearnerProfile p) {
+        String real = ((p.getFirstName() == null ? "" : p.getFirstName()) + " "
+                + (p.getLastName() == null ? "" : p.getLastName())).trim();
+        if (!real.isEmpty()) return real;
+        return p.getDisplayName() == null || p.getDisplayName().isBlank() ? "#" + p.getId() : p.getDisplayName();
+    }
+
+    /** QUESTIONS topshirig'ining savollari — o'qituvchi tanlagan tartibda. */
+    private List<Long> questionIdsOf(Long assignmentId) {
+        if (assignmentQuestions == null) return List.of();
+        return assignmentQuestions.findByAssignmentIdOrderByPositionAsc(assignmentId).stream()
+                .map(AssignmentQuestion::getQuestionId).toList();
     }
 
     @Transactional
@@ -258,6 +454,9 @@ public class AssignmentService {
         ClassroomAssignment a = ownedAssignment(teacher, assignmentId);
         completions.deleteByAssignmentId(a.getId());
         targets.deleteByAssignmentId(a.getId());
+        if (assignmentQuestions != null) {
+            assignmentQuestions.deleteByAssignmentId(a.getId());
+        }
         assignments.delete(a);
     }
 
@@ -326,6 +525,31 @@ public class AssignmentService {
         return out;
     }
 
+    /**
+     * QUESTIONS topshirig'ining savollari — faqat shu sinf o'quvchisiga va (ko'rsatilgan bo'lsa)
+     * nishonlangan bolaga; yopilgan yoki boshqa turdagi topshiriq «yo'q» deb javob beradi.
+     * Savollar o'qituvchi tanlagan tartibda.
+     */
+    @Transactional(readOnly = true)
+    public List<QuizQuestion> pupilQuestions(AuthPrincipal pupil, Long assignmentId) {
+        LearnerProfile p = profiles.findByClientId(pupil.clientId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topshiriq topilmadi"));
+        ClassroomAssignment a = assignments.findById(assignmentId).orElse(null);
+        boolean allowed = a != null && a.getKind() == Kind.QUESTIONS && a.getClosedAt() == null
+                && p.getClassroomId() != null && p.getClassroomId().equals(a.getClassroomId());
+        if (allowed) {
+            Set<Long> only = targetIds(a);
+            allowed = only.isEmpty() || only.contains(p.getId());
+        }
+        List<Long> ids = allowed ? questionIdsOf(assignmentId) : List.of();
+        if (ids.isEmpty() || questionBank == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Topshiriq topilmadi");
+        }
+        Map<Long, QuizQuestion> byId = questionBank.findAllById(ids).stream()
+                .collect(Collectors.toMap(QuizQuestion::getId, q -> q, (x, y) -> x));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    }
+
     /** Flesh-kartalar to'plami tugatilgani (CARDS topshirig'i uchun fakt). */
     @Transactional
     public void recordCardSession(AuthPrincipal pupil, String scope, int cards) {
@@ -346,6 +570,31 @@ public class AssignmentService {
             return;
         }
         cardSessions.save(new CardSession(p.getId(), s, cards));
+    }
+
+    // ====================== Tungi bildirishnomalar (B29) ======================
+
+    /**
+     * Muddati {@code [from, to)} oralig'ida bo'lgan yopilmagan topshiriq va uni hali
+     * bajarmaganlar. «Bajarmagan» — jadvaldagi holat bilan bir xil hisob ({@link #rowsOf}):
+     * bajarilish satri hali yozilmagan, lekin natijasi bor bola «bajarmagan» hisoblanmaydi.
+     */
+    @Transactional(readOnly = true)
+    public List<Pending> pendingDueBetween(OffsetDateTime from, OffsetDateTime to) {
+        List<Pending> out = new ArrayList<>();
+        for (ClassroomAssignment a : assignments.findByClosedAtIsNullAndDueAtGreaterThanEqualAndDueAtLessThan(from, to)) {
+            List<LearnerProfile> pupils = profiles.findByClassroomIdOrderByXpDesc(a.getClassroomId());
+            List<Long> pending = rowsOf(a, pupils, targetIds(a)).stream()
+                    .filter(r -> r.status() != Status.DONE_THRESHOLD)
+                    .map(GridRow::profileId).toList();
+            out.add(new Pending(a.getId(), a.getClassroomId(), a.getTeacherUserId(), a.getTitleUz(), a.getTitleRu(), pending));
+        }
+        return out;
+    }
+
+    /** Bir topshiriq va uni bajarmagan o'quvchilar (profil id lari). */
+    public record Pending(Long assignmentId, Long classroomId, Long teacherUserId, String titleUz, String titleRu,
+                          List<Long> profileIds) {
     }
 
     // ============================== Hisoblash ==============================
@@ -377,7 +626,43 @@ public class AssignmentService {
                             p.getId(), a.getScope(), since))
                     .map(c -> new Progress(Status.DONE_THRESHOLD, null, 1, c.getCreatedAt()))
                     .orElse(Progress.NONE);
+            case QUESTIONS -> questions(a, p, facts);
         };
+    }
+
+    /** Savollar ro'yxati: har savolning eng oxirgi javobi to'g'ri bo'lsa — hisobga olinadi (B57). */
+    private Progress questions(ClassroomAssignment a, LearnerProfile p, Facts facts) {
+        List<Long> ids = facts != null ? facts.questionIds() : questionIdsOf(a.getId());
+        if (ids.isEmpty()) return Progress.NONE;
+        List<QuizAnswer> mine = facts != null
+                ? facts.answers().getOrDefault(p.getId(), List.of())
+                : quizAnswers == null ? List.of()
+                        : quizAnswers.findByProfileIdAndQuestionIdInAndAnsweredAtAfter(p.getId(), ids, a.getCreatedAt());
+        return fromAnswers(a, ids, mine);
+    }
+
+    /**
+     * Bola javoblaridan holat: foiz = eng oxirgi javobi to'g'ri savollar ulushi; talab —
+     * chegara (belgilanmasa 100 %). Bajarilgan payt — talabni yopgan javob vaqti.
+     */
+    static Progress fromAnswers(ClassroomAssignment a, List<Long> questionIds, List<QuizAnswer> answers) {
+        if (answers.isEmpty() || questionIds.isEmpty()) return Progress.NONE;
+        Map<Long, QuizAnswer> last = new HashMap<>();
+        for (QuizAnswer x : answers) {
+            if (x.getQuestionId() == null || !questionIds.contains(x.getQuestionId())) continue;
+            last.merge(x.getQuestionId(), x, (old, now) -> newer(now, old) ? now : old);
+        }
+        if (last.isEmpty()) return Progress.NONE;
+        List<QuizAnswer> right = last.values().stream().filter(QuizAnswer::isCorrect).toList();
+        int pct = (int) Math.round(100.0 * right.size() / questionIds.size());
+        int needed = a.getMinScore() == null ? 100 : a.getMinScore();
+        Comparator<OffsetDateTime> byTime = Comparator.nullsFirst(Comparator.naturalOrder());
+        if (pct >= needed) {
+            OffsetDateTime at = right.stream().map(QuizAnswer::getAnsweredAt).max(byTime).orElse(null);
+            return new Progress(Status.DONE_THRESHOLD, pct, answers.size(), at);
+        }
+        OffsetDateTime at = answers.stream().map(QuizAnswer::getAnsweredAt).max(byTime).orElse(null);
+        return new Progress(Status.DONE, pct, answers.size(), at);
     }
 
     /** Topshiriq faktlarini butun sinf uchun bir martada yuklaydi (har tur uchun 1–2 so'rov). */
@@ -417,6 +702,15 @@ public class AssignmentService {
                         .findByProfileIdInAndScopeAndCreatedAtAfterOrderByCreatedAtAsc(ids, a.getScope(), since)
                         .stream().collect(Collectors.toMap(CardSession::getProfileId, c -> c, (x, y) -> x));
                 return new Facts(Map.of(), Map.of(), Map.of(), cards);
+            }
+            case QUESTIONS -> {
+                List<Long> questionIds = questionIdsOf(a.getId());
+                if (questionIds.isEmpty() || quizAnswers == null) return Facts.EMPTY;
+                Map<Long, List<QuizAnswer>> byProfile = quizAnswers
+                        .findByProfileIdInAndQuestionIdInAndAnsweredAtAfter(ids, questionIds, since).stream()
+                        .filter(x -> x.getProfileId() != null)
+                        .collect(Collectors.groupingBy(QuizAnswer::getProfileId));
+                return new Facts(Map.of(), Map.of(), Map.of(), Map.of(), byProfile, questionIds);
             }
         }
         return Facts.EMPTY;
@@ -537,7 +831,7 @@ public class AssignmentService {
                                          OffsetDateTime completedAt, boolean late) {
         return new MyAssignment(a.getId(), a.getKind(), a.getScope(), a.getTitleUz(), a.getTitleRu(),
                 a.getDueAt(), a.getMinScore(), a.getBonusXp(), status, bestPct, completedAt, late,
-                hrefFor(a.getKind(), a.getScope()));
+                hrefFor(a.getId(), a.getKind(), a.getScope()));
     }
 
     /**
@@ -546,7 +840,7 @@ public class AssignmentService {
      * deb yoziladi), ajdod mini-testi {@code ?mini=1} bilan darrov boshlanadi, film —
      * tanlangan holda.
      */
-    static String hrefFor(Kind kind, String scope) {
+    static String hrefFor(Long id, Kind kind, String scope) {
         String rest = scope.contains(":") ? scope.substring(scope.indexOf(':') + 1) : scope;
         return switch (kind) {
             case QUIZ_ERA -> "/testlar?era=" + rest;
@@ -554,6 +848,8 @@ public class AssignmentService {
             case HERO_TALK -> "/qahramonlar/" + rest;
             case FILM -> "/filmlar?film=" + rest;
             case CARDS -> scope.startsWith("hero:") ? "/kutubxona?ajdod=" + rest : "/kutubxona?davr=" + rest;
+            // Savollar ro'yxati: aynan shu savollar bilan alohida sahifa
+            case QUESTIONS -> "/vazifalar/savollar/" + id;
         };
     }
 
@@ -568,9 +864,24 @@ public class AssignmentService {
                 yield id != null && films.findById(id).isPresent();
             }
             case CARDS -> eraExists(scope) || heroExists(scope);
+            case QUESTIONS -> QUESTIONS_SCOPE.equals(scope);
         };
         if (!ok) {
             throw bad("Mavzu topilmadi");
+        }
+    }
+
+    /** Savollar ro'yxati: 1–{@value #MAX_QUESTIONS} ta, hammasi bazada bor. */
+    private void validateQuestions(List<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            throw bad("Kamida bitta savol tanlang");
+        }
+        if (questionIds.size() > MAX_QUESTIONS) {
+            throw bad("Bir topshiriqda " + MAX_QUESTIONS + " tadan ortiq savol bo'lmasin");
+        }
+        if (assignmentQuestions == null || questionBank == null
+                || questionBank.findAllById(questionIds).size() != questionIds.size()) {
+            throw bad("Savol topilmadi");
         }
     }
 

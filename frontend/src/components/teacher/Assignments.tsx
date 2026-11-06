@@ -5,11 +5,14 @@ import { api, Era, Film, Hero } from "@/lib/api";
 import {
   ASSIGNMENT_KIND_LABEL, assignmentCsv, AssignmentGrid, assignmentTitle, AssignmentKind, AssignmentView, ClassPupil,
   closeAssignment, createAssignment, daysLeft, dateInputValue, ddmmyyyy, endOfDayIso, extendAssignment, extendedDue,
-  fetchAssignmentGrid, fetchAssignments, GridRow, gridName, inLang, notDoneRows, pupilName, reminderText, ruPlural,
-  TeacherApiError,
+  fetchAssignmentGrid, fetchAssignments, fetchQuestionGrid, GridRow, gridName, inLang, notDoneRows, pupilName,
+  QuestionGrid, reminderText, ruPlural, TeacherApiError,
 } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
+import { buildRows, DEFAULT_THRESHOLDS, PupilScore } from "@/lib/grades";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, Table } from "@/components/admin/ui";
+import GradeTable from "@/components/teacher/GradeTable";
+import AnswerGrid from "@/components/teacher/AnswerGrid";
 
 const KINDS: AssignmentKind[] = ["QUIZ_ERA", "QUIZ_HERO", "FILM", "HERO_TALK", "CARDS"];
 const DEFAULT_DAYS = 7;
@@ -68,6 +71,7 @@ const TXT = {
     // tafsilot
     backToList: "← Topshiriqlar",
     gridHead: ["O'quvchi", "Holat", "Urinishlar", "Sana"],
+    questionsGrid: "Savollar bo'yicha",
     doneOk: (pct: number | null) => (pct === null ? "Bajardi ✓" : `Bajardi ✓ ${pct}%`),
     doneLow: (pct: number | null) => (pct === null ? "Bajardi" : `Bajardi ${pct}%`),
     notStarted: "Boshlamadi",
@@ -140,6 +144,7 @@ const TXT = {
     badTries: "Число попыток — от 1 до 20.",
     backToList: "← Задания",
     gridHead: ["Ученик", "Статус", "Попытки", "Дата"],
+    questionsGrid: "По вопросам",
     doneOk: (pct: number | null) => (pct === null ? "Выполнил ✓" : `Выполнил ✓ ${pct}%`),
     doneLow: (pct: number | null) => (pct === null ? "Выполнил" : `Выполнил ${pct}%`),
     notStarted: "Не начал",
@@ -187,6 +192,9 @@ function topicGroups(kind: AssignmentKind, cat: Catalog, lang: "uz" | "ru", t: {
       return [{ label: null, options: films }];
     case "CARDS":
       return [{ label: t.groupEras, options: eras }, { label: t.groupHeroes, options: heroes }];
+    case "QUESTIONS":
+      // Savollar ro'yxati mavzu tanlanmaydi: u «Eng qiyin savollar» kartasidan yaratiladi (B57)
+      return [{ label: null, options: [] as TopicOption[] }];
   }
 }
 
@@ -198,7 +206,14 @@ const hasScore = (k: AssignmentKind) => k === "QUIZ_ERA" || k === "QUIZ_HERO" ||
  * mastyor, ustun × o'quvchi jadvali, eslatma matni, muddatni uzaytirish, CSV.
  * Bajarilgani saytdagi natijalardan o'zi hisoblanadi — o'qituvchi "tekshirmaydi".
  */
-export default function Assignments({ classroomId, pupils }: { classroomId: number | string; pupils: ClassPupil[] }) {
+export default function Assignments({
+  classroomId, pupils, initialOpenId = null,
+}: {
+  classroomId: number | string;
+  pupils: ClassPupil[];
+  /** B57: sahifa ochilishi bilan shu topshiriq tafsiloti ko'rsatiladi (savollardan yaratilgandan keyin). */
+  initialOpenId?: number | null;
+}) {
   const t = useT(TXT);
   const kindLabel = useT(ASSIGNMENT_KIND_LABEL);
   const { lang } = useLang();
@@ -207,7 +222,7 @@ export default function Assignments({ classroomId, pupils }: { classroomId: numb
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [wizard, setWizard] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | null>(initialOpenId);
 
   const load = useCallback(() => {
     fetchAssignments(classroomId)
@@ -603,6 +618,8 @@ function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNo
   const kindLabel = useT(ASSIGNMENT_KIND_LABEL);
   const { lang } = useLang();
   const [grid, setGrid] = useState<AssignmentGrid | null>(null);
+  /** Ustun × o'quvchi × savol jadvali (B57); eski serverda yoki javob bo'lmasa — null va karta chizilmaydi. */
+  const [qGrid, setQGrid] = useState<QuestionGrid | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [newDay, setNewDay] = useState("");
@@ -616,6 +633,9 @@ function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNo
         setError(null);
       })
       .catch((e: Error) => setError(e.message));
+    fetchQuestionGrid(id)
+      .then(setQGrid)
+      .catch(() => setQGrid(null));
   }, [id]);
 
   useEffect(() => {
@@ -627,6 +647,12 @@ function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNo
     [grid],
   );
   const text = grid ? reminderText(grid, lang) : "";
+  // Jurnal jadvali (B79): eng yaxshi foiz bo'yicha; boshlamagan — bahosiz. Bahoni GradeTable o'zi hisoblaydi
+  const journalRows = useMemo(() => {
+    const rs = grid?.rows ?? [];
+    const scores = new Map<number, PupilScore>(rs.map((r) => [r.profileId, r.bestScorePct === null ? null : { pct: r.bestScorePct }]));
+    return buildRows(rs, scores, DEFAULT_THRESHOLDS);
+  }, [grid]);
 
   const run = async (action: () => Promise<unknown>, done: string, leave = false) => {
     setBusy(true);
@@ -730,6 +756,17 @@ function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNo
               </Table>
             )}
           </AdminCard>
+
+          {/* Suhbat va kartalar topshirig'ida foiz yo'q: jurnal jadvali bo'sh baholar bilan chiqmasin */}
+          {rows.length > 0 && a.kind !== "HERO_TALK" && a.kind !== "CARDS" && (
+            <GradeTable key={id} rows={journalRows} transferKey={`assignment:${id}`} title={assignmentTitle(a, lang)} />
+          )}
+
+          {qGrid && qGrid.questions.length > 0 && (
+            <AdminCard title={t.questionsGrid}>
+              <AnswerGrid grid={qGrid} lang={lang} />
+            </AdminCard>
+          )}
 
           <AdminCard title={`${t.notDoneTitle} · ${notDoneRows(grid).length}`}>
             {text === "" ? (

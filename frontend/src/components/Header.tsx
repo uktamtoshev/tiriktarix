@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, getClientId, getRole, getToken, logout, Profile, Role } from "@/lib/api";
+import { api, authApi, AvatarState, fetchTodo, getClientId, getRole, getToken, logout, Profile, Role } from "@/lib/api";
 import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
@@ -15,6 +15,8 @@ import { isMascot } from "@/lib/mascots";
 import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import StreakBanner from "@/components/StreakBanner";
+import NotificationBell from "@/components/NotificationBell";
+import { badgeCount, readBadgeCache, writeBadgeCache } from "@/lib/todo";
 
 /**
  * Bo'limlar tartibi. Yozuvlar TXT dan olinadi — manzillar esa hech qachon
@@ -48,6 +50,8 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Достижения",
     myClass: "Мой класс",
+    todo: "Задания",
+    todoAria: (n: number) => (n > 0 ? `Задания — ${n}` : "Задания"),
     teacherPanel: "Панель учителя",
     days: "дн.",
     streakAria: (n: number) => `Серия: ${n} дн.`,
@@ -77,6 +81,8 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Yutuqlar",
     myClass: "Mening sinfim",
+    todo: "Vazifalar",
+    todoAria: (n: number) => (n > 0 ? `Vazifalar — ${n} ta` : "Vazifalar"),
     teacherPanel: "O'qituvchi paneli",
     days: "kun",
     streakAria: (n: number) => `Seriya: ${n} kun`,
@@ -106,6 +112,8 @@ const TXT = {
     } as Record<string, string>,
     achievements: "Досягнення",
     myClass: "Мій клас",
+    todo: "Завдання",
+    todoAria: (n: number) => (n > 0 ? `Завдання — ${n}` : "Завдання"),
     teacherPanel: "Панель учителя",
     days: "дн.",
     streakAria: (n: number) => `Серія: ${n} дн.`,
@@ -158,6 +166,10 @@ export default function Header() {
   const vaultTimer = useRef<number | null>(null);
   const [navBurst, setNavBurst] = useState(false);
   const burstTimer = useRef<number | null>(null);
+  /** «Vazifalar» belgisidagi son (B28): muddati o'tgan + yaqin topshiriqlar + topishmoq + seriya. */
+  const [todoCount, setTodoCount] = useState(0);
+  /** Qo'ng'iroqchadagi o'qilmaganlar: telefonda belgi bo'lmagani uchun burgerda nuqta ko'rsatiladi. */
+  const [bellUnread, setBellUnread] = useState(0);
 
   useEffect(() => {
     return () => {
@@ -240,6 +252,53 @@ export default function Header() {
         setSignedIn(Boolean(getToken()));
         setRole(getRole());
       });
+  }, [pathname]);
+
+  /*
+    «Vazifalar» belgisi (B28). Bola uchun: kesh (sessionStorage) darhol chizadi va 5 daqiqadan
+    ko'p so'ralmaydi; XP / bildirishnoma voqeasi esa keshni chetlab qayta so'raydi. Sahifa
+    o'zi ma'lumot olganda 'tirik-vazifa' voqeasi bilan sonni yuboradi (ikkinchi so'rov kerak emas).
+  */
+  useEffect(() => {
+    let alive = true;
+    const apply = (n: number) => {
+      if (alive) setTodoCount(n);
+    };
+    const load = (force: boolean) => {
+      if (!getToken() || getRole() !== "USER") {
+        apply(0);
+        return;
+      }
+      const uid = getClientId();
+      const cached = readBadgeCache(uid);
+      if (cached) apply(cached.count);
+      if (cached?.fresh && !force) return;
+      fetchTodo(force)
+        .then((board) => {
+          const n = badgeCount(board);
+          writeBadgeCache(uid, n);
+          apply(n);
+        })
+        .catch(() => {
+          // tarmoq yo'q — belgi eski holatida qoladi
+        });
+    };
+    const first = window.setTimeout(() => load(false), 0);
+    const reload = () => load(true);
+    const onCount = (e: Event) => {
+      const n = (e as CustomEvent<unknown>).detail;
+      if (typeof n === "number") apply(n);
+    };
+    window.addEventListener("tirik-xp", reload);
+    window.addEventListener("tirik-notify", reload);
+    window.addEventListener("tirik-vazifa", onCount);
+    return () => {
+      alive = false;
+      window.clearTimeout(first);
+      window.removeEventListener("tirik-xp", reload);
+      window.removeEventListener("tirik-notify", reload);
+      window.removeEventListener("tirik-vazifa", onCount);
+    };
   }, [pathname]);
 
   /**
@@ -383,6 +442,45 @@ export default function Header() {
             </>
           )}
 
+          {/* «Vazifalar» (B28): faqat kirgan bolaga; md (768) dan past joy yo'q —
+              u yerda menyuda (belgi bilan) */}
+          {signedIn && role === "USER" && (
+            <Link
+              href="/vazifalar"
+              aria-label={t.todoAria(todoCount)}
+              title={t.todo}
+              data-testid="todo-link"
+              onClick={() => setMenuOpen(false)}
+              className={`relative hidden h-10 w-10 shrink-0 place-items-center rounded-full border bg-steel/70 text-zar transition hover:border-zar md:grid ${
+                pathname.startsWith("/vazifalar") ? "border-zar" : "border-zar/40"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 6.5l1.6 1.6L8.5 5" />
+                <path d="M4 12.5l1.6 1.6 2.9-3.1" />
+                <path d="M4 18.5l1.6 1.6 2.9-3.1" />
+                <path d="M12 7h8M12 13h8M12 19h8" />
+              </svg>
+              {todoCount > 0 && (
+                <span
+                  data-testid="todo-badge"
+                  aria-hidden
+                  className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white"
+                >
+                  {todoCount > 99 ? "99+" : todoCount}
+                </span>
+              )}
+            </Link>
+          )}
+
+          {/* Qo'ng'iroqcha (B29): kirgan hisobga; md (768) dan past joy yo'q — u yerda menyuda.
+              Yashirin nusxa ham so'raydi: o'qilmaganlar soni burgerdagi nuqta uchun kerak. */}
+          {signedIn && (
+            <div className="hidden md:block">
+              <NotificationBell mode="pupil" onUnread={setBellUnread} />
+            </div>
+          )}
+
           {avatar && (
             <Link
               href="/profil"
@@ -454,6 +552,10 @@ export default function Header() {
               }`}
             />
             <span className={`absolute h-px w-5 bg-zar transition-all duration-300 ${menuOpen ? "opacity-0" : ""}`} />
+            {/* Telefonda «Vazifalar» va qo'ng'iroqcha menyuda — yopiq menyuda nuqta bilan ko'rsatamiz */}
+            {!menuOpen && signedIn && ((todoCount > 0 && role === "USER") || bellUnread > 0) && (
+              <span aria-hidden data-testid="menu-dot" className="absolute -end-1 -top-1 h-2.5 w-2.5 rounded-full bg-qon md:hidden" />
+            )}
             <span
               className={`absolute h-px w-5 bg-zar transition-all duration-300 ${
                 menuOpen ? "-rotate-45" : "translate-y-[6px]"
@@ -466,14 +568,16 @@ export default function Header() {
       {menuOpen && (
         <nav className="tt-girih tt-girih-fine relative border-t border-zar/20 bg-obsidian/[0.97] backdrop-blur-xl lg:hidden">
           <div className="relative z-10 mx-auto max-w-7xl space-y-1 px-4 py-4 sm:px-6">
-            {[
+            {([
               { href: "/", label: t.home },
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
               { href: "/sinfim", label: t.myClass },
+              // «Vazifalar» (B28): kirgan bolaga, son belgisi bilan
+              ...(signedIn && role === "USER" ? [{ href: "/vazifalar", label: t.todo, count: todoCount }] : []),
               // Panel havolasi faqat o'qituvchi/admin hisobida (B51)
               ...(role !== "USER" ? [{ href: "/oqituvchi", label: t.teacherPanel }] : []),
-            ].map((item, i) => {
+            ] as { href: string; label: string; count?: number }[]).map((item, i) => {
               const active = isActive(item.href, pathname);
               return (
                 <Link
@@ -487,13 +591,27 @@ export default function Header() {
                   }`}
                   style={{ animationDelay: `${i * 40}ms` }}
                 >
-                  {item.label}
+                  <span className="flex items-center gap-2">
+                    {item.label}
+                    {item.count ? (
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white">
+                        {item.count > 99 ? "99+" : item.count}
+                      </span>
+                    ) : null}
+                  </span>
                   <span aria-hidden className="text-zar/60">
                     →
                   </span>
                 </Link>
               );
             })}
+
+            {/* Qo'ng'iroqcha (B29): telefonda menyu ichida, ro'yxat qator ostida ochiladi */}
+            {signedIn && (
+              <div className="md:hidden">
+                <NotificationBell mode="pupil" variant="row" onUnread={setBellUnread} />
+              </div>
+            )}
 
             {/* Hisob amallari — telefonda ular faqat shu yerda ko'rinadi */}
             <div className="flex items-center gap-2 border-t border-steel-2 pt-3">

@@ -45,6 +45,22 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     long countByProfileIdAndScopeNotAndCreatedAtAfter(Long profileId, String scope,
                                                       OffsetDateTime after);
 
+    // ===== Mikro-dars (B71) =====
+
+    /**
+     * Mavzu bo'yicha o'tilgan turli darslar soni. Prefiks «lesson:era:temuriylar:» —
+     * oxiridagi ikki nuqta qo'shni davr kodini ushlamaydi.
+     */
+    @Query("""
+            select count(distinct r.scope) from QuizResult r
+             where r.profileId = :profileId and r.scope like concat(:prefix, '%')
+            """)
+    long countDistinctScopeStartingWith(@Param("profileId") Long profileId,
+                                        @Param("prefix") String prefix);
+
+    /** Mavzu bo'yicha dars urinishlari soni (takrorlar bilan) — sikl tugagach aylanish uchun. */
+    long countByProfileIdAndScopeStartingWith(Long profileId, String scopePrefix);
+
     // ===== Boshqaruv paneli =====
 
     long countByCreatedAtAfter(OffsetDateTime since);

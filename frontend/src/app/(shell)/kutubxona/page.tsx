@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   useSyncExternalStore,
 } from "react";
 import { api, Era, FactCard, Hero } from "@/lib/api";
@@ -22,6 +23,7 @@ import { addOwnCard, deckQuestion } from "@/lib/flashcards";
 import { factTarget, FactLinkParchment } from "@/components/ui/FactLink";
 import FactDetail from "@/components/ui/FactDetail";
 import { useLang, useT } from "@/lib/lang";
+import { useLite } from "@/lib/lite";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
@@ -125,10 +127,23 @@ function serverQ(): string {
   return "";
 }
 
+/**
+ * ?karta=<id> — testdagi «Kartani o'qish» havolasi (B22): shu kartochka ro'yxat
+ * boshiga chiqariladi, ajratib ko'rsatiladi va «Batafsil» ochiladi.
+ */
+function readKartaFromUrl(): string {
+  return new URLSearchParams(window.location.search).get("karta") ?? "";
+}
+
+function serverKarta(): string {
+  return "";
+}
+
 export default function LibraryPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
+  const lite = useLite();
   const [heroes, setHeroes] = useState<Hero[]>([]);
   const [eras, setEras] = useState<Era[]>([]);
   const [cards, setCards] = useState<FactCard[]>([]);
@@ -142,6 +157,8 @@ export default function LibraryPage() {
      uning matni ustun turadi. useDeferredValue — taymersiz «debounce»: 1800
      kartochkada yozish silliq qoladi. */
   const urlQ = useSyncExternalStore(NO_SUBSCRIBE, readQFromUrl, serverQ);
+  const kartaParam = useSyncExternalStore(NO_SUBSCRIBE, readKartaFromUrl, serverKarta);
+  const kartaId = /^\d{1,15}$/.test(kartaParam) ? Number(kartaParam) : null;
   const [typed, setTyped] = useState<string | null>(null);
   const query = typed ?? urlQ;
   const deferred = useDeferredValue(query);
@@ -277,6 +294,24 @@ export default function LibraryPage() {
     [cards, filter, deferred, heroById, eraById],
   );
   const searching = deferred.trim() !== "";
+
+  /* ?karta=<id>: kerakli kartochka ro'yxat boshida turadi (sahifalash uni yashirib
+     qo'ymasin) va unga o'tiladi. Filtr/qidiruv uni o'tkazmasa — oddiy ro'yxat. */
+  const shownCards = useMemo(() => {
+    if (kartaId === null) return visible;
+    const at = visible.findIndex((c) => c.id === kartaId);
+    if (at <= 0) return visible;
+    return [visible[at], ...visible.slice(0, at), ...visible.slice(at + 1)];
+  }, [visible, kartaId]);
+  const kartaScrolled = useRef(false);
+  const kartaFound = kartaId !== null && shownCards[0]?.id === kartaId;
+  useEffect(() => {
+    if (!kartaFound || kartaScrolled.current || flashcards) return;
+    const el = document.getElementById(`karta-${kartaId}`);
+    if (!el) return;
+    kartaScrolled.current = true;
+    el.scrollIntoView({ block: "center", behavior: lite ? "auto" : "smooth" });
+  }, [kartaFound, kartaId, flashcards, lite]);
 
   /*
     Fon uchun davr: davr filtri — o'zi; ajdod filtri — ajdodning davri
@@ -432,7 +467,7 @@ export default function LibraryPage() {
 
       {/* Kartochkalar pergamentda — o'qish zonasi */}
       <div key={filter} className={`grid gap-5 sm:grid-cols-2 ${flashcards ? "hidden" : ""}`}>
-        {visible.slice(0, limit).map((c, i) => {
+        {shownCards.slice(0, limit).map((c, i) => {
           const hero = c.heroId !== null ? heroById.get(c.heroId) : null;
           const era = c.eraId !== null ? eraById.get(c.eraId) : null;
           const target = factTarget(c, heroLookup, eraLookup, lang);
@@ -440,7 +475,10 @@ export default function LibraryPage() {
           return (
             <article
               key={c.id}
-              className="tt-parchment-surface tt-reveal p-5 sm:p-6"
+              id={`karta-${c.id}`}
+              className={`tt-parchment-surface tt-reveal scroll-mt-24 p-5 sm:p-6 ${
+                kartaFound && c.id === kartaId ? "ring-2 ring-zar" : ""
+              }`}
               style={{ animationDelay: `${Math.min(i * 35, 450)}ms` }}
             >
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#5f4a12]">
@@ -465,6 +503,7 @@ export default function LibraryPage() {
                   <FactDetail
                     detailUz={text.detail}
                     source={c.source}
+                    defaultOpen={kartaFound && c.id === kartaId}
                     loadDetail={() =>
                       api<FactCard>(`/api/library/factcards/${c.id}`).then(
                         (full) => factCard(full, lang).detail ?? "",

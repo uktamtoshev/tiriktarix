@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { fmtDate, inLang, PupilDetail, pupilName, ruPlural, teacherApi } from "@/lib/teacher";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  createQuestionsAssignment, dueInDays, fmtDate, inLang, PupilDetail, pupilName, questionText, ruPlural, teacherApi,
+} from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
-import { AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
+import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import MascotImage from "@/components/mascots/MascotImage";
 
@@ -51,6 +53,18 @@ const TXT = {
     filmsHint: (n: number) => `${n} ta oxirigacha`,
     noFilms: "Hali film ko'rmagan.",
     filmHead: ["Film", "Boshladi", "Tugatdi"],
+    mistakes: "Xatolar",
+    mistakesHint: (open: number, all: number) => `Tuzatilmagan: ${open} · jami ${all}`,
+    notFixed: "Hali tuzatilmagan",
+    fixed: "tuzatdi ✔",
+    noMistakes: "Xato javoblar yo'q.",
+    noOpenMistakes: "Tuzatilmagan xato yo'q — hammasini tuzatgan.",
+    mistakeHead: ["Savol", "Tanlagan", "To'g'ri", "Sana", ""],
+    makeAssignment: "Shu savollardan topshiriq",
+    makeHint: "Butun sinfga, shu xatolar savollaridan",
+    creating: "Yaratilmoqda…",
+    createFailed: "Topshiriq yaratilmadi. Qayta urinib ko'ring.",
+    viewCard: "Kartani ko'rish →",
   },
   ru: {
     loading: "Загрузка…",
@@ -93,6 +107,18 @@ const TXT = {
     filmsHint: (n: number) => `${n} досмотрено`,
     noFilms: "Фильмы ещё не смотрели.",
     filmHead: ["Фильм", "Начало", "Конец"],
+    mistakes: "Ошибки",
+    mistakesHint: (open: number, all: number) => `Не исправлено: ${open} · всего ${all}`,
+    notFixed: "Ещё не исправил",
+    fixed: "исправил ✔",
+    noMistakes: "Неверных ответов нет.",
+    noOpenMistakes: "Неисправленных ошибок нет — всё исправлено.",
+    mistakeHead: ["Вопрос", "Выбрал", "Правильный ответ", "Дата", ""],
+    makeAssignment: "Задание из этих вопросов",
+    makeHint: "Для всего класса, из вопросов этих ошибок",
+    creating: "Создаём…",
+    createFailed: "Не удалось создать задание. Попробуйте ещё раз.",
+    viewCard: "Открыть карточку →",
   },
 };
 
@@ -106,15 +132,38 @@ export default function OquvchiPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { profileId } = useParams<{ profileId: string }>();
+  const router = useRouter();
   const [d, setD] = useState<PupilDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** B57: xatolar ro'yxati — standart holda faqat hali tuzatilmaganlari. */
+  const [onlyOpen, setOnlyOpen] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     teacherApi<PupilDetail>(`/api/teacher/pupils/${profileId}`).then(setD).catch((e: Error) => setError(e.message));
   }, [profileId]);
 
+  const mistakes = useMemo(() => d?.mistakes ?? [], [d]);
+  const openMistakes = useMemo(() => mistakes.filter((m) => !m.fixed), [mistakes]);
+  const shownMistakes = onlyOpen ? openMistakes : mistakes;
+
   if (error) return <Notice>{error}</Notice>;
   if (!d) return <Spinner label={t.loading} />;
+
+  const makeAssignment = async () => {
+    const ids = openMistakes.map((m) => m.questionId).slice(0, 20);
+    if (ids.length === 0 || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createQuestionsAssignment(d.classroomId, { questionIds: ids, dueAt: dueInDays(7) });
+      router.push(`/oqituvchi/sinf/${d.classroomId}#topshiriq-${created.id}`);
+    } catch (e) {
+      setCreateError(e instanceof Error && e.message ? e.message : t.createFailed);
+      setCreating(false);
+    }
+  };
 
   const p = d.pupil;
   const earned = d.achievements.filter((a) => a.earned);
@@ -176,6 +225,60 @@ export default function OquvchiPage() {
       <AdminCard title={t.activity4} action={<span className="text-[11px] text-dust">{t.activityHint}</span>}>
         <WeekBars weeks={d.weeks} />
       </AdminCard>
+
+      {mistakes.length > 0 || d.mistakes !== undefined ? (
+        <AdminCard
+          title={t.mistakes}
+          action={
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] text-dust">{t.mistakesHint(openMistakes.length, mistakes.length)}</span>
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-parchment">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-[#c8a247]"
+                  checked={onlyOpen}
+                  onChange={(e) => setOnlyOpen(e.target.checked)}
+                />
+                {t.notFixed}
+              </label>
+            </div>
+          }
+        >
+          {mistakes.length === 0 ? <Empty>{t.noMistakes}</Empty> : shownMistakes.length === 0 ? <Empty>{t.noOpenMistakes}</Empty> : (
+            <Table head={t.mistakeHead}>
+              {shownMistakes.map((m) => (
+                <Row key={m.questionId}>
+                  <Cell className="max-w-xs font-semibold text-marble">{questionText(m, lang)}</Cell>
+                  <Cell className="text-[#e8a99f]">{inLang(m.chosenRu, m.chosen, lang)}</Cell>
+                  <Cell className="text-feruza-bright">{inLang(m.correctRu, m.correct, lang)}</Cell>
+                  <Cell className="text-[11px] text-dust">{fmtDate(m.at, lang)}</Cell>
+                  <Cell className="text-right">
+                    {m.fixed ? <Pill tone="ok">{t.fixed}</Pill> : m.factCardId !== null && (
+                      <a
+                        href={`/kutubxona?karta=${m.factCardId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[44px] items-center text-[11px] font-semibold text-zar-bright underline-offset-4 hover:underline"
+                      >
+                        {t.viewCard}
+                      </a>
+                    )}
+                  </Cell>
+                </Row>
+              ))}
+            </Table>
+          )}
+          {openMistakes.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <AdminButton variant="zar" className="min-h-[44px]" disabled={creating} onClick={makeAssignment}>
+                {creating ? t.creating : t.makeAssignment}
+              </AdminButton>
+              <span className="text-[11px] text-dust">{t.makeHint}</span>
+            </div>
+          )}
+          {createError && <div className="mt-3"><Notice>{createError}</Notice></div>}
+        </AdminCard>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <AdminCard title={t.quizzes} action={<span className="text-[11px] text-dust">{t.quizzesHint(p.quizzesTotal)}</span>}>

@@ -5,7 +5,7 @@
 // /api/auth/login orqali, lekin rol TEACHER yoki ADMIN bo'lmasa — qabul
 // qilinmaydi: bu platforma bolalar uchun emas.
 
-import { API_URL, AssignmentKind, AssignmentStatus, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
+import { API_URL, AssignmentKind, AssignmentStatus, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, PupilTopicScore, QuestionStat, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
 import { currentLang, Lang, Texts } from "@/lib/lang";
 import { suggestUsername } from "@/lib/username";
 
@@ -203,9 +203,27 @@ export type PupilDetail = {
   heroes: HeroTalk[];
   achievements: Achievement[];
   films: FilmRow[];
+  /** Xatolar (B57): har savol bo'yicha eng oxirgisi, yangilari birinchi; eski serverda yo'q. */
+  mistakes?: MistakeRow[];
 };
 
-export type { ClassPupil, ClassReport, HeroTalk, TeacherClass, TopicStat, WeekActivity };
+/** O'quvchining xatosi (server: `QuestionReport.MistakeRow`). `fixed` — keyin to'g'ri javob bergan. */
+export type MistakeRow = {
+  questionId: number;
+  questionUz: string;
+  questionRu: string | null;
+  chosen: string;
+  chosenRu: string | null;
+  correct: string;
+  correctRu: string | null;
+  factCardId: number | null;
+  at: string | null;
+  fixed: boolean;
+};
+
+export type { ClassPupil, ClassReport, HeroTalk, PupilTopicScore, QuestionStat, TeacherClass, TopicStat, WeekActivity };
+// Qo'ng'iroqcha (B29): o'qituvchi va o'quvchi bir xil turdan foydalanadi
+export type { NotificationFeed, NotificationItem } from "@/lib/api";
 
 // ============================ Umumiy statistika ============================
 
@@ -273,6 +291,15 @@ export function pupilName(p: ClassPupil): string {
 /** Qisqa ism: haqiqiy ism-familiya yoki taxallus (qavssiz) — proyektor/podium kabi tor joylar uchun. */
 export function pupilShortName(p: ClassPupil): string {
   const real = [p.firstName, p.lastName].filter(Boolean).join(" ");
+  return real || p.displayName?.trim() || `#${p.profileId}`;
+}
+
+/**
+ * Jurnal tartibidagi ism: «Familiya Ism» (B79). Haqiqiy ism-familiya bo'lmasa —
+ * taxallus, u ham bo'lmasa — #id.
+ */
+export function journalName(p: { profileId: number; firstName: string | null; lastName: string | null; displayName: string | null }): string {
+  const real = [p.lastName, p.firstName].map((s) => s?.trim()).filter(Boolean).join(" ");
   return real || p.displayName?.trim() || `#${p.profileId}`;
 }
 
@@ -527,6 +554,40 @@ export const extendAssignment = (assignmentId: number, dueAt: string) =>
 export const closeAssignment = (assignmentId: number) =>
   teacherApi<void>(`/api/teacher/assignments/${assignmentId}/close`, { method: "POST" });
 
+/** Panelning «Diqqat talab» qatori uchun ochiq topshiriqning qisqa ko'rinishi (B55). */
+export type AssignmentSummary = {
+  id: number;
+  classroomId: number;
+  titleUz: string;
+  titleRu: string | null;
+  dueAt: string;
+  /** Talabni bajarganlar (AssignmentView.doneWithThreshold; chegaradan past urinish hisobga olinmaydi). */
+  done: number;
+  total: number;
+};
+
+/**
+ * Barcha sinflarning ochiq (yopilmagan) topshiriqlari. Umumiy endpoint yo'q —
+ * har bir sinf alohida so'raladi; bitta sinf xato bersa, qolganlari ko'rsatiladi
+ * (ko'rsatmalar topshiriqsiz ham ishlashi kerak).
+ */
+export async function fetchOpenAssignments(classes: { id: number }[]): Promise<AssignmentSummary[]> {
+  const lists = await Promise.all(
+    classes.map((c) =>
+      fetchAssignments(c.id)
+        .then((rows) =>
+          rows
+            .filter((a) => !a.closedAt)
+            .map((a): AssignmentSummary => ({
+              id: a.id, classroomId: c.id, titleUz: a.titleUz, titleRu: a.titleRu, dueAt: a.dueAt, done: a.doneWithThreshold, total: a.total,
+            })),
+        )
+        .catch((): AssignmentSummary[] => []),
+    ),
+  );
+  return lists.flat();
+}
+
 /** «2026-09-19T10:12:00+05:00» → «19.09.2026» (brauzer lokaliga bog'liq emas — xabar va CSV uchun). */
 export function ddmmyyyy(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -633,4 +694,122 @@ export function assignmentCsv(grid: AssignmentGrid, lang: Lang = "uz"): string {
     ].map(q).join(";"),
   );
   return "\ufeff" + [l.head.map(q).join(";"), ...rows].join("\r\n");
+}
+
+// ============================ Savollar hisoboti (B57) ============================
+
+/** Savol matni tilga qarab (ruscha yo'q bo'lsa — o'zbekcha). */
+export function questionText(q: { questionUz: string; questionRu: string | null }, lang: Lang): string {
+  return inLang(q.questionRu, q.questionUz, lang);
+}
+
+/** Variantlar tilga qarab; ruscha ro'yxat uzunligi mos kelmasa — o'zbekcha. */
+export function questionOptions(q: Pick<QuestionStat, "options" | "optionsRu">, lang: Lang): string[] {
+  return lang === "ru" && q.optionsRu && q.optionsRu.length === q.options.length ? q.optionsRu : q.options;
+}
+
+/** To'g'ri javob matni tilga qarab. */
+export function correctAnswerText(q: Pick<QuestionStat, "options" | "optionsRu" | "correctIndex">, lang: Lang): string {
+  return questionOptions(q, lang)[q.correctIndex] ?? "—";
+}
+
+/** «Eng qiyin» deb sanaladigan xato ulushi: tanlov bo'lmasa shu chegaradan yuqorilari olinadi. */
+export const HARD_WRONG_PCT = 40;
+
+/** Topshiriq va «keyingi dars» uchun savollar: tanlanganlar, bo'lmasa — xatosi ≥ 40 % bo'lganlarning hammasi. */
+export function pickedQuestionIds(stats: QuestionStat[], selected: Set<number> | number[]): number[] {
+  const chosen = new Set(selected);
+  const manual = stats.filter((s) => chosen.has(s.questionId));
+  return (manual.length > 0 ? manual : stats.filter((s) => s.wrongPct >= HARD_WRONG_PCT)).map((s) => s.questionId);
+}
+
+const QUESTIONS_CSV: Texts<string[]> = {
+  uz: ["Savol", "Urinishlar", "O'quvchilar", "Xato %", "To'g'ri javob", "A/B/C/D taqsimot", "Maslahat"],
+  ru: ["Вопрос", "Попытки", "Ученики", "Ошибок %", "Правильный ответ", "Распределение A/B/C/D", "Подсказки"],
+};
+
+/**
+ * «Eng qiyin savollar» CSV (Excel uchun BOM va «;» — pupilsCsv bilan bir xil qoida).
+ * Taqsimot — variantlar tartibida «3/1/0/2», oxirgi raqam — javobsiz.
+ */
+export function questionsCsv(stats: QuestionStat[], lang: Lang = "uz"): string {
+  const l = QUESTIONS_CSV[lang] ?? QUESTIONS_CSV.uz;
+  const rows = stats.map((s) =>
+    [
+      questionText(s, lang),
+      s.attempts,
+      s.pupils,
+      s.wrongPct,
+      correctAnswerText(s, lang),
+      s.distribution.join("/"),
+      s.hintUsed,
+    ].map(csvCell).join(";"),
+  );
+  return "\ufeff" + [l.map(csvCell).join(";"), ...rows].join("\r\n");
+}
+
+// ---- «Keyingi darsga qo'shish»: savollar ro'yxati brauzerda saqlanadi (B64 o'qiydi) ----
+
+export const NEXT_LESSON_KEY = "tirik-teacher-next-lesson";
+
+/** Saqlangan savollar; ombor yo'q yoki buzilgan bo'lsa — bo'sh ro'yxat. */
+export function getNextLesson(): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(NEXT_LESSON_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Savollarni qo'shadi (takrorlanmaydi); yangi ro'yxatni qaytaradi. Ombor yozilmasa ham ro'yxat qaytadi. */
+export function addManyToNextLesson(questionIds: number[]): number[] {
+  const next = [...new Set([...getNextLesson(), ...questionIds])];
+  try {
+    localStorage.setItem(NEXT_LESSON_KEY, JSON.stringify(next));
+  } catch {
+    // ombor to'la yoki yopiq — tugma baribir ishlaganday ko'rinmasin: chaqiruvchi ro'yxatga qaraydi
+  }
+  return next;
+}
+
+export const addToNextLesson = (questionId: number): number[] => addManyToNextLesson([questionId]);
+
+export function clearNextLesson(): void {
+  try {
+    localStorage.removeItem(NEXT_LESSON_KEY);
+  } catch {
+    // ombor yopiq — tozalanadigan narsa ham yo'q
+  }
+}
+
+// ---- Ustun × o'quvchi × savol jadvali va «Shu savollardan topshiriq» ----
+
+export type GridQuestion = { id: number; questionUz: string; questionRu: string | null };
+export type GridPupil = { profileId: number; name: string };
+/** `cells`: profil → savol → OK | WRONG; javob yo'q — yozuv yo'q (JSON kalitlari matn). */
+export type QuestionGrid = {
+  assignmentId: number;
+  questions: GridQuestion[];
+  pupils: GridPupil[];
+  cells: Record<string, Record<string, "OK" | "WRONG">>;
+};
+
+export const fetchQuestionGrid = (assignmentId: number) =>
+  teacherApi<QuestionGrid>(`/api/teacher/assignments/${assignmentId}/grid`);
+
+/** Aniq savollar ro'yxatidan topshiriq (≤20 ta); tur serverda QUESTIONS deb aniqlanadi. */
+export const createQuestionsAssignment = (
+  classId: number | string,
+  input: { questionIds: number[]; dueAt: string; titleUz?: string },
+) =>
+  teacherApi<AssignmentView>(`/api/teacher/classes/${classId}/assignments`, {
+    method: "POST",
+    body: JSON.stringify({ questionIds: input.questionIds.slice(0, 20), dueAt: input.dueAt, titleUz: input.titleUz }),
+  });
+
+/** Muddat: bugundan `days` kun keyin, shu kunning oxiri (mahalliy vaqt). */
+export function dueInDays(days: number, now: Date = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return endOfDayIso(dateInputValue(d)) ?? d.toISOString();
 }

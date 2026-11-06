@@ -1,6 +1,7 @@
 package uz.tiriktarix.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 @ConfigurationProperties(prefix = "tirik-tarix")
 public record AppProperties(Cors cors, Chat chat, Quiz quiz, Auth auth, Admin admin, Voice voice,
@@ -72,6 +73,28 @@ public record AppProperties(Cors cors, Chat chat, Quiz quiz, Auth auth, Admin ad
                        String llmModel) {
     }
 
-    public record Quiz(int microQuizSize, int eraTestSize, int filmQuizSize, int xpPerCorrect) {
+    /**
+     * Test sozlamalari. B71 «Mikro-dars»: {@code lessonCards} — bir darsdagi
+     * kartochkalar (taxminiy), {@code lessonQuestions} — savollar soni,
+     * {@code lessonXpPerCorrect} — har to'g'ri javob uchun XP (faqat birinchi urinishda).
+     */
+    public record Quiz(int microQuizSize, int eraTestSize, int filmQuizSize, int xpPerCorrect,
+                       int lessonCards, int lessonQuestions, int lessonXpPerCorrect) {
+
+        /** Mikro-dars standartlari: 5 kartochka, 3 savol, to'g'ri javobga 5 XP. */
+        public static final int DEFAULT_LESSON_CARDS = 5;
+        public static final int DEFAULT_LESSON_QUESTIONS = 3;
+        public static final int DEFAULT_LESSON_XP = 5;
+
+        /** Bir nechta konstruktor bor — Spring qaysi biri bilan bog'lashini aniq bilsin. */
+        @ConstructorBinding
+        public Quiz {
+        }
+
+        /** Eski (mikro-darssiz) shakl — mavjud sinovlar uchun; dars qiymatlari standart. */
+        public Quiz(int microQuizSize, int eraTestSize, int filmQuizSize, int xpPerCorrect) {
+            this(microQuizSize, eraTestSize, filmQuizSize, xpPerCorrect,
+                    DEFAULT_LESSON_CARDS, DEFAULT_LESSON_QUESTIONS, DEFAULT_LESSON_XP);
+        }
     }
 }
