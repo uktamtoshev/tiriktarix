@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  createQuestionsAssignment, dueInDays, fmtDate, inLang, PupilDetail, pupilName, questionText, ruPlural, teacherApi,
+  ClassAward, createQuestionsAssignment, dueInDays, fetchClassAwards, fmtDate, inLang, PupilDetail, pupilName,
+  pupilShortName, questionText, ruPlural, teacherApi,
 } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import MascotImage from "@/components/mascots/MascotImage";
+import AwardSheet from "@/components/teacher/AwardSheet";
 
 const TXT = {
   uz: {
@@ -65,6 +67,13 @@ const TXT = {
     creating: "Yaratilmoqda…",
     createFailed: "Topshiriq yaratilmadi. Qayta urinib ko'ring.",
     viewCard: "Kartani ko'rish →",
+    award: "Maqtash",
+    awardedToday: "Bugun maqtalgan",
+    awardsTitle: "Maqtovlar",
+    awardsHint: (n: number) => `Oxirgi 90 kunda: ${n} ta`,
+    noAwards: "Hali maqtov yubormagansiz. «Maqtash» tugmasi bilan birinchi stikerni yuboring.",
+    thanked: "✓ Rahmat",
+    unopened: "Xat ochilmagan",
   },
   ru: {
     loading: "Загрузка…",
@@ -119,6 +128,13 @@ const TXT = {
     creating: "Создаём…",
     createFailed: "Не удалось создать задание. Попробуйте ещё раз.",
     viewCard: "Открыть карточку →",
+    award: "Похвалить",
+    awardedToday: "Сегодня уже хвалили",
+    awardsTitle: "Похвалы",
+    awardsHint: (n: number) => `За 90 дней: ${n}`,
+    noAwards: "Вы ещё не отправляли похвал. Нажмите «Похвалить» и отправьте первый стикер.",
+    thanked: "✓ Спасибо",
+    unopened: "Письмо не открыто",
   },
 };
 
@@ -140,9 +156,31 @@ export default function OquvchiPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
+  /** B30: maqtov varag'i ochiqmi; yuborilgach ma'lumot qayta olinadi (reload). */
+  const [awardOpen, setAwardOpen] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [awards, setAwards] = useState<ClassAward[]>([]);
+
   useEffect(() => {
     teacherApi<PupilDetail>(`/api/teacher/pupils/${profileId}`).then(setD).catch((e: Error) => setError(e.message));
-  }, [profileId]);
+  }, [profileId, reload]);
+
+  // Bu bolaning maqtovlari: sinfniki ro'yxatdan filtrlanadi (alohida endpoint yo'q)
+  const classroomId = d?.classroomId ?? null;
+  useEffect(() => {
+    if (classroomId === null) return;
+    let alive = true;
+    fetchClassAwards(classroomId, 90)
+      .then((all) => {
+        if (alive) setAwards(all.filter((a) => String(a.profileId) === String(profileId)));
+      })
+      .catch(() => {
+        if (alive) setAwards([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [classroomId, profileId, reload]);
 
   const mistakes = useMemo(() => d?.mistakes ?? [], [d]);
   const openMistakes = useMemo(() => mistakes.filter((m) => !m.fixed), [mistakes]);
@@ -190,7 +228,13 @@ export default function OquvchiPage() {
           {p.displayName && <p className="mt-1 text-xs text-dust">{t.nickOnSite} <span className="text-parchment">{p.displayName}</span></p>}
           </div>
         </div>
-        <div className="text-right">
+        <div className="flex flex-col items-end gap-2 text-right">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {p.awardedToday && <Pill tone="ok">✓ {t.awardedToday}</Pill>}
+            <AdminButton variant="zar" className="min-h-[44px]" onClick={() => setAwardOpen(true)}>
+              <span aria-hidden>🌟</span> {t.award}
+            </AdminButton>
+          </div>
           <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classRank}</p>
           <p className="font-display text-3xl font-bold text-zar-bright">
             {d.classRank}<span className="text-base text-dust"> / {d.classSize}</span>
@@ -224,6 +268,24 @@ export default function OquvchiPage() {
 
       <AdminCard title={t.activity4} action={<span className="text-[11px] text-dust">{t.activityHint}</span>}>
         <WeekBars weeks={d.weeks} />
+      </AdminCard>
+
+      <AdminCard title={t.awardsTitle} action={<span className="text-[11px] text-dust">{t.awardsHint(awards.length)}</span>}>
+        {awards.length === 0 ? <Empty>{t.noAwards}</Empty> : (
+          <ul className="space-y-3 text-sm">
+            {awards.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                <span aria-hidden className="text-xl leading-none">{a.emoji}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold text-marble">{inLang(a.titleRu, a.titleUz, lang)}</span>
+                  <span className="ml-2 text-[11px] text-dust">{fmtDate(a.createdAt, lang)} · +{a.xp} XP</span>
+                  {a.text && <span className="mt-0.5 block break-words text-dust">{a.text}</span>}
+                </span>
+                {a.thanked ? <Pill tone="ok">{t.thanked}</Pill> : !a.seen && <Pill tone="dust">{t.unopened}</Pill>}
+              </li>
+            ))}
+          </ul>
+        )}
       </AdminCard>
 
       {mistakes.length > 0 || d.mistakes !== undefined ? (
@@ -358,6 +420,15 @@ export default function OquvchiPage() {
           )}
         </AdminCard>
       </div>
+      {awardOpen && (
+        <AwardSheet
+          classId={d.classroomId}
+          targets={[{ profileId: p.profileId, name: pupilShortName(p) }]}
+          classSize={d.classSize}
+          onClose={() => setAwardOpen(false)}
+          onDone={() => setReload((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }

@@ -15,6 +15,8 @@ vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   getClientId: () => "bola-1",
   tellMascot: vi.fn(),
+  // «Keyingi qadam» (B07) natija ekranida tavsiya so'raydi — sinovda bo'sh
+  fetchNextSteps: () => Promise.resolve([]),
 }));
 vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
@@ -504,5 +506,34 @@ describe("QuizRunner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ha, yakunlash" }));
     expect(await screen.findByText("Sinov yakuni")).toBeInTheDocument();
     expect(screen.getAllByText("maslahat bilan")).toHaveLength(1);
+  });
+
+  it("natija ekrani: qalqon berilgani yoki ishlatilgani sababi bilan yoziladi", async () => {
+    for (const [extra, text] of [
+      [{ shieldGranted: true }, "🛡️ +1 qalqon: xatosiz test uchun!"],
+      [{ shieldUsed: true }, "🛡️ Qalqon seriyangni saqladi"],
+    ] as const) {
+      apiMock.mockImplementation((path: string, init?: { body?: string }) =>
+        path === "/api/quiz/submit" ? Promise.resolve({ ...RESULT, ...extra }) : server(path, init),
+      );
+      const { unmount } = render(<QuizRunner questions={QUESTIONS} scope="era:temuriylar" />);
+      answerFirst();
+      fireEvent.click(screen.getByRole("button", { name: "Keyingi →" }));
+      fireEvent.click(screen.getByRole("button", { name: "Yakunlash" }));
+      fireEvent.click(screen.getByRole("button", { name: "Ha, yakunlash" }));
+      expect(await screen.findByTestId("shield-line")).toHaveTextContent(text);
+      unmount();
+      localStorage.clear();
+    }
+  });
+
+  it("natija ekrani: qalqon belgisi bo'lmasa qator chizilmaydi", async () => {
+    render(<QuizRunner questions={QUESTIONS} scope="era:temuriylar" />);
+    answerFirst();
+    fireEvent.click(screen.getByRole("button", { name: "Keyingi →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yakunlash" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ha, yakunlash" }));
+    expect(await screen.findByText("Sinov yakuni")).toBeInTheDocument();
+    expect(screen.queryByTestId("shield-line")).toBeNull();
   });
 });

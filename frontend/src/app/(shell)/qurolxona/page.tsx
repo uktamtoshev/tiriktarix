@@ -140,6 +140,7 @@ const COUNTABLE = new Set([
   "QUIZ_PERFECT",
   "RIDDLE_COUNT",
   "TALK_HEROES",
+  "TEACHER_AWARDS",
 ]);
 
 function showsProgress(item: AvatarItem): boolean {

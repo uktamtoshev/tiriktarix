@@ -435,7 +435,7 @@ export default function TestsPage() {
     };
   }, [country, loadKey]);
 
-  /* O'qituvchi topshirig'i (B27) «/testlar?era=temuriylar» ga olib keladi: davrlar
+  /* O'qituvchi topshirig'i (B27) «/testlar?era=temuriylar» (yoki tavsiya, B07, «?davr=temuriylar») ga olib keladi: davrlar
      yuklangach shu davr BIR MARTA tanlanadi va bola darrov qurol tanlashga
      tushadi. useSearchParams o'rniga manzildan o'qiladi — u Suspense chegarasini
      talab qilib, sahifaning server chizmasini bo'shatib qo'yardi. */
@@ -443,7 +443,9 @@ export default function TestsPage() {
   useEffect(() => {
     if (urlEraHandled.current || eras.length === 0) return;
     urlEraHandled.current = true;
-    const code = new URLSearchParams(window.location.search).get("era");
+    // «era» — o'qituvchi topshirig'i (B27), «davr» — «Keyingi qadam» tavsiyasi (B07)
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("era") ?? params.get("davr");
     const match = code ? eras.find((e) => e.code === code) : undefined;
     if (match) Promise.resolve().then(() => setSelected(match));
   }, [eras]);

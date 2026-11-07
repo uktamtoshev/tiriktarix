@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(reg -> reg
                         .requestMatchers("/api/auth/me").authenticated()
+                        // Tokenni chiqmasdan yangilash (B52): rol tasdiqlangach yangi token olinadi
+                        .requestMatchers("/api/auth/refresh").authenticated()
                         .requestMatchers("/api/avatar/**").authenticated()
                         .requestMatchers("/api/admin/auth/login").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(User.ROLE_ADMIN)

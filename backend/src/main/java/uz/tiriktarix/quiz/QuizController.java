@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.auth.AuthPrincipal;
+import uz.tiriktarix.chat.ProbeService;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
 import uz.tiriktarix.quiz.QuizService.BestScore;
 import uz.tiriktarix.quiz.QuizService.Difficulty;
@@ -43,14 +44,29 @@ public class QuizController {
     }
 
     private final QuizService quizService;
+    private final ProbeService probeService;
 
-    public QuizController(QuizService quizService) {
+    public QuizController(QuizService quizService, ProbeService probeService) {
         this.quizService = quizService;
+        this.probeService = probeService;
     }
 
     @GetMapping("/hero/{slug}")
     public List<QuestionDto> heroQuiz(@PathVariable String slug,
-                                      @RequestParam(required = false) Integer size) {
+                                      @RequestParam(required = false) Integer size,
+                                      @RequestParam(required = false) String clientId,
+                                      @AuthenticationPrincipal AuthPrincipal principal) {
+        // clientId berilsa va suhbatda muhokama qilingan kartochkalar bo'lsa (B19) — savollar shulardan.
+        // Hisobga bog'langan profilning suhbat mavzularini faqat egasi oladi: begonaga clientId
+        // e'tiborga olinmaydi va oddiy test beriladi.
+        if (clientId != null && !clientId.isBlank()
+                && probeService.isOwnerOrGuest(clientId, principal == null ? null : principal.clientId())) {
+            List<Long> discussed = probeService.discussedFactCardIds(slug, clientId);
+            if (!discussed.isEmpty()) {
+                return size == null ? quizService.heroQuizDiscussed(slug, discussed)
+                        : quizService.heroQuizDiscussed(slug, discussed, QuizService.clampSize(size, 0));
+            }
+        }
         return size == null ? quizService.heroQuiz(slug) : quizService.heroQuiz(slug, QuizService.clampSize(size, 0));
     }
 

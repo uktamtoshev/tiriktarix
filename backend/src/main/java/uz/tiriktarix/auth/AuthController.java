@@ -25,12 +25,15 @@ public class AuthController {
      * Ro'yxatdan o'tish so'rovi. `firstName`…`school` — V91 dan boshlab
      * majburiy: maktablar bilan ishlash uchun bola kim ekani va qayerda
      * o'qishi kerak. `birthDate` — ISO sana (yyyy-MM-dd).
+     *
+     * <p>{@code teacher=true} (B52) — «Men o'qituvchiman» arizasi: tug'ilgan sana,
+     * jins, tip va maskot kerak emas; hisob PENDING holatida ochiladi.
      */
     public record RegisterRequest(String username, String password, String gender,
                                   String archetype, String displayName,
                                   String firstName, String lastName, String birthDate,
                                   String region, String district, String school,
-                                  String anonymousClientId, String mascot) {
+                                  String anonymousClientId, String mascot, Boolean teacher) {
     }
 
     public record LoginRequest(String username, String password) {
@@ -53,9 +56,12 @@ public class AuthController {
         }
     }
 
-    /** {@code role} — USER, TEACHER yoki ADMIN: interfeys o'qituvchi kabinetiga havolani shunga qarab ko'rsatadi. */
+    /**
+     * {@code role} — USER, TEACHER yoki ADMIN: interfeys o'qituvchi kabinetiga havolani shunga qarab ko'rsatadi.
+     * {@code teacherStatus} — PENDING / APPROVED / REJECTED (B52); o'qituvchi arizasi bo'lmasa null.
+     */
     public record AuthResponse(String token, String clientId, String username, ProfileDto profile,
-                               String role) {
+                               String role, String teacherStatus) {
     }
 
     private final AuthService authService;
@@ -88,7 +94,7 @@ public class AuthController {
         var result = authService.register(request, request.anonymousClientId());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
                 ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
-                result.role());
+                result.role(), result.teacherStatus());
     }
 
     @PostMapping("/login")
@@ -107,17 +113,30 @@ public class AuthController {
         loginThrottle.succeeded(request.username());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
                 ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
-                result.role());
+                result.role(), result.teacherStatus());
     }
 
+    /** Rol va ariza holati bazadan olinadi (tokendan emas): tasdiqlanganini interfeys darhol biladi. */
     @GetMapping("/me")
     public AuthResponse me(@AuthenticationPrincipal AuthPrincipal principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring");
         }
-        LearnerProfile profile = authService.profileOf(principal);
-        return new AuthResponse(null, profile.getClientId(),
-                authService.usernameOf(principal.userId()), ProfileDto.from(profile, avatarService.archetypeOf(profile)),
-                principal.role());
+        return response(authService.me(principal), authService.usernameOf(principal.userId()));
+    }
+
+    /** Tokenni chiqmasdan qayta chiqarish: metodist rol bergach, yangi rol bilan token olinadi. */
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@AuthenticationPrincipal AuthPrincipal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring");
+        }
+        return response(authService.refresh(principal), authService.usernameOf(principal.userId()));
+    }
+
+    private AuthResponse response(AuthService.AuthResult result, String username) {
+        return new AuthResponse(result.token(), result.clientId(), username,
+                ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
+                result.role(), result.teacherStatus());
     }
 }

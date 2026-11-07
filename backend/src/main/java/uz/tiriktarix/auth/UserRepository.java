@@ -28,4 +28,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
              order by u.id desc
             """)
     Page<User> search(@Param("q") String q, Pageable pageable);
+
+    // ===== O'qituvchi arizalari (V347) =====
+
+    /** Ariza navbati: eskilari birinchi. */
+    Page<User> findByTeacherStatusOrderByTeacherRequestedAtAsc(String status, Pageable pageable);
+
+    long countByTeacherStatus(String status);
 }

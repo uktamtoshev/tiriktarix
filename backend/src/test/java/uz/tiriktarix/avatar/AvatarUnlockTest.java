@@ -1,5 +1,6 @@
 package uz.tiriktarix.avatar;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,12 +49,12 @@ class AvatarUnlockTest {
 
     /** Faqat XP va seriyasi bo'lgan surat. */
     private static QuestStats profile(int xp, int streakDays) {
-        return new QuestStats(xp, streakDays, 0, 0, 0, Map.of(), Map.of());
+        return new QuestStats(xp, streakDays, 0, 0, 0, Map.of(), Map.of(), 0);
     }
 
     private static QuestStats quests(int perfect, int riddleDays, int heroesTalked,
                                      Map<String, Integer> eras, Map<String, Integer> heroes) {
-        return new QuestStats(0, 0, perfect, riddleDays, heroesTalked, eras, heroes);
+        return new QuestStats(0, 0, perfect, riddleDays, heroesTalked, eras, heroes, 0);
     }
 
     // ===================== Eski shartlar (1.0) o'zgarmadi =====================
@@ -147,6 +148,23 @@ class AvatarUnlockTest {
         AvatarItem shield = item("SHIELD", "TALK_HEROES", 3);
         assertFalse(AvatarUnlockService.isUnlocked(shield, quests(0, 0, 2, Map.of(), Map.of())));
         assertTrue(AvatarUnlockService.isUnlocked(shield, quests(0, 0, 3, Map.of(), Map.of())));
+    }
+
+    /** B30: «Ustoz muhri» — 3 ta maqtov; 2 ta yetmaydi, progress 2/3. */
+    @Test
+    void teacherAwardsBoundaryProgressAndRequirement() {
+        AvatarItem seal = item("ACCESSORY", "TEACHER_AWARDS", 3);
+        QuestStats two = new QuestStats(0, 0, 0, 0, 0, Map.of(), Map.of(), 2);
+        QuestStats three = new QuestStats(0, 0, 0, 0, 0, Map.of(), Map.of(), 3);
+
+        assertFalse(AvatarUnlockService.isUnlocked(seal, two), "2 ta maqtov muhrni ochmaydi");
+        assertTrue(AvatarUnlockService.isUnlocked(seal, three));
+        assertTrue(AvatarUnlockService.isUnlocked(seal, new QuestStats(0, 0, 0, 0, 0, Map.of(), Map.of(), 9)));
+        assertArrayEquals(new int[]{2, 3}, AvatarUnlockService.progressOf(seal, two));
+        assertEquals("Ustozdan 3 ta maqtov ol",
+                AvatarUnlockService.requirementUz(seal, new Labels(Map.of(), Map.of())));
+        // boshqa shartlar maqtovga bog'liq emas
+        assertFalse(AvatarUnlockService.isUnlocked(item("SHIELD", "TALK_HEROES", 1), three));
     }
 
     // ============================ Progress-bar ============================

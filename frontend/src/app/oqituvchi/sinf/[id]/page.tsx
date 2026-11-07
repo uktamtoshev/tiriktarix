@@ -6,12 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addManyToNextLesson, classAverage, ClassPupil, ClassReport, createQuestionsAssignment, dueInDays, fmtDate, inLang,
   isIdle, Period, PERIOD_LABEL, PERIODS, pickedQuestionIds, pupilName, pupilsCsv, questionsCsv, questionText,
-  rankPupils, ruPlural, teacherApi, xpFor,
+  pupilShortName, rankPupils, ruPlural, teacherApi, xpFor,
 } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import PupilCards from "@/components/teacher/PupilCards";
+import AwardSheet, { AwardTarget } from "@/components/teacher/AwardSheet";
 import FirstVisitTips from "@/components/teacher/FirstVisitTips";
 import ClassInvite from "@/components/teacher/ClassInvite";
 import Assignments from "@/components/teacher/Assignments";
@@ -19,6 +20,8 @@ import GradeTable from "@/components/teacher/GradeTable";
 import QuestionBars from "@/components/teacher/QuestionBars";
 import { buildRows, DEFAULT_THRESHOLDS, PupilScore, topicScores } from "@/lib/grades";
 import { markStep } from "@/lib/teacherOnboarding";
+import { api, Era } from "@/lib/api";
+import { isPrintableScope, printHref } from "@/lib/print";
 
 type Sort = "week" | "xp" | "avg" | "name";
 type View = "cards" | "table";
@@ -75,7 +78,7 @@ const TXT = {
     sorts: [["week", "Haftalik faollik"], ["xp", "XP"], ["avg", "O'rtacha natija"], ["name", "Ism"]] as [Sort, string][],
     clickName: "Ism ustiga bosing — batafsil sahifa ochiladi",
     notFound: "Bunday ism topilmadi.",
-    tableHead: ["O'quvchi", "Daraja", "XP", "Seriya", "7 kunda", "O'rtacha", "Xatosiz", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik", ""],
+    tableHead: ["O'quvchi", "Daraja", "XP", "Seriya", "7 kunda", "O'rtacha", "Xatosiz", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik", "Maqtov", ""],
     days: (n: number) => `${n} kun`,
     weekPill: (q: number, c: number) => `${q} test · ${c} suhbat`,
     remove: "Chiqarish",
@@ -99,6 +102,14 @@ const TXT = {
     pickHint: (n: number) => `Tanlangan: ${n}. Tanlamasangiz — xatosi 40 % dan yuqori savollar olinadi.`,
     pickRow: (q: string) => `Tanlash: ${q}`,
     attemptsOf: (a: number, p: number) => `${a} (${p} o'quvchi)`,
+    print: "Chop etish",
+    award: "Maqtash",
+    awardPupil: (name: string) => `Maqtash: ${name}`,
+    awardedTodayTitle: "Bugun maqtalgan",
+    printTest: "Test",
+    printCards: "Kartochkalar",
+    printTestLabel: (topic: string) => `Chop etish: ${topic} — kalitli test`,
+    printCardsLabel: (topic: string) => `Chop etish: ${topic} — kartochkalar`,
   },
   ru: {
     loading: "Загрузка…",
@@ -144,7 +155,7 @@ const TXT = {
     sorts: [["week", "Активность за неделю"], ["xp", "XP"], ["avg", "Средний результат"], ["name", "Имя"]] as [Sort, string][],
     clickName: "Нажмите на имя — откроется подробная страница",
     notFound: "Такое имя не найдено.",
-    tableHead: ["Ученик", "Уровень", "XP", "Серия", "За 7 дней", "Средний", "Без ошибок", "Предки", "Фильмы", "Достижения", "Последняя активность", ""],
+    tableHead: ["Ученик", "Уровень", "XP", "Серия", "За 7 дней", "Средний", "Без ошибок", "Предки", "Фильмы", "Достижения", "Последняя активность", "Похвалы", ""],
     days: (n: number) => `${n} ${ruPlural(n, "день", "дня", "дней")}`,
     weekPill: (q: number, c: number) => `${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")}`,
     remove: "Исключить",
@@ -168,6 +179,14 @@ const TXT = {
     pickHint: (n: number) => `Выбрано: ${n}. Если ничего не выбрано — берутся вопросы с долей ошибок выше 40 %.`,
     pickRow: (q: string) => `Выбрать: ${q}`,
     attemptsOf: (a: number, p: number) => `${a} (${p} ${ruPlural(p, "ученик", "ученика", "учеников")})`,
+    print: "Печать",
+    award: "Похвалить",
+    awardPupil: (name: string) => `Похвалить: ${name}`,
+    awardedTodayTitle: "Сегодня уже хвалили",
+    printTest: "Тест",
+    printCards: "Карточки",
+    printTestLabel: (topic: string) => `Печать: ${topic} — тест с ключом`,
+    printCardsLabel: (topic: string) => `Печать: ${topic} — карточки`,
   },
 };
 
@@ -227,6 +246,12 @@ export default function SinfPage() {
   const [journalTopic, setJournalTopic] = useState<string | null>(null);
   const [journalAvg, setJournalAvg] = useState(false);
 
+  /** B30: maqtov varag'i — kimga ochilgan (null — yopiq). */
+  const [awardTo, setAwardTo] = useState<AwardTarget[] | "class" | null>(null);
+
+  /** B63: sinfda hali test yo'q bo'lsa «Chop etish» tugmasi birinchi davrga olib boradi. */
+  const [fallbackEra, setFallbackEra] = useState<string | null>(null);
+
   /** So'rovlar tartibi: davr tugmalari tez bosilganda eski javob yangisini bosib ketmasin. */
   const loadSeq = useRef(0);
   const load = useCallback(() => {
@@ -254,6 +279,21 @@ export default function SinfPage() {
     const hash = window.location.hash.slice(1);
     if (hash) document.getElementById(hash)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, [report]);
+
+  const topicScope = report?.topics.find((x) => isPrintableScope(x.scope))?.scope ?? null;
+  useEffect(() => {
+    if (!report || topicScope) return;
+    let alive = true;
+    api<Era[]>("/api/eras")
+      .then((eras) => {
+        if (alive && eras.length > 0) setFallbackEra(eras[0].code);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [report, topicScope]);
+  const printScope = topicScope ?? (fallbackEra ? `era:${fallbackEra}` : null);
 
   // Hisobot ochildi va sinfda o'quvchi bor — cheklistning 4-qadami (B81)
   useEffect(() => {
@@ -368,7 +408,22 @@ export default function SinfPage() {
               <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{report.classroom.code}</p>
               <p className="text-[11px] text-dust">{t.codeHint}</p>
               <ClassInvite code={report.classroom.code} nameUz={report.classroom.nameUz} schoolUz={report.classroom.schoolUz} />
-              <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={`${ADD_PUPILS_LINK} mt-3`}>{t.addPupils}</Link>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <AdminButton
+                  variant="zar"
+                  className="min-h-[44px]"
+                  disabled={report.pupils.length === 0}
+                  onClick={() => setAwardTo("class")}
+                >
+                  <span aria-hidden>🌟</span> {t.award}
+                </AdminButton>
+                <Link href={`/oqituvchi/sinf/${id}/oquvchilar`} className={ADD_PUPILS_LINK}>{t.addPupils}</Link>
+                {printScope && (
+                  <Link href={printHref(printScope, "packet")} target="_blank" rel="noopener" className={ADD_PUPILS_LINK}>
+                    🖨 {t.print}
+                  </Link>
+                )}
+              </div>
             </div>
           </header>
 
@@ -506,6 +561,28 @@ export default function SinfPage() {
                           </div>
                         </Cell>
                         <Cell className="text-right">
+                          {isPrintableScope(topic.scope) && (
+                            <span className="mr-2 inline-flex flex-wrap justify-end gap-x-3">
+                              <Link
+                                href={printHref(topic.scope, "test", 10)}
+                                target="_blank"
+                                rel="noopener"
+                                aria-label={t.printTestLabel(inLang(topic.labelRu, topic.label, lang))}
+                                className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline"
+                              >
+                                🖨 {t.printTest}
+                              </Link>
+                              <Link
+                                href={printHref(topic.scope, "cards")}
+                                target="_blank"
+                                rel="noopener"
+                                aria-label={t.printCardsLabel(inLang(topic.labelRu, topic.label, lang))}
+                                className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline"
+                              >
+                                {t.printCards}
+                              </Link>
+                            </span>
+                          )}
                           {scores && (
                             <AdminButton
                               size="sm"
@@ -627,7 +704,12 @@ export default function SinfPage() {
                 }
               >
                 {view === "cards" ? (
-                  <PupilCards pupils={pupils} period={period} onPeriod={setPeriod} />
+                  <PupilCards
+                    pupils={pupils}
+                    period={period}
+                    onPeriod={setPeriod}
+                    onAward={(p) => setAwardTo([{ profileId: p.profileId, name: pupilShortName(p) }])}
+                  />
                 ) : (
                 <>
                 <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -667,6 +749,21 @@ export default function SinfPage() {
                           <Cell className="text-dust">{p.filmsCompleted}</Cell>
                           <Cell className="text-dust">{p.achievementsEarned} / {p.achievementsTotal}</Cell>
                           <Cell className="text-[11px] text-dust">{fmtDate(p.lastActiveDate, lang)}</Cell>
+                          <Cell>
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setAwardTo([{ profileId: p.profileId, name: pupilShortName(p) }])}
+                                title={p.awardedToday ? t.awardedTodayTitle : t.award}
+                                aria-label={`${t.awardPupil(pupilShortName(p))}${p.awardedToday ? ` — ${t.awardedTodayTitle}` : ""}`}
+                                className="grid h-11 w-11 place-items-center rounded-full border border-zar/30 bg-steel/60 text-lg transition hover:border-zar"
+                              >
+                                <span aria-hidden>🌟</span>
+                              </button>
+                              {p.awardedToday && <span aria-hidden className="font-bold text-feruza-bright">✓</span>}
+                              <span className="text-dust">{p.awardsTotal}</span>
+                            </span>
+                          </Cell>
                           <Cell className="text-right"><AdminButton size="sm" onClick={() => remove(p)}>{t.remove}</AdminButton></Cell>
                         </Row>
                       );
@@ -680,6 +777,15 @@ export default function SinfPage() {
             </>
           )}
           </>
+          )}
+          {awardTo && (
+            <AwardSheet
+              classId={id}
+              targets={awardTo}
+              classSize={report.pupils.length}
+              onClose={() => setAwardTo(null)}
+              onDone={load}
+            />
           )}
         </>
       )}

@@ -129,13 +129,19 @@ public class QuizService {
      * o'tildi (XP bandning yarmi); {@code bestBeforePct} — shu natija (yo'q bo'lsa
      * null); {@code bestStreak} — eng uzun ketma-ket to'g'ri javoblar;
      * {@code streakBonusXp} — seriya uchun qo'shilgan XP (xpEarned ichida).
+     * V344: {@code shieldUsed} — qalqon o'tkazib yuborilgan kunni yopdi;
+     * {@code streakShields} — sinovdan keyingi qalqonlar soni; {@code milestone} —
+     * bugun erishilgan yangi seriya bosqichi (0 — yo'q); {@code shieldGranted} — shu
+     * sinov uchun xatosiz test qalqoni berildi.
      */
     public record SubmitResult(int score, int total, int xpEarned, int totalXp,
                                int streakDays, boolean firstAttempt,
                                List<AnswerReview> reviews,
                                List<AvatarService.UnlockedItem> newlyUnlocked,
                                boolean recordBeaten, Integer bestBeforePct,
-                               int bestStreak, int streakBonusXp) {
+                               int bestStreak, int streakBonusXp,
+                               boolean shieldUsed, int streakShields, int milestone,
+                               boolean shieldGranted) {
     }
 
     /** Bitta mavzu (davr/qahramon/film) bo'yicha eng yaxshi natija — barcha qiyinliklar birga. */
@@ -291,6 +297,55 @@ public class QuizService {
                 .limit(limit)
                 .map(QuestionDto::from)
                 .toList();
+    }
+
+    /**
+     * Suhbatdan keyingi mikro-sinov (B19): avval ajdod bilan MUHOKAMA QILINGAN
+     * kartochkalarga tayangan savollar (kartochkalar tartibida, har kartochkadan
+     * navbat bilan), keyin qahramon pulidan tasodifiy savollar bilan to'ldiriladi.
+     */
+    public List<QuestionDto> heroQuizDiscussed(String heroSlug, List<Long> factCardIds) {
+        return heroQuizDiscussed(heroSlug, factCardIds, properties.quiz().microQuizSize());
+    }
+
+    public List<QuestionDto> heroQuizDiscussed(String heroSlug, List<Long> factCardIds, int limit) {
+        var hero = heroRepository.findBySlug(heroSlug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Qahramon topilmadi"));
+        List<QuizQuestion> picked = new ArrayList<>();
+        if (factCardIds != null && !factCardIds.isEmpty()) {
+            List<QuizQuestion> byCard = new ArrayList<>(
+                    questionRepository.findByHeroIdAndFactCardIdIn(hero.getId(), factCardIds));
+            Collections.shuffle(byCard);
+            // Bir kartochka butun testni egallamasin: har kartochkadan navbat bilan bittadan
+            for (int round = 0; picked.size() < limit; round++) {
+                boolean any = false;
+                for (Long cardId : factCardIds) {
+                    List<QuizQuestion> ofCard = byCard.stream()
+                            .filter(q -> Objects.equals(q.getFactCardId(), cardId)).toList();
+                    if (round < ofCard.size() && picked.size() < limit) {
+                        picked.add(ofCard.get(round));
+                        any = true;
+                    }
+                }
+                if (!any) {
+                    break;
+                }
+            }
+        }
+        if (picked.size() < limit) {
+            Set<Long> taken = new HashSet<>();
+            picked.forEach(q -> taken.add(q.getId()));
+            List<QuizQuestion> rest = new ArrayList<>(questionRepository.findByHeroId(hero.getId()));
+            rest.removeIf(q -> taken.contains(q.getId()));
+            Collections.shuffle(rest);
+            for (QuizQuestion q : rest) {
+                if (picked.size() >= limit) {
+                    break;
+                }
+                picked.add(q);
+            }
+        }
+        return picked.stream().map(QuestionDto::from).toList();
     }
 
     /** M4. Davr testi: bankdan tasodifiy tanlab olingan savollar. */
@@ -655,7 +710,16 @@ public class QuizService {
         var statsBefore = avatarService.statsOf(before);
         // Yutuqlar (B29): sinovdan oldingi holat — keyin yangi olinganlari qo'ng'iroqchaga tushadi
         var achievementsBefore = notifications == null ? null : notifications.earnedAchievements(before);
-        LearnerProfile profile = profileService.recordActivity(clientId, xpEarned);
+        var activity = profileService.recordActivityDetailed(clientId, xpEarned);
+        LearnerProfile profile = activity.profile();
+        // Xatosiz test (kamida 3 savol, topishmoqsiz) — seriya qalqoni (V344); jihoz hisobidan oldin
+        // Hiyla bo'lmasin: savollar takrorsiz (kamida 3 ta har xil) va shu mavzuda hali 100% bo'lmagan
+        boolean shieldGranted = false;
+        if (score == answers.size() && !(target instanceof Scope.Riddle)
+                && distinctQuestions(answers) >= MIN_SHIELD_QUESTIONS
+                && (bestBefore == null || bestBefore < 100)) {
+            shieldGranted = profile.grantShield();
+        }
         // Yangi natija kvest ko'rsatkichlariga darhol qo'shilishi uchun flush qilamiz
         String stored = storedScope(scope, target, difficulty);
         QuizResult result = resultRepository.saveAndFlush(
@@ -682,7 +746,17 @@ public class QuizService {
         }
         return new SubmitResult(score, answers.size(), xpEarned, profile.getXp(),
                 profile.getStreakDays(), firstAttempt, reviews, unlocked,
-                recordBeaten, bestBefore, bestStreak, streakBonus);
+                recordBeaten, bestBefore, bestStreak, streakBonus,
+                activity.touch().shieldUsed(), profile.getStreakShields(), activity.touch().milestone(),
+                shieldGranted);
+    }
+
+    /** Xatosiz test uchun qalqon berishga kerak bo'lgan eng kam har xil savol. */
+    static final int MIN_SHIELD_QUESTIONS = 3;
+
+    /** Javoblardagi takrorlanmagan savollar soni (id si yo'qlar hisobga olinmaydi). */
+    static long distinctQuestions(List<AnswerItem> answers) {
+        return answers.stream().map(AnswerItem::questionId).filter(java.util.Objects::nonNull).distinct().count();
     }
 
     // ============================ «Ikkinchi imkoniyat» (V339) ============================

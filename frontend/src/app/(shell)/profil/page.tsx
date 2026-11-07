@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, Gender, getClientId, getRole, getToken, logout, ProfileStats, Rank, Role } from "@/lib/api";
+import { api, authApi, AvatarState, fetchAwards, Gender, getClientId, getRole, getToken, logout, ProfileStats, Rank, Role, TeacherAwardView } from "@/lib/api";
 import { Archetype, archetypeName, archetypesOf, fetchArchetypes } from "@/lib/archetypes";
 import Character from "@/components/art/Character";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
+import AwardLetter from "@/components/AwardLetter";
 import ClassroomJoin from "@/components/ClassroomJoin";
+import TeacherAccountGate from "@/components/TeacherAccountGate";
 import DailyQuests from "@/components/DailyQuests";
+import NextSteps from "@/components/NextSteps";
+import StreakWeek from "@/components/StreakWeek";
 import MascotImage from "@/components/mascots/MascotImage";
 import MascotPicker from "@/components/mascots/MascotPicker";
 import Panel from "@/components/ui/Panel";
@@ -65,6 +69,8 @@ const TXT = {
     teacherTitle: "Учитель",
     teacherHint: "Это учительский аккаунт. Классы и отчёты — в панели.",
     teacherOpen: "Открыть панель учителя →",
+    awardsTitle: "Похвалы учителя",
+    awardsEmpty: "Похвал пока нет — вступи в класс и будь активнее",
   },
   uz: {
     loading: "Yuklanmoqda…",
@@ -112,6 +118,8 @@ const TXT = {
     teacherTitle: "O'qituvchi",
     teacherHint: "Bu hisob — o'qituvchi hisobi. Sinflaringiz va hisobotlar panelda.",
     teacherOpen: "O'qituvchi paneliga o'tish →",
+    awardsTitle: "Ustoz maqtovlari",
+    awardsEmpty: "Hali maqtov yo'q — sinfga qo'shil va faol bo'l",
   },
   uk: {
     ranks: {
@@ -167,6 +175,8 @@ const TXT = {
     teacherTitle: "Учитель",
     teacherHint: "Це вчительський акаунт. Класи та звіти — у панелі.",
     teacherOpen: "Відкрити панель учителя →",
+    awardsTitle: "Похвали вчителя",
+    awardsEmpty: "Похвал поки немає — приєднайся до класу й будь активнішим",
   },
 };
 
@@ -195,6 +205,10 @@ function demoStatsFrom(real: ProfileStats): ProfileStats {
       activeToday: true,
       mascot: null,
       streakAtRisk: false,
+      streakShields: 1,
+      shieldUsedToday: false,
+      pendingMilestone: 0,
+      weekDays: [true, true, false, true, true, true, true],
     },
     totalQuizzes: 14,
     perfectQuizzes: 5,
@@ -210,7 +224,7 @@ function demoStatsFrom(real: ProfileStats): ProfileStats {
   };
 }
 
-export default function ProfilePage() {
+function PupilProfile() {
   const t = useT(TXT);
   const { lang } = useLang();
   const [real, setReal] = useState<ProfileStats | null>(null);
@@ -229,6 +243,8 @@ export default function ProfilePage() {
   const [ranks, setRanks] = useState<Rank[]>([]);
   /* Sessiya roli — o'qituvchi/admin bo'lsa panelga kartochka (B51). Faqat ko'rsatish uchun. */
   const [role, setRole] = useState<Role>("USER");
+  /* O'qituvchi xatlari (B30): null — kirmagan yoki yuklanmadi, bo'lim ko'rsatilmaydi */
+  const [awards, setAwards] = useState<TeacherAwardView[] | null>(null);
 
   /** Yutuqlar statistikasi: birinchi yuklash ham, «Qayta urinish» ham shu. */
   const load = useCallback(() => {
@@ -248,6 +264,7 @@ export default function ProfilePage() {
     api<Rank[]>("/api/ranks").then(setRanks).catch(() => setRanks([]));
     Promise.resolve().then(load);
     if (getToken()) {
+      fetchAwards().then(setAwards).catch(() => setAwards(null));
       authApi<AvatarState>("/api/avatar")
         .then((next) => {
           setAvatar(next);
@@ -256,6 +273,14 @@ export default function ProfilePage() {
         .catch(() => setAvatar(null));
     }
   }, [load]);
+
+  // Sarlavhadagi konvert /profil#maqtovlar ga olib keladi: xatlar kech yuklangani uchun o'zimiz suramiz
+  const awardsReady = awards !== null;
+  useEffect(() => {
+    if (awardsReady && window.location.hash === "#maqtovlar") {
+      document.getElementById("maqtovlar")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  }, [awardsReady]);
 
   /** Tipni almashtirish bepul: jihozlar joyida qoladi, faqat qiyofa o'zgaradi. */
   async function chooseArchetype(code: string) {
@@ -382,7 +407,15 @@ export default function ProfilePage() {
             <LeaderboardButton />
           </div>
         </div>
+
+        {/* Haftalik 7 doira va seriya qalqoni (B05) */}
+        <div className="mt-7 border-t border-steel-2/70 pt-5">
+          <StreakWeek weekDays={p.weekDays} streakDays={p.streakDays} shields={p.streakShields ?? 0} />
+        </div>
       </Panel>
+
+      {/* ===================== Keyingi qadam: shaxsiy tavsiyalar (B07) ===================== */}
+      <NextSteps variant="profile" limit={5} />
 
       {/* ===================== Bugun: kunlik topshiriqlar ===================== */}
       <DailyQuests compact />
@@ -562,6 +595,27 @@ export default function ProfilePage() {
       {/* ===================== Sinf (V320) ===================== */}
       <ClassroomJoin />
 
+      {/* ===================== Ustoz maqtovlari (B30) ===================== */}
+      {awards !== null && (
+        <section id="maqtovlar" className="scroll-mt-24" aria-labelledby="maqtovlar-title">
+          <h2 id="maqtovlar-title" className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">
+            <span aria-hidden>💌</span>
+            {t.awardsTitle}
+          </h2>
+          {awards.length === 0 ? (
+            <p className="mt-3 text-sm text-dust">{t.awardsEmpty}</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {awards.map((a) => (
+                <li key={a.id}>
+                  <AwardLetter award={a} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {/* ===================== Unvonlar zinasi ===================== */}
       <section>
         <h2 className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">
@@ -695,5 +749,17 @@ export default function ProfilePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * Profil. O'qituvchi hisobi (ariza yoki TEACHER roli, B52) o'quvchi sahnasini
+ * ko'rmaydi — uning o'rniga ariza holati (TeacherAccountGate).
+ */
+export default function ProfilePage() {
+  return (
+    <TeacherAccountGate>
+      <PupilProfile />
+    </TeacherAccountGate>
   );
 }

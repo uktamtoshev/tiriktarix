@@ -123,7 +123,8 @@ public class LeaderboardService {
             return null;
         }
         Optional<LearnerProfile> mine = profileRepository.findByClientId(clientId);
-        if (mine.isEmpty() || mine.get().getXp() <= 0) {
+        // O'qituvchi hisoblari (V347) ochiq reytingda qatnashmaydi — «men» qatori ham yo'q
+        if (mine.isEmpty() || mine.get().getXp() <= 0 || mine.get().isExcludedFromRanking()) {
             return null;
         }
         LearnerProfile p = mine.get();
@@ -154,11 +155,13 @@ public class LeaderboardService {
         Map<Long, LearnerProfile> profiles = new LinkedHashMap<>();
         profileRepository.findAllById(ordered).forEach(p -> profiles.put(p.getId(), p));
 
+        // Reytingdan chiqarilgan profillar (o'qituvchi arizachilari, V347) jadvalga kirmaydi;
+        // o'rin ular o'tkazib yuborilgach hisoblanadi — raqamlarda «teshik» qolmasin.
         List<RowDto> all = new ArrayList<>();
-        for (int i = 0; i < ordered.size(); i++) {
-            LearnerProfile p = profiles.get(ordered.get(i));
-            if (p != null) {
-                all.add(row(i + 1, p, gained.get(p.getId()), clientId));
+        for (Long id : ordered) {
+            LearnerProfile p = profiles.get(id);
+            if (p != null && !p.isExcludedFromRanking()) {
+                all.add(row(all.size() + 1, p, gained.get(p.getId()), clientId));
             }
         }
 

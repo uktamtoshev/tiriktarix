@@ -113,7 +113,8 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
                 : new DialogueAnswer(properties.chat().refusalOffTopic(), ChatMessage.RefusalType.OFF_TOPIC, null);
     }
 
-    private int matchScore(String normalizedQuestion, List<String> keywords) {
+    /** Savoldagi kalit so'zlar soni. {@code ProbeService} ham shuni qayta ishlatadi. */
+    static int matchScore(String normalizedQuestion, List<String> keywords) {
         if (keywords == null) {
             return 0;
         }

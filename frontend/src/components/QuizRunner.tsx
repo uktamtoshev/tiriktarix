@@ -24,6 +24,7 @@ import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
 import QuestionFeedback from "@/components/QuestionFeedback";
+import NextSteps from "@/components/NextSteps";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
 import { DeckCard, quizToDeck, saveQuizDeck } from "@/lib/flashcards";
 
@@ -35,6 +36,9 @@ const TXT = {
     goodXp: (xp: number) => `Хороший результат! Ты набрал +${xp} XP!`,
     goodPractice: "Хороший результат! Это была тренировка — побей рекорд, и получишь XP.",
     sadMascot: "Не расстраивайся… Почитаем карточки и попробуем ещё раз?",
+    shieldSaved: "Щит сохранил твою серию 🛡️",
+    shieldKept: "🛡️ Щит спас твою серию",
+    shieldGained: "🛡️ +1 щит: тест без ошибок!",
     noQuestions: "Вопросы не найдены.",
     unlockedTitle: "Открыто новое снаряжение",
     equipInArmoury: "Надеть в Оружейной →",
@@ -81,6 +85,9 @@ const TXT = {
     goodXp: (xp: number) => `Yaxshi natija! +${xp} XP to'plading!`,
     goodPractice: "Yaxshi natija! Bu mashq edi — rekordni yangilasang, XP olasan.",
     sadMascot: "Xafa bo'lma... Kartochkalarni o'qib, yana urinib ko'ramizmi?",
+    shieldSaved: "Qalqon seriyangni saqlab qoldi 🛡️",
+    shieldKept: "🛡️ Qalqon seriyangni saqladi",
+    shieldGained: "🛡️ +1 qalqon: xatosiz test uchun!",
     noQuestions: "Savollar topilmadi.",
     unlockedTitle: "Yangi jihoz ochildi",
     equipInArmoury: "Qurolxonada kiyish →",
@@ -127,6 +134,9 @@ const TXT = {
     goodXp: (xp: number) => `Хороший результат! Ти набрав +${xp} XP!`,
     goodPractice: "Хороший результат! Це було тренування — побий рекорд, і отримаєш XP.",
     sadMascot: "Не засмучуйся… Почитаємо картки і спробуємо ще раз?",
+    shieldSaved: "Щит зберіг твою серію 🛡️",
+    shieldKept: "🛡️ Щит врятував твою серію",
+    shieldGained: "🛡️ +1 щит: тест без помилок!",
     noQuestions: "Питань не знайдено.",
     unlockedTitle: "Відкрито нове спорядження",
     equipInArmoury: "Вдягнути у Зброярні →",
@@ -256,6 +266,16 @@ function isRestorable(saved: SavedQuiz, questions: QuizQuestion[]): boolean {
       );
     })
   );
+}
+
+/** Sinov scope idan shu mavzuning sahifasi: tavsiyalarda hozirgi sinov takrorlanmasin. */
+function scopeHref(scope: string): string | undefined {
+  const [kind, ref] = scope.split(":");
+  if (!ref) return undefined;
+  if (kind === "era") return `/testlar?davr=${ref}`;
+  if (kind === "hero") return `/qahramonlar/${ref}`;
+  if (kind === "film") return `/filmlar?film=${ref}`;
+  return undefined;
 }
 
 export default function QuizRunner({
@@ -389,6 +409,8 @@ export default function QuizRunner({
       }
       setSubmitting(false);
       setResult(res);
+      // Header va seriya bosqichi kuzatuvchisi yangilansin (B05): seriya, qalqon, bosqich o'zgargan bo'lishi mumkin
+      window.dispatchEvent(new Event("tirik-xp"));
       // Yakunlangan sinov «tugallanmagan» emas — saqlangan holat kerak emas
       clearQuiz(storageKey);
       // Yakunlangan sinov ham «oxirgi joy» — vaqt tamg'asi yangilanadi
@@ -408,6 +430,9 @@ export default function QuizRunner({
       if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
         fireConfetti();
         tellMascot("celebrate", tRef.current.unlocked(res.newlyUnlocked[0].nameUz));
+      } else if (res.shieldUsed) {
+        // Qalqon seriyani saqladi — xafalik o'rniga shu xabar (B05)
+        tellMascot("happy", tRef.current.shieldSaved);
       } else if (res.recordBeaten) {
         // «Ikkinchi imkoniyat»: avvalgi eng yaxshi natijadan o'tildi
         tellMascot("celebrate", tRef.current.recordMascot);
@@ -572,6 +597,15 @@ export default function QuizRunner({
               )}
             </div>
           )}
+          {/* Qalqon: berilganda ham, ishlatilganda ham sababi shu yerda tushuntiriladi */}
+          {!isReview && (result.shieldUsed || result.shieldGranted) && (
+            <p
+              data-testid="shield-line"
+              className="mt-4 inline-block rounded-sm border border-feruza/40 bg-feruza/10 px-4 py-2 text-sm font-semibold text-parchment"
+            >
+              {result.shieldUsed ? t.shieldKept : t.shieldGained}
+            </p>
+          )}
           {!isReview && !result.firstAttempt && !result.recordBeaten && (
             <p className="mt-6 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
               {scope !== "riddle" && result.bestBeforePct != null
@@ -632,6 +666,9 @@ export default function QuizRunner({
 
         {/* Keyingi qadam: qayta urinish, kartochkalar, ajdod bilan suhbat */}
         {!isReview && renderNext?.(result)}
+
+        {/* Shaxsiy tavsiyalar (B07): joriy sinov havolasi chiqmaydi */}
+        {!isReview && <NextSteps variant="result" limit={3} refreshKey={result} excludeHref={scopeHref(scope)} />}
 
         {/* Xatolar tahlili */}
         <div className="space-y-3">

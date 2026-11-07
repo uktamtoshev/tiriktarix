@@ -82,7 +82,9 @@ public class ClassroomService {
                            long perfectQuizzes, long filmsCompleted,
                            long achievementsEarned, long achievementsTotal,
                            /** Bolaning qahramoni — o'qituvchi sinfni kartochkalarda ko'radi (ClassDojo uslubi). */
-                           AvatarService.AvatarLook avatar) {
+                           AvatarService.AvatarLook avatar,
+                           /** O'qituvchi maqtovlari soni (B30) va bugun (Toshkent) sinf egasi maqtaganmi. */
+                           long awardsTotal, boolean awardedToday) {
     }
 
     /** Sinf ro'yxatidagi sinf. {@code activeWeek} — oxirgi 7 kunda faol bolalar. */
@@ -226,6 +228,8 @@ public class ClassroomService {
     /** Savollar hisoboti (B57); null bo'lsa (eski sinovlar) hisobot bo'sh qaytadi. */
     private final QuizAnswerRepository quizAnswers;
     private final QuizQuestionRepository questionBank;
+    /** O'qituvchi maqtovlari (B30); null bo'lsa (eski sinovlar) maqtov ko'rsatkichlari 0 / false. */
+    private final TeacherAwardRepository teacherAwards;
     private final SecureRandom random = new SecureRandom();
 
     /** Bildirishnomasiz shakl: faqat sinovlar uchun. */
@@ -248,13 +252,26 @@ public class ClassroomService {
                 achievements, avatars, notifications, null, null);
     }
 
-    @Autowired
+    /** Maqtovsiz shakl: eski sinovlar uchun. */
     public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
                             QuizResultRepository quizResults, ConversationRepository conversations,
                             HeroRepository heroes, EraRepository eras, FilmRepository films,
                             FilmWatchRepository filmWatches, AchievementService achievements,
                             AvatarService avatars, NotificationService notifications,
                             QuizAnswerRepository quizAnswers, QuizQuestionRepository questionBank) {
+        this(classrooms, profiles, quizResults, conversations, heroes, eras, films, filmWatches,
+                achievements, avatars, notifications, quizAnswers, questionBank, null);
+    }
+
+    @Autowired
+    public ClassroomService(ClassroomRepository classrooms, LearnerProfileRepository profiles,
+                            QuizResultRepository quizResults, ConversationRepository conversations,
+                            HeroRepository heroes, EraRepository eras, FilmRepository films,
+                            FilmWatchRepository filmWatches, AchievementService achievements,
+                            AvatarService avatars, NotificationService notifications,
+                            QuizAnswerRepository quizAnswers, QuizQuestionRepository questionBank,
+                            TeacherAwardRepository teacherAwards) {
+        this.teacherAwards = teacherAwards;
         this.quizAnswers = quizAnswers;
         this.questionBank = questionBank;
         this.notifications = notifications;
@@ -282,6 +299,12 @@ public class ClassroomService {
                 .map(LearnerProfile::getSchoolUz).orElse(null);
         Classroom saved = classrooms.save(new Classroom(freshCode(), name, teacher.userId(), school));
         return view(saved);
+    }
+
+    /** O'qituvchi yaratgan sinflar soni (profil sahifasi uchun; sinf ko'rinishlarini yig'maydi). */
+    @Transactional(readOnly = true)
+    public long classCount(AuthPrincipal teacher) {
+        return classrooms.findByTeacherUserIdOrderByCreatedAtAsc(teacher.userId()).size();
     }
 
     @Transactional(readOnly = true)
@@ -347,10 +370,12 @@ public class ClassroomService {
         List<PupilRow> rows = new ArrayList<>();
         List<QuizResult> allResults = new ArrayList<>();
         List<Conversation> allTalks = new ArrayList<>();
-        for (LearnerProfile p : profiles.findByClassroomIdOrderByXpDesc(c.getId())) {
+        List<LearnerProfile> pupils = profiles.findByClassroomIdOrderByXpDesc(c.getId());
+        AwardStats awardStats = awardStatsOf(pupils, c.getTeacherUserId(), now);
+        for (LearnerProfile p : pupils) {
             List<QuizResult> results = quizResults.findByProfileIdOrderByCreatedAtDesc(p.getId());
             List<Conversation> talks = conversations.findByClientId(p.getClientId());
-            rows.add(row(p, now, results, talks));
+            rows.add(row(p, awardStats, results, talks, now));
             allResults.addAll(results);
             allTalks.addAll(talks);
         }
@@ -414,8 +439,32 @@ public class ClassroomService {
         return (int) Math.round(scored.stream().mapToInt(Integer::intValue).average().orElse(0));
     }
 
-    private PupilRow row(LearnerProfile p, OffsetDateTime now,
-                         List<QuizResult> results, List<Conversation> talks) {
+    /** Maqtov ko'rsatkichlari butun sinf uchun BITTA hisobda: jami soni va bugun maqtalganlar. */
+    private record AwardStats(Map<Long, Long> totals, Set<Long> today) {
+        static final AwardStats EMPTY = new AwardStats(new java.util.HashMap<>(), new java.util.HashSet<>());
+    }
+
+    private AwardStats awardStatsOf(List<LearnerProfile> pupils, Long teacherUserId, OffsetDateTime now) {
+        if (teacherAwards == null || pupils.isEmpty()) {
+            return AwardStats.EMPTY;
+        }
+        List<Long> ids = pupils.stream().map(LearnerProfile::getId).toList();
+        Map<Long, Long> totals = new java.util.HashMap<>();
+        for (Object[] r : teacherAwards.countGroupedByProfile(ids)) {
+            totals.put((Long) r[0], ((Number) r[1]).longValue());
+        }
+        Set<Long> today = new java.util.HashSet<>();
+        if (teacherUserId != null) {
+            OffsetDateTime dayStart = now.atZoneSameInstant(TASHKENT).toLocalDate()
+                    .atStartOfDay(TASHKENT).toOffsetDateTime();
+            today = new java.util.HashSet<>(
+                    teacherAwards.profileIdsAwardedAfter(ids, teacherUserId, dayStart));
+        }
+        return new AwardStats(totals, today);
+    }
+
+    private PupilRow row(LearnerProfile p, AwardStats awardStats,
+                         List<QuizResult> results, List<Conversation> talks, OffsetDateTime now) {
         OffsetDateTime weekAgo = now.minusDays(7);
         OffsetDateTime monthAgo = now.minusDays(30);
         Levels.LevelInfo lvl = Levels.of(p.getXp());
@@ -438,7 +487,9 @@ public class ClassroomService {
                 talks.size(),
                 xpSince(results, weekAgo), xpSince(results, monthAgo), avg, perfect, filmsDone,
                 earned.stream().filter(AchievementService.Achievement::earned).count(), earned.size(),
-                avatars.lookOf(p.getClientId()));
+                avatars.lookOf(p.getClientId()),
+                awardStats.totals().getOrDefault(p.getId(), 0L),
+                awardStats.today().contains(p.getId()));
     }
 
     /**
@@ -474,7 +525,8 @@ public class ClassroomService {
         int rank = 1 + (int) classmates.stream().filter(m -> m.getXp() > p.getXp()).count();
         Levels.LevelInfo lvl = Levels.of(p.getXp());
 
-        return new PupilDetail(row(p, now, results, talks), p.getSchoolUz(), c.getNameUz(), c.getId(),
+        return new PupilDetail(row(p, awardStatsOf(List.of(p), c.getTeacherUserId(), now), results, talks, now),
+                p.getSchoolUz(), c.getNameUz(), c.getId(),
                 rank, Math.max(classmates.size(), 1), lvl.xpIntoLevel(), lvl.xpForNext(),
                 weeks(results, talks, now), quizzes, heroTalks(talks, Integer.MAX_VALUE),
                 achievements.compute(achievements.inputsFor(p, results, talks)), filmRows,
@@ -570,7 +622,7 @@ public class ClassroomService {
      * «era:temuriylar:hard» → «era:temuriylar»; mikro-dars «lesson:era:temuriylar:3» ham
      * shu mavzuga (B71) tushadi; qolganlari o'zgarmaydi.
      */
-    static String baseScope(String scope) {
+    public static String baseScope(String scope) {
         if (scope == null) return "?";
         if (scope.startsWith("lesson:")) {
             String[] parts = scope.split(":");
@@ -675,6 +727,15 @@ public class ClassroomService {
         Classroom c = classrooms.findByCode(normalized)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Bunday kodli sinf topilmadi. Kodni o'qituvchingdan qayta so'ra."));
+        // O'qituvchi hisobi (B52) bolalar mexanikasida qatnashmaydi: sinfga o'quvchi bo'lib kirmaydi
+        if (c.ownedBy(pupil.userId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "O'qituvchi o'z sinfiga o'quvchi sifatida qo'shila olmaydi");
+        }
+        if (pupil.isTeacher()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "O'qituvchi hisobi sinfga o'quvchi sifatida qo'shilmaydi");
+        }
         LearnerProfile p = profileOf(pupil);
         Long previous = p.getClassroomId();
         p.setClassroomId(c.getId());
@@ -786,6 +847,11 @@ public class ClassroomService {
         return classrooms.findById(classroomId)
                 .filter(c -> c.ownedBy(teacher.userId()) || teacher.isAdmin())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sinf topilmadi"));
+    }
+
+    /** Sinf qatorini qulflaydi: shu sinfdagi parallel yozuvlar (maqtovlar) ketma-ket bajariladi. */
+    public void lockForUpdate(Long classroomId) {
+        classrooms.lockById(classroomId);
     }
 
     /** Eski nom (PupilProvisioningService shuni ishlatadi) — {@link #ownedClassroom} ga yo'naltiradi. */

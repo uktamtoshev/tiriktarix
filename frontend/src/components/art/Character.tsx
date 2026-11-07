@@ -238,6 +238,18 @@ export const ITEMS: Record<string, (b: number) => React.JSX.Element> = {
       <circle cx="120" cy="70" r="5" fill="#9b2e22" />
     </g>
   ),
+  /** Ustoz sallasi (V346): 10 ta o'qituvchi maqtovi — oq salla, zar tugun va qizil tosh. */
+  "ustoz-sallasi": () => (
+    <g>
+      <path d="M72 62 A 50 46 0 0 1 168 62 Z" fill="#efe9d8" />
+      <path d="M84 36 q36 -14 72 0" fill="none" stroke="#d3cbb3" strokeWidth="6" strokeLinecap="round" />
+      <path d="M76 50 q44 -14 88 0" fill="none" stroke="#d3cbb3" strokeWidth="6" strokeLinecap="round" />
+      <path d="M70 60 H170 v10 H70 Z" fill={ZAR} />
+      <path d="M120 18 l8 12 l-8 12 l-8 -12 Z" fill="#9b2e22" />
+      <path d="M120 18 l8 12 l-8 12 l-8 -12 Z" fill="none" stroke={ZAR_BRIGHT} strokeWidth="1.8" />
+      <path d="M72 62 A 50 46 0 0 1 168 62" fill="none" stroke={ZAR_BRIGHT} strokeOpacity="0.5" strokeWidth="1.5" />
+    </g>
+  ),
   // Material chizig'i: mis → kumush → oltin
   "mis-dubulga": () => helmet(MIS),
   "kumush-dubulga": () => helmet(KUMUSH),
@@ -350,6 +362,38 @@ export const ITEMS: Record<string, (b: number) => React.JSX.Element> = {
       <path d="M120 150 l9 14 l-9 14 l-9 -14 Z" fill="none" stroke={ZAR_BRIGHT} strokeWidth="1.8" />
     </g>
   ),
+  /** Ustoz muhri (V346): 3 ta o'qituvchi maqtovi — ko'krakdagi zar muhr. */
+  "ustoz-muhri": () => (
+    <g>
+      <circle cx="120" cy="156" r="14" fill="#8a6d1a" />
+      <circle cx="120" cy="156" r="14" fill="none" stroke={ZAR_BRIGHT} strokeWidth="2.2" />
+      <circle cx="120" cy="156" r="8" fill="none" stroke={ZAR} strokeWidth="1.6" />
+      <path d="M120 148 l2.6 5.4 l5.9 0.8 l-4.3 4.1 l1 5.9 l-5.2 -2.8 l-5.2 2.8 l1 -5.9 l-4.3 -4.1 l5.9 -0.8 Z" fill={ZAR_BRIGHT} />
+    </g>
+  ),
+  // Seriya bosqichlari (V344): 3 / 7 / 14 / 30 / 100 kun
+  "seriya-tasmasi-3": () => (
+    <g>
+      <path d="M96 136 Q120 156 144 136" fill="none" stroke="#9b2e22" strokeWidth="5" strokeLinecap="round" />
+      <path d="M96 136 Q120 156 144 136" fill="none" stroke={ZAR} strokeWidth="1.5" strokeDasharray="4 4" />
+    </g>
+  ),
+  "seriya-kamari-7": (b) => (
+    <g>
+      <path d={`M${X(80, b)} 198 H${X(160, b)} v14 H${X(80, b)} Z`} fill="#9b2e22" />
+      <path d={`M${X(80, b)} 198 H${X(160, b)} v14 H${X(80, b)} Z`} fill="none" stroke={ZAR_BRIGHT} strokeWidth="1.8" />
+      <rect x={CX - 9} y="196" width="18" height="18" rx="4" fill={ZAR} />
+    </g>
+  ),
+  "seriya-tumori-14": () => (
+    <g>
+      <path d="M104 136 Q120 152 136 136" fill="none" stroke={ZAR} strokeWidth="2.5" />
+      <path d="M120 150 l9 14 l-9 14 l-9 -14 Z" fill="#23686d" />
+      <path d="M120 150 l9 14 l-9 14 l-9 -14 Z" fill="none" stroke={ZAR_BRIGHT} strokeWidth="1.8" />
+    </g>
+  ),
+  "seriya-dubulgasi-30": () => helmet(KUMUSH),
+  "seriya-qalqoni-100": () => shield(OLTIN),
   // Kamar gavdaga yopishadi — kenglikdan hisoblanadi
   "ipak-kamar": (b) => (
     <g>

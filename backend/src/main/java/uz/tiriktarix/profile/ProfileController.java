@@ -4,16 +4,19 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.chat.ConversationRepository;
+import uz.tiriktarix.classroom.TeacherAwardService;
 import uz.tiriktarix.quiz.QuizResult;
 import uz.tiriktarix.quiz.QuizResultRepository;
 
@@ -24,12 +27,25 @@ public class ProfileController {
     public record ProfileDto(String clientId, int xp, int streakDays, int level,
                              String rankUz, String rankEmoji, int xpIntoLevel, int xpForNext,
                              boolean activeToday, String rankRu, String mascot,
-                             boolean streakAtRisk) {
+                             boolean streakAtRisk, int streakShields, boolean shieldUsedToday,
+                             int pendingMilestone, List<Boolean> weekDays,
+                             /** Ochilmagan o'qituvchi xatlari (B30) — sarlavhadagi konvert; statik fabrika 0 beradi. */
+                             long unseenAwards) {
 
         private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
         static ProfileDto from(LearnerProfile p) {
             return from(p, LocalDate.now(TASHKENT));
+        }
+
+        /** Hafta tarixisiz: faqat bugun (oxirgi faollik sanasidan) belgilanadi. */
+        static ProfileDto from(LearnerProfile p, LocalDate today) {
+            return from(p, today, onlyToday(today.equals(p.getLastActiveDate())));
+        }
+
+        /** 7 ta qiymat: avvalgi 6 kun noma'lum (false), oxirgisi — bugun. */
+        static List<Boolean> onlyToday(boolean activeToday) {
+            return List.of(false, false, false, false, false, false, activeToday);
         }
 
         /**
@@ -39,14 +55,30 @@ public class ProfileController {
          * kechadan oldingi sanada seriya allaqachon uzilgan va xavf haqida
          * gapirish noto'g'ri bo'lardi.
          */
-        static ProfileDto from(LearnerProfile p, LocalDate today) {
+        static ProfileDto from(LearnerProfile p, LocalDate today, List<Boolean> weekDays) {
             Levels.LevelInfo info = Levels.of(p.getXp());
             boolean activeToday = today.equals(p.getLastActiveDate());
             boolean streakAtRisk = p.getStreakDays() > 0
                     && today.minusDays(1).equals(p.getLastActiveDate());
             return new ProfileDto(p.getClientId(), p.getXp(), p.getStreakDays(), info.level(),
                     info.rankUz(), info.rankEmoji(), info.xpIntoLevel(), info.xpForNext(),
-                    activeToday, info.rankRu(), p.getMascot(), streakAtRisk);
+                    activeToday, info.rankRu(), p.getMascot(), streakAtRisk,
+                    p.getStreakShields(), p.shieldUsedToday(today), p.pendingMilestone(), weekDays, 0L);
+        }
+
+        /**
+         * Begonaga ko'rinadigan shakl: reytingda baribir ochiq ko'rsatkichlar (XP, daraja, seriya)
+         * qoladi; qalqon, bosqich, hafta doiralari va o'qituvchi xatlari (sinfda ekanini bildiradi) yo'q.
+         */
+        ProfileDto publicView() {
+            return new ProfileDto(clientId, xp, streakDays, level, rankUz, rankEmoji, xpIntoLevel, xpForNext,
+                    activeToday, rankRu, mascot, streakAtRisk, 0, false, 0, onlyToday(false), 0L);
+        }
+
+        ProfileDto withUnseenAwards(long unseen) {
+            return new ProfileDto(clientId, xp, streakDays, level, rankUz, rankEmoji, xpIntoLevel, xpForNext,
+                    activeToday, rankRu, mascot, streakAtRisk, streakShields, shieldUsedToday,
+                    pendingMilestone, weekDays, unseen);
         }
     }
 
@@ -62,29 +94,100 @@ public class ProfileController {
     private final AchievementService achievementService;
     private final ProgressSummaryService progressSummaryService;
     private final DailyQuestService dailyQuestService;
+    private final NextStepsService nextStepsService;
+    /** O'qituvchi maqtovlari (B30); null bo'lsa (eski sinovlar) maqtov endpointlari bo'sh ishlaydi. */
+    private final TeacherAwardService teacherAwardService;
 
+    /** Maqtovsiz shakl: eski sinovlar uchun. */
     public ProfileController(ProfileService profileService,
                              QuizResultRepository quizResultRepository,
                              ConversationRepository conversationRepository,
                              AchievementService achievementService,
                              ProgressSummaryService progressSummaryService,
-                             DailyQuestService dailyQuestService) {
+                             DailyQuestService dailyQuestService,
+                             NextStepsService nextStepsService) {
+        this(profileService, quizResultRepository, conversationRepository, achievementService,
+                progressSummaryService, dailyQuestService, nextStepsService, null);
+    }
+
+    @Autowired
+    public ProfileController(ProfileService profileService,
+                             QuizResultRepository quizResultRepository,
+                             ConversationRepository conversationRepository,
+                             AchievementService achievementService,
+                             ProgressSummaryService progressSummaryService,
+                             DailyQuestService dailyQuestService,
+                             NextStepsService nextStepsService,
+                             TeacherAwardService teacherAwardService) {
+        this.teacherAwardService = teacherAwardService;
         this.profileService = profileService;
         this.quizResultRepository = quizResultRepository;
         this.conversationRepository = conversationRepository;
         this.achievementService = achievementService;
         this.progressSummaryService = progressSummaryService;
         this.dailyQuestService = dailyQuestService;
+        this.nextStepsService = nextStepsService;
     }
 
+    /**
+     * Profil. Hisobga bog'langan profilni egasidan boshqaga faqat ochiq (reytingdagi)
+     * ko'rsatkichlar beriladi: clientId reytingda hammaga ko'rinadi, shuning uchun u
+     * shaxsiy ma'lumotga (sinfdaligi, faollik jadvali) ruxsat bermaydi.
+     */
     @GetMapping("/{clientId}")
-    public ProfileDto get(@PathVariable String clientId) {
-        return ProfileDto.from(profileService.getOrCreate(clientId));
+    public ProfileDto get(@PathVariable String clientId, @AuthenticationPrincipal AuthPrincipal principal) {
+        LearnerProfile profile = profileService.getOrCreate(clientId);
+        return isOwnerOrGuest(profile, clientId, principal) ? dtoOf(profile) : publicDtoOf(profile);
+    }
+
+    private static boolean isOwnerOrGuest(LearnerProfile profile, String clientId, AuthPrincipal principal) {
+        return profile.getUserId() == null || (principal != null && clientId.equals(principal.clientId()));
+    }
+
+    private ProfileDto publicDtoOf(LearnerProfile profile) {
+        return ProfileDto.from(profile, LocalDate.now(ZoneId.of("Asia/Tashkent"))).publicView();
+    }
+
+    /** Profil + haftalik doiralar (oxirgi 7 kun, Toshkent). */
+    private ProfileDto dtoOf(LearnerProfile profile) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        List<Boolean> week = profileService.weekDays(profile, today);
+        ProfileDto dto = ProfileDto.from(profile, today, week == null ? ProfileDto.onlyToday(false) : week);
+        return teacherAwardService == null ? dto : dto.withUnseenAwards(teacherAwardService.unseenCount(profile));
+    }
+
+    /** Milestone-seen so'rovi: bola ko'rgan bosqich. */
+    public record MilestoneSeen(int milestone) {
+    }
+
+    /**
+     * Bosqich bayrami ko'rildi: ekran shu bosqich uchun qayta chiqmaydi. Egalik tekshiruvi
+     * boshqa yozuvchi endpointlar bilan bir xil; profil yo'q bo'lsa — 404 (yaratilmaydi).
+     */
+    @PostMapping("/{clientId}/milestone-seen")
+    public ProfileDto milestoneSeen(@PathVariable String clientId,
+                                    @RequestBody MilestoneSeen body,
+                                    @AuthenticationPrincipal AuthPrincipal principal) {
+        LearnerProfile profile = profileService.find(clientId).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
+        requireOwnerIfLinked(profile, clientId, principal);
+        boolean known = false;
+        for (int m : LearnerProfile.MILESTONES) {
+            known |= m == body.milestone();
+        }
+        if (!known) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noma'lum bosqich");
+        }
+        return dtoOf(profileService.markMilestoneSeen(clientId, body.milestone()));
     }
 
     @GetMapping("/{clientId}/stats")
-    public StatsDto stats(@PathVariable String clientId) {
+    public StatsDto stats(@PathVariable String clientId, @AuthenticationPrincipal AuthPrincipal principal) {
         LearnerProfile profile = profileService.getOrCreate(clientId);
+        if (!isOwnerOrGuest(profile, clientId, principal)) {
+            // Begonaga faqat ochiq profil; faollik jamlanmalari va yutuqlar berilmaydi
+            return new StatsDto(publicDtoOf(profile), 0, 0, 0, 0, 0, 0, List.of());
+        }
         List<QuizResult> results = quizResultRepository.findByProfileIdOrderByCreatedAtDesc(profile.getId());
         int correct = results.stream().mapToInt(QuizResult::getScore).sum();
 
@@ -93,7 +196,7 @@ public class ProfileController {
                 conversationRepository.findByClientId(clientId));
         List<AchievementService.Achievement> achievements = achievementService.compute(inputs);
 
-        return new StatsDto(ProfileDto.from(profile), results.size(), inputs.perfectQuizzes(), correct,
+        return new StatsDto(dtoOf(profile), results.size(), inputs.perfectQuizzes(), correct,
                 inputs.totalQuestions(), inputs.conversations(), inputs.heroesTalked(), achievements);
     }
 
@@ -116,6 +219,19 @@ public class ProfileController {
         LearnerProfile profile = found.get();
         requireOwnerIfLinked(profile, clientId, principal);
         return progressSummaryService.summaryOf(profile);
+    }
+
+    /**
+     * «Keyingi qadam» (B07): 3–5 shaxsiy tavsiya. Himoya progress-summary bilan bir xil:
+     * hisobga bog'langan profilni faqat egasi o'qiydi (tavsiya o'qituvchi topshirig'ini ham
+     * o'z ichiga oladi), mehmon profil clientId bo'yicha ochiq.
+     */
+    @GetMapping("/{clientId}/next-steps")
+    public List<NextStepsService.NextStep> nextSteps(@PathVariable String clientId,
+                                                     @AuthenticationPrincipal AuthPrincipal principal) {
+        LearnerProfile profile = profileService.getOrCreate(clientId);
+        requireOwnerIfLinked(profile, clientId, principal);
+        return nextStepsService.forProfile(profile);
     }
 
     /**
@@ -156,5 +272,47 @@ public class ProfileController {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
         requireOwnerIfLinked(profile, clientId, principal);
         return dailyQuestService.openChest(clientId);
+    }
+
+    // ===================== O'qituvchi maqtovlari (B30) =====================
+
+    /**
+     * Bolaning «xatlari»: ochilmaganlari birinchi. Himoya progress-summary bilan bir xil —
+     * hisobga bog'langan profilni faqat egasi o'qiydi. GET profil yaratmaydi.
+     */
+    @GetMapping("/{clientId}/awards")
+    public List<TeacherAwardService.AwardView> awards(@PathVariable String clientId,
+                                                      @AuthenticationPrincipal AuthPrincipal principal) {
+        Optional<LearnerProfile> found = profileService.find(clientId);
+        if (found.isEmpty() || teacherAwardService == null) {
+            return List.of();
+        }
+        requireOwnerIfLinked(found.get(), clientId, principal);
+        return teacherAwardService.forPupil(clientId);
+    }
+
+    /** Xat ochildi (takroriy chaqiruv xavfsiz). Profil yo'q bo'lsa — 404, yaratilmaydi. */
+    @PostMapping("/{clientId}/awards/{id}/seen")
+    public TeacherAwardService.AwardView awardSeen(@PathVariable String clientId, @PathVariable Long id,
+                                                   @AuthenticationPrincipal AuthPrincipal principal) {
+        requireAwardOwner(clientId, principal);
+        return teacherAwardService.markSeen(clientId, id);
+    }
+
+    /** «Rahmat» — yagona javob; takroriy chaqiruv hech narsani o'zgartirmaydi. */
+    @PostMapping("/{clientId}/awards/{id}/thanks")
+    public TeacherAwardService.AwardView awardThanks(@PathVariable String clientId, @PathVariable Long id,
+                                                     @AuthenticationPrincipal AuthPrincipal principal) {
+        requireAwardOwner(clientId, principal);
+        return teacherAwardService.thank(clientId, id);
+    }
+
+    private void requireAwardOwner(String clientId, AuthPrincipal principal) {
+        LearnerProfile profile = profileService.find(clientId).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
+        if (teacherAwardService == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Maqtov topilmadi");
+        }
+        requireOwnerIfLinked(profile, clientId, principal);
     }
 }

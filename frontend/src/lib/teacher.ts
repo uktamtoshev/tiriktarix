@@ -122,6 +122,27 @@ export type TeacherSession = { username: string; role: Role };
 type AdminLoginResponse = { token: string | null; username: string; role: string };
 
 /**
+ * Rol TEACHER bo'lmagan hisob uchun xabar: ariza bergan o'qituvchiga uning arizasi
+ * holati aytiladi (ariza yo'q hisobga — umumiy matn).
+ */
+export function notTeacherMessage(teacherStatus: string | null | undefined, lang: Lang): string {
+  const ru = lang === "ru";
+  if (teacherStatus === "PENDING") {
+    return ru
+      ? "Ваша заявка ещё рассматривается. Статус виден на странице «Профиль» сайта; когда методист подтвердит доступ, панель откроется."
+      : "Arizangiz hali ko'rib chiqilmoqda. Holatini saytdagi «Profil» sahifasida ko'rasiz; metodist tasdiqlagach, panel ochiladi.";
+  }
+  if (teacherStatus === "REJECTED") {
+    return ru
+      ? "Заявка отклонена. Если это ошибка, свяжитесь с методистом (контакт указан на странице «Профиль»)."
+      : "Ariza rad etilgan. Agar xato bo'lsa, metodist bilan bog'laning (aloqa «Profil» sahifasida ko'rsatilgan).";
+  }
+  return ru
+    ? "Этот аккаунт не учительский. Доступ учителя выдаёт методист."
+    : "Bu hisob o'qituvchi emas. O'qituvchi ruxsatini metodistdan so'rang.";
+}
+
+/**
  * Panelga kirish. Oddiy /api/auth/login orqali; administrator uchun server u
  * yerda 403 qaytaradi («Bu hisob boshqaruv paneli uchun») — unda o'sha
  * ma'lumotlar bilan /api/admin/auth/login sinab ko'riladi (B51): server
@@ -147,12 +168,7 @@ export async function teacherLogin(username: string, password: string): Promise<
     return { username: admin.username || username, role: "ADMIN" };
   }
   if (auth.role !== "TEACHER" && auth.role !== "ADMIN") {
-    throw new TeacherApiError(
-      currentLang() === "ru"
-        ? "Этот аккаунт не учительский. Доступ учителя выдаёт методист."
-        : "Bu hisob o'qituvchi emas. O'qituvchi ruxsatini metodistdan so'rang.",
-      403,
-    );
+    throw new TeacherApiError(notTeacherMessage(auth.teacherStatus, currentLang()), 403);
   }
   const name = auth.username ?? username;
   if (auth.token) {
@@ -179,15 +195,16 @@ export function inLang(ruText: string | null | undefined, uzText: string, lang: 
   return lang === "ru" && ruText ? ruText : uzText;
 }
 
-/** Ruscha ko'plik: 1 тест, 2 теста, 5 тестов. */
-export function ruPlural(n: number, one: string, few: string, many: string): string {
-  const a = Math.abs(n) % 100;
-  const b = a % 10;
-  if (a > 10 && a < 20) return many;
-  if (b > 1 && b < 5) return few;
-  if (b === 1) return one;
-  return many;
+/**
+ * Xato matni foydalanuvchiga: server xabarlari o'zbekcha, shuning uchun ruscha interfeysda
+ * ular ko'rsatilmaydi (o'rniga o'z ruscha matni). O'zbekchada server xabari (aniqroq) ustun.
+ */
+export function errorText(e: unknown, fallback: string, lang: Lang): string {
+  return lang === "uz" && e instanceof Error && e.message ? e.message : fallback;
 }
+
+/** Ruscha ko'plik (asl joyi lib/lang.tsx): eski importlar buzilmasin. */
+export { ruPlural } from "@/lib/lang";
 export type PupilDetail = {
   pupil: ClassPupil;
   schoolUz: string | null;
@@ -813,3 +830,137 @@ export function dueInDays(days: number, now: Date = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
   return endOfDayIso(dateInputValue(d)) ?? d.toISOString();
 }
+
+// ============================ Maqtov va ballar (B30) ============================
+
+export type AwardSkillCode = "BARAKALLA" | "FAOL" | "DARSDA_SORAYMAN" | "YANA_URIN" | "TEZ_OSDI" | "YORDAMCHI";
+
+/**
+ * Maqtov plitkalari. Kodlar, emoji, XP va nomlar serverdagi `AwardSkill` enumi bilan
+ * bir xil (classroom/AwardSkill.java) — o'zgarsa ikkalasini birga o'zgartiring.
+ */
+export const AWARD_SKILLS: { code: AwardSkillCode; emoji: string; xp: number; title: Texts<string> }[] = [
+  { code: "BARAKALLA", emoji: "🌟", xp: 10, title: { uz: "Barakalla!", ru: "Молодец!" } },
+  { code: "FAOL", emoji: "🙋", xp: 5, title: { uz: "Faol ishtirok", ru: "Активное участие" } },
+  { code: "DARSDA_SORAYMAN", emoji: "📣", xp: 5, title: { uz: "Darsda javobingni kutaman", ru: "Жду твой ответ на уроке" } },
+  { code: "YANA_URIN", emoji: "💪", xp: 5, title: { uz: "Yana urinib ko'r", ru: "Попробуй ещё" } },
+  { code: "TEZ_OSDI", emoji: "🚀", xp: 10, title: { uz: "Tez o'sding", ru: "Быстро растёшь" } },
+  { code: "YORDAMCHI", emoji: "🤝", xp: 10, title: { uz: "Sinfdoshga yordam", ru: "Помог однокласснику" } },
+];
+
+/** Qo'shimcha matn uzunligi — serverdagi `TeacherAwardService.MAX_TEXT` bilan bir xil. */
+export const AWARD_TEXT_MAX = 300;
+
+/** POST /api/teacher/classes/{id}/award javobi. Takror (bugun maqtalgan) bolalar `skippedProfileIds` da. */
+export type AwardResult = { awarded: number; skipped: number; skippedProfileIds: number[] };
+
+/** Sinfning so'nggi maqtovi (GET /api/teacher/classes/{id}/awards). */
+export type ClassAward = {
+  id: number;
+  profileId: number;
+  skillCode: AwardSkillCode | string;
+  emoji: string;
+  titleUz: string;
+  titleRu: string | null;
+  xp: number;
+  text: string | null;
+  createdAt: string;
+  seen: boolean;
+  thanked: boolean;
+};
+
+/** `profileIds: null` — butun sinfga. Kuniga bitta o'qituvchidan bitta stiker: takrorlar o'tkazib yuboriladi. */
+export const awardPupils = (
+  classId: number | string,
+  profileIds: number[] | null,
+  skillCode: AwardSkillCode,
+  text?: string,
+) =>
+  teacherApi<AwardResult>(`/api/teacher/classes/${classId}/award`, {
+    method: "POST",
+    body: JSON.stringify({ profileIds, skillCode, text: text?.trim() ? text.trim() : null }),
+  });
+
+export const fetchClassAwards = (classId: number | string, days = 7) =>
+  teacherApi<ClassAward[]>(`/api/teacher/classes/${classId}/awards?days=${days}`);
+
+// ============================ Chop etish materiallari (B63) ============================
+
+/** Chop etish uchun savol — kalit (correctIndex) va izoh bilan; faqat o'qituvchi so'rovida keladi. */
+export type PrintQuestion = {
+  id: number;
+  questionUz: string;
+  questionRu: string | null;
+  options: string[];
+  optionsRu: string[] | null;
+  correctIndex: number;
+  explanationUz: string | null;
+  explanationRu: string | null;
+};
+export type PrintCard = {
+  id: number;
+  questionUz: string;
+  questionRu: string | null;
+  factUz: string | null;
+  factRu: string | null;
+  source: string | null;
+};
+export type PrintHero = {
+  slug: string;
+  nameUz: string;
+  nameRu: string | null;
+  titleUz: string | null;
+  titleRu: string | null;
+  birthYear: number | null;
+  deathYear: number | null;
+};
+export type PrintPack = {
+  scope: string;
+  titleUz: string;
+  titleRu: string | null;
+  summaryUz: string;
+  summaryRu: string | null;
+  heroes: PrintHero[];
+  questions: PrintQuestion[];
+  cards: PrintCard[];
+  discussionUz: string[];
+  discussionRu: string[];
+};
+
+/** Mavzu bo'yicha chop materiali: scope «era:{code}» | «hero:{slug}», n — 5..20 (serverda ham to'g'rilanadi). */
+export const fetchPrintPack = (scope: string, n: number, seed: number) =>
+  teacherApi<PrintPack>(`/api/teacher/print/${encodeURIComponent(scope)}?n=${n}&seed=${seed}`);
+
+// ============================ Profil (B52) ============================
+
+/** O'qituvchining o'z profili: GET/PUT /api/teacher/me. `classes` — o'zi yaratgan sinflar soni. */
+export type TeacherProfile = {
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  schoolUz: string | null;
+  regionUz: string | null;
+  districtUz: string | null;
+  classes: number;
+};
+
+/** Saqlanadigan maydonlar (username o'zgarmaydi). */
+export type TeacherProfileInput = {
+  firstName: string;
+  lastName: string;
+  schoolUz: string;
+  regionUz: string;
+  districtUz: string;
+};
+
+export const fetchTeacherProfile = () => teacherApi<TeacherProfile>("/api/teacher/me");
+
+export const updateTeacherProfile = (body: TeacherProfileInput) =>
+  teacherApi<TeacherProfile>("/api/teacher/me", { method: "PUT", body: JSON.stringify(body) });
+
+/** Joriy parol noto'g'ri bo'lsa server 401 qaytaradi — TeacherApiError.unauthorized shu holatda ham true. */
+export const changeTeacherPassword = (currentPassword: string, newPassword: string) =>
+  teacherApi<void>("/api/teacher/me/password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });

@@ -66,6 +66,8 @@ class QuizHintXpTest {
         ReflectionTestUtils.setField(profile, "id", PROFILE_ID);
         when(profiles.getOrCreate("client-7")).thenReturn(profile);
         when(profiles.recordActivity(any(), anyInt())).thenReturn(profile);
+        when(profiles.recordActivityDetailed(any(), anyInt())).thenReturn(
+                new ProfileService.Activity(profile, new LearnerProfile.TouchResult(false, false, 0, false)));
         when(results.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         Era era = new Era();
         ReflectionTestUtils.setField(era, "id", ERA_ID);

@@ -29,9 +29,23 @@ public class AuthService {
     /** Ism va familiya: harflar (o'zbek lotin apostrofi ham), chiziqcha va bo'sh joy. */
     private static final Pattern NAME = Pattern.compile("^[\\p{L}][\\p{L}'’`\\- ]{1,59}$");
     private static final int MIN_PASSWORD = 6;
+    /** BCrypt kirishi 72 baytdan oshmasligi kerak. */
+    private static final int MAX_PASSWORD_BYTES = 72;
     private static final int MIN_AGE = 5;
 
-    public record AuthResult(String token, String clientId, LearnerProfile profile, String role) {
+    /** {@code teacherStatus} — o'qituvchi arizasi holati (V347); bolalarda null. */
+    public record AuthResult(String token, String clientId, LearnerProfile profile, String role,
+                             String teacherStatus) {
+    }
+
+    /** O'qituvchi kabinetidagi profil (B52): {@code classes} — o'zi yaratgan sinflar soni. */
+    public record TeacherProfile(String username, String firstName, String lastName, String schoolUz,
+                                 String regionUz, String districtUz, long classes) {
+    }
+
+    /** Profilni tahrirlash so'rovi; qoidalar ro'yxatdan o'tishdagi bilan bir xil. */
+    public record TeacherProfileRequest(String firstName, String lastName, String schoolUz,
+                                        String regionUz, String districtUz) {
     }
 
     private final UserRepository userRepository;
@@ -71,18 +85,28 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu taxallus band");
         }
 
+        // «Men o'qituvchiman» (B52): qisqa yo'l — tug'ilgan sana, qahramon va maskot yo'q
+        boolean teacher = Boolean.TRUE.equals(request.teacher());
         String firstName = person(request.firstName(), "Ism");
         String lastName = person(request.lastName(), "Familiya");
-        LocalDate birthDate = birthDate(request.birthDate());
+        LocalDate birthDate = teacher && (request.birthDate() == null || request.birthDate().isBlank())
+                ? null
+                : birthDate(request.birthDate());
         String region = text(request.region(), "Viloyat", 60);
         String district = text(request.district(), "Tuman", 80);
         String school = text(request.school(), "Maktab", 120);
 
-        User user = userRepository.save(new User(username, passwordEncoder.encode(password)));
+        User user = new User(username, passwordEncoder.encode(password));
+        if (teacher) {
+            user.requestTeacher();
+        }
+        user = userRepository.save(user);
 
-        // Mehmon profilini biriktiramiz; bo'lmasa — yangisini ochamiz
+        // Mehmon profilini biriktiramiz; bo'lmasa — yangisini ochamiz.
+        // O'qituvchi arizasida mehmon profili BIRIKTIRILMAYDI: umumiy kompyuterda
+        // bolaning to'plagan XP si kattalar hisobiga o'tib ketmasin.
         LearnerProfile profile = null;
-        if (anonymousClientId != null && !anonymousClientId.isBlank()) {
+        if (!teacher && anonymousClientId != null && !anonymousClientId.isBlank()) {
             profile = profileRepository.findByClientId(anonymousClientId)
                     .filter(p -> p.getUserId() == null)
                     .orElse(null);
@@ -92,18 +116,60 @@ public class AuthService {
         }
         profile.attachTo(user.getId());
         String displayName = request.displayName();
-        if (displayName != null && !displayName.isBlank()) {
+        if (teacher) {
+            // Hech qayerda ko'rsatilmaydi (reytingdan chiqarilgan), lekin bo'sh ham qolmasin
+            profile.setDisplayName(firstName);
+            profile.setExcludedFromRanking(true);
+        } else if (displayName != null && !displayName.isBlank()) {
             profile.setDisplayName(displayName.trim());
         }
         // Haqiqiy ism DISPLAY NAME GA YOZILMAYDI: reytingda va suhbatda bola
         // taxallus bilan qoladi, ismini boshqa bolalar ko'rmaydi.
         profile.fillPersonalDetails(firstName, lastName, birthDate, region, district, school);
         profileRepository.save(profile);
-        avatarService.initialise(profile, request.gender() == null ? "MALE" : request.gender(),
-                request.archetype(), request.mascot());
+        if (!teacher) {
+            avatarService.initialise(profile, request.gender() == null ? "MALE" : request.gender(),
+                    request.archetype(), request.mascot());
+        }
 
-        return new AuthResult(jwtService.issue(user.getId(), profile.getClientId(), user.getRole()),
-                profile.getClientId(), profile, user.getRole());
+        return result(user, profile, true);
+    }
+
+    private AuthResult result(User user, LearnerProfile profile, boolean withToken) {
+        String token = withToken
+                ? jwtService.issue(user.getId(), profile.getClientId(), user.getRole())
+                : null;
+        return new AuthResult(token, profile.getClientId(), profile, user.getRole(),
+                user.getTeacherStatus());
+    }
+
+    /**
+     * Joriy hisob holati — rol va ariza holati TOKENDAN emas, BAZADAN olinadi:
+     * metodist tasdiqlaganda interfeys buni darhol bilsin (B52).
+     */
+    @Transactional(readOnly = true)
+    public AuthResult me(AuthPrincipal principal) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring"));
+        return result(user, profileOf(principal), false);
+    }
+
+    /**
+     * Tokenni chiqishsiz qayta chiqarish: faqat bazadagi rol tokendagidan farq qilsa
+     * (metodist o'qituvchilikni tasdiqlaganda) yangi token beriladi. Aks holda token
+     * {@code null} — aks holda eski yoki o'g'irlangan token cheksiz uzaytirilardi.
+     */
+    @Transactional(readOnly = true)
+    public AuthResult refresh(AuthPrincipal principal) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring"));
+        return result(user, profileOf(principal), roleChanged(user.getRole(), principal.role()));
+    }
+
+    /** Bazadagi rol tokendagi roldan farq qiladimi (null — oddiy foydalanuvchi sifatida). */
+    static boolean roleChanged(String dbRole, String tokenRole) {
+        return !java.util.Objects.equals(dbRole == null ? User.ROLE_USER : dbRole,
+                tokenRole == null ? User.ROLE_USER : tokenRole);
     }
 
     @Transactional(readOnly = true)
@@ -120,8 +186,7 @@ public class AuthService {
         }
         LearnerProfile profile = profileRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
-        return new AuthResult(jwtService.issue(user.getId(), profile.getClientId(), user.getRole()),
-                profile.getClientId(), profile, user.getRole());
+        return result(user, profile, true);
     }
 
     @Transactional(readOnly = true)
@@ -130,9 +195,84 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
     }
 
+    /** Hisob o'qituvchilik arizasini bergan (kutilmoqda yoki rad etilgan), lekin roli hali USER mi. */
+    @Transactional(readOnly = true)
+    public boolean isTeacherApplicant(Long userId) {
+        return userId != null && userRepository.findById(userId)
+                .map(u -> u.getTeacherStatus() != null).orElse(false);
+    }
+
+    /**
+     * O'qituvchining ismi (bolalarga ko'rsatish uchun). Kirish taxallusi BERILMAYDI:
+     * u bir vaqtda login, uni bolalarga oshkor qilib bo'lmaydi. Ism yo'q bo'lsa — null.
+     */
+    @Transactional(readOnly = true)
+    public String teacherFirstNameOf(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return profileRepository.findByUserId(userId)
+                .map(LearnerProfile::getFirstName)
+                .filter(n -> n != null && !n.isBlank())
+                .orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public String usernameOf(Long userId) {
         return userRepository.findById(userId).map(User::getUsername).orElse(null);
+    }
+
+    // ===== O'qituvchi profili (B52) =====
+
+    @Transactional(readOnly = true)
+    public TeacherProfile teacherProfile(AuthPrincipal principal, long classes) {
+        LearnerProfile p = teacherProfileOf(principal);
+        return new TeacherProfile(usernameOf(principal.userId()), p.getFirstName(), p.getLastName(),
+                p.getSchoolUz(), p.getRegionUz(), p.getDistrictUz(), classes);
+    }
+
+    @Transactional
+    public TeacherProfile updateTeacherProfile(AuthPrincipal principal, TeacherProfileRequest request,
+                                               long classes) {
+        LearnerProfile p = teacherProfileOf(principal);
+        p.updateTeacherDetails(
+                person(request.firstName(), "Ism"),
+                person(request.lastName(), "Familiya"),
+                text(request.schoolUz(), "Maktab", 120),
+                text(request.regionUz(), "Viloyat", 60),
+                text(request.districtUz(), "Tuman", 80));
+        profileRepository.save(p);
+        return teacherProfile(principal, classes);
+    }
+
+    private LearnerProfile teacherProfileOf(AuthPrincipal principal) {
+        return profileRepository.findByUserId(principal.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profil topilmadi"));
+    }
+
+    /**
+     * Parolni almashtirish. Joriy parol so'raladi — o'qituvchi kabineti ochiq
+     * qolgan kompyuterda begona parolni o'zgartira olmasin.
+     * TODO: JWT stateless — eski tokenlar parol almashgach ham amal qiladi (pilot uchun maqbul).
+     */
+    @Transactional
+    public void changePassword(Long userId, String current, String next) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring"));
+        if (current == null || !passwordEncoder.matches(current, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Joriy parol noto'g'ri");
+        }
+        if (next == null || next.length() < MIN_PASSWORD) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Yangi parol kamida 6 ta belgidan iborat bo'lsin");
+        }
+        // BCrypt 72 baytdan uzun parolda xato beradi (500) — oldindan 400
+        if (next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Yangi parol juda uzun (ko'pi bilan " + MAX_PASSWORD_BYTES + " bayt)");
+        }
+        user.setPasswordHash(passwordEncoder.encode(next));
+        userRepository.save(user);
     }
 
     /**

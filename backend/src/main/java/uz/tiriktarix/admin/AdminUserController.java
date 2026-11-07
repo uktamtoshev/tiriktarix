@@ -33,6 +33,8 @@ import uz.tiriktarix.chat.ChatMessageRepository;
 import uz.tiriktarix.chat.Conversation;
 import uz.tiriktarix.chat.ConversationRepository;
 import uz.tiriktarix.film.FilmWatchRepository;
+import uz.tiriktarix.notification.NotificationMessages;
+import uz.tiriktarix.notification.NotificationService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
 import uz.tiriktarix.profile.Levels;
@@ -51,10 +53,18 @@ import uz.tiriktarix.quiz.QuizResultRepository;
 public class AdminUserController {
 
     private static final int MIN_PASSWORD = 6;
+    /** Qo'ng'iroqcha turi; mijoz noma'lum turni oddiy qo'ng'iroq belgisi bilan ko'rsatadi. */
+    private static final String TEACHER_APPROVED_KIND = "TEACHER_APPROVED";
 
     public record UserRow(Long id, String username, String role, OffsetDateTime createdAt,
                           Long profileId, String clientId, String displayName, Integer xp,
-                          Integer streakDays, LocalDate lastActiveDate) {
+                          Integer streakDays, LocalDate lastActiveDate, String teacherStatus) {
+    }
+
+    /** «Men o'qituvchiman» arizasi (B52): navbatdagi qator. */
+    public record TeacherRequestRow(Long id, String username, String firstName, String lastName,
+                                    String schoolUz, String regionUz, String districtUz,
+                                    OffsetDateTime requestedAt) {
     }
 
     public record ProfileRow(Long id, String clientId, String displayName, int xp, int level,
@@ -85,6 +95,7 @@ public class AdminUserController {
     private final FilmWatchRepository filmWatchRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminAuditService audit;
+    private final NotificationService notifications;
 
     public AdminUserController(UserRepository userRepository,
                                LearnerProfileRepository profileRepository,
@@ -93,7 +104,8 @@ public class AdminUserController {
                                ConversationRepository conversationRepository,
                                ChatMessageRepository chatMessageRepository,
                                FilmWatchRepository filmWatchRepository,
-                               PasswordEncoder passwordEncoder, AdminAuditService audit) {
+                               PasswordEncoder passwordEncoder, AdminAuditService audit,
+                               NotificationService notifications) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.quizResultRepository = quizResultRepository;
@@ -103,6 +115,7 @@ public class AdminUserController {
         this.filmWatchRepository = filmWatchRepository;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     // ===================== Hisoblar =====================
@@ -123,7 +136,8 @@ public class AdminUserController {
                 profile == null ? null : profile.getDisplayName(),
                 profile == null ? null : profile.getXp(),
                 profile == null ? null : profile.getStreakDays(),
-                profile == null ? null : profile.getLastActiveDate());
+                profile == null ? null : profile.getLastActiveDate(),
+                u.getTeacherStatus());
     }
 
     @PutMapping("/users/{id}/role")
@@ -139,11 +153,96 @@ public class AdminUserController {
             check(userRepository.countByRole(User.ROLE_ADMIN) > 1,
                     "Это единственный администратор — понизить роль нельзя");
         }
-        user.setRole(role);
+        if (User.ROLE_TEACHER.equals(role)) {
+            grantTeacher(user);
+        } else {
+            boolean wasTeacher = User.ROLE_TEACHER.equals(user.getRole());
+            boolean wasAdmin = user.isAdmin();
+            user.setRole(role);
+            // O'qituvchi pastga tushirilsa, «tasdiqlangan» holat qolib ketmasin (B52)
+            if (wasTeacher && User.TEACHER_APPROVED.equals(user.getTeacherStatus())) {
+                user.rejectTeacher();
+            }
+            if (User.ROLE_ADMIN.equals(role)) {
+                excludeFromRanking(user);
+            } else if (wasAdmin && user.getTeacherStatus() == null) {
+                // Administrator oddiy foydalanuvchiga qaytsa va o'qituvchilik tarixi yo'q bo'lsa — reytingga qaytadi
+                profileRepository.findByUserId(user.getId()).ifPresent(p -> {
+                    p.setExcludedFromRanking(false);
+                    profileRepository.save(p);
+                });
+            }
+        }
         User saved = userRepository.save(user);
         audit.log(principal, AdminAuditService.UPDATE, "USER", id,
                 "Роль изменена: " + saved.getUsername() + " → " + role);
         return toUserRow(saved);
+    }
+
+    // ===================== O'qituvchi arizalari (B52) =====================
+
+    /** Navbat: faqat PENDING, eskilari birinchi. */
+    @GetMapping("/teacher-requests")
+    public PageDto<TeacherRequestRow> teacherRequests(@RequestParam(defaultValue = "0") int page,
+                                                      @RequestParam(defaultValue = "25") int size) {
+        Page<User> found = userRepository.findByTeacherStatusOrderByTeacherRequestedAtAsc(
+                User.TEACHER_PENDING, pageable(page, size));
+        return PageDto.of(found, found.getContent().stream().map(this::toRequestRow).toList());
+    }
+
+    private TeacherRequestRow toRequestRow(User u) {
+        LearnerProfile p = profileRepository.findByUserId(u.getId()).orElse(null);
+        return new TeacherRequestRow(u.getId(), u.getUsername(),
+                p == null ? null : p.getFirstName(), p == null ? null : p.getLastName(),
+                p == null ? null : p.getSchoolUz(), p == null ? null : p.getRegionUz(),
+                p == null ? null : p.getDistrictUz(), u.getTeacherRequestedAt());
+    }
+
+    @PostMapping("/teacher-requests/{id}/approve")
+    @Transactional
+    public UserRow approveTeacher(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable Long id) {
+        User user = pendingRequest(id);
+        grantTeacher(user);
+        User saved = userRepository.save(user);
+        audit.log(principal, AdminAuditService.UPDATE, "USER", id,
+                "Учитель подтверждён: " + saved.getUsername());
+        // Hali bolalar saytida bo'lgan o'qituvchi qo'ng'iroqchada ko'radi (rol hali USER = profil orqali)
+        profileRepository.findByUserId(id).ifPresent(p -> notifications.notifyPupil(p.getId(),
+                TEACHER_APPROVED_KIND, NotificationMessages.Message.of(
+                        "Siz o'qituvchi sifatida tasdiqlandingiz",
+                        "Вас подтвердили как учителя", "/profil")));
+        return toUserRow(saved);
+    }
+
+    @PostMapping("/teacher-requests/{id}/reject")
+    @Transactional
+    public UserRow rejectTeacher(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable Long id) {
+        User user = pendingRequest(id);
+        user.rejectTeacher();
+        User saved = userRepository.save(user);
+        audit.log(principal, AdminAuditService.UPDATE, "USER", id,
+                "Заявка учителя отклонена: " + saved.getUsername());
+        return toUserRow(saved);
+    }
+
+    private User pendingRequest(Long id) {
+        User user = userRepository.findById(id).orElseThrow(() -> notFound("Учётная запись не найдена"));
+        check(user.isPendingTeacher(), "Заявка уже обработана или не подавалась");
+        return user;
+    }
+
+    /** Учитель получает роль в одном месте: и по заявке, и вручную (PUT role). */
+    private void grantTeacher(User user) {
+        user.approveTeacher();
+        excludeFromRanking(user);
+    }
+
+    /** Взрослые (учитель, админ) не попадают в детский рейтинг. */
+    private void excludeFromRanking(User user) {
+        profileRepository.findByUserId(user.getId()).ifPresent(p -> {
+            p.setExcludedFromRanking(true);
+            profileRepository.save(p);
+        });
     }
 
     @PostMapping("/users/{id}/password")

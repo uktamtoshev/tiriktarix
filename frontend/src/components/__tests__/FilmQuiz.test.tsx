@@ -10,6 +10,8 @@ vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   getClientId: () => "bola-1",
   tellMascot: vi.fn(),
+  // «Keyingi qadam» (B07) natija ekranida tavsiya so'raydi — sinovda bo'sh
+  fetchNextSteps: () => Promise.resolve([]),
 }));
 vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 

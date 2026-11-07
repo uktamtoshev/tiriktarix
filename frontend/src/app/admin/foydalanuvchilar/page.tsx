@@ -5,6 +5,7 @@ import {
   AdminProfile,
   AdminUser,
   Page,
+  TeacherRequest,
   adminApi,
   formatDate,
   formatDateTime,
@@ -31,7 +32,21 @@ import {
  * Butunlay tozalash kerak bo'lsa — profil alohida o'chiriladi (bu qaytmaydi).
  */
 export default function AdminUsersPage() {
-  const [tab, setTab] = useState<"users" | "profiles">("users");
+  const [tab, setTab] = useState<"users" | "profiles" | "requests">("users");
+  // Navbatdagi arizalar soni — yorliqda ko'rinadi (B52)
+  const [pending, setPending] = useState<number | null>(null);
+
+  const countPending = useCallback(
+    () =>
+      adminApi<Page<TeacherRequest>>("/api/admin/teacher-requests?page=0&size=1")
+        .then((result) => setPending(result.total))
+        .catch(() => setPending(null)),
+    []
+  );
+
+  useEffect(() => {
+    countPending();
+  }, [countPending]);
 
   return (
     <div className="space-y-4">
@@ -55,14 +70,26 @@ export default function AdminUsersPage() {
         >
           Профили учеников
         </AdminButton>
+        <AdminButton
+          variant={tab === "requests" ? "zar" : "steel"}
+          onClick={() => setTab("requests")}
+        >
+          Заявки учителей{pending ? ` (${pending})` : ""}
+        </AdminButton>
       </div>
 
-      {tab === "users" ? <UsersTable /> : <ProfilesTable />}
+      {tab === "users" ? (
+        <UsersTable onChanged={countPending} />
+      ) : tab === "profiles" ? (
+        <ProfilesTable />
+      ) : (
+        <TeacherRequestsTable onChanged={countPending} />
+      )}
     </div>
   );
 }
 
-function UsersTable() {
+function UsersTable({ onChanged }: { onChanged: () => void }) {
   const [data, setData] = useState<Page<AdminUser> | null>(null);
   const [page, setPage] = useState(0);
   const [q, setQ] = useState("");
@@ -90,6 +117,7 @@ function UsersTable() {
     try {
       await fn();
       await load();
+      onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Действие не выполнено");
     }
@@ -128,6 +156,8 @@ function UsersTable() {
                       <Pill tone="warn">ADMIN</Pill>
                     ) : user.role === "TEACHER" ? (
                       <Pill tone="info">учитель</Pill>
+                    ) : user.teacherStatus === "PENDING" ? (
+                      <Pill tone="warn">заявка</Pill>
                     ) : (
                       <Pill tone="dust">ученик</Pill>
                     )}
@@ -212,6 +242,87 @@ function UsersTable() {
           }}
         />
       )}
+    </>
+  );
+}
+
+/** Очередь заявок «Men o'qituvchiman» (B52): роль выдаётся только кнопкой «Подтвердить». */
+function TeacherRequestsTable({ onChanged }: { onChanged: () => void }) {
+  const [data, setData] = useState<Page<TeacherRequest> | null>(null);
+  const [page, setPage] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    () =>
+      adminApi<Page<TeacherRequest>>(`/api/admin/teacher-requests?page=${page}&size=25`)
+        .then((result) => {
+          setData(result);
+          setError(null);
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : "Не удалось загрузить")),
+    [page]
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function decide(request: TeacherRequest, verb: "approve" | "reject") {
+    const name = `${request.lastName ?? ""} ${request.firstName ?? ""}`.trim() || request.username;
+    const question =
+      verb === "approve"
+        ? `Подтвердить «${name}» как учителя? Откроется панель учителя.`
+        : `Отклонить заявку «${name}»?`;
+    if (!confirm(question)) return;
+    setError(null);
+    try {
+      await adminApi(`/api/admin/teacher-requests/${request.id}/${verb}`, { method: "POST" });
+      await load();
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Действие не выполнено");
+    }
+  }
+
+  return (
+    <>
+      {error && <Notice>{error}</Notice>}
+      <AdminCard title="Заявки учителей">
+        {!data ? (
+          <Spinner />
+        ) : data.items.length === 0 ? (
+          <Empty>Новых заявок нет.</Empty>
+        ) : (
+          <>
+            <Table head={["ID", "Логин", "ФИО", "Школа", "Район", "Подана", ""]}>
+              {data.items.map((request) => (
+                <Row key={request.id}>
+                  <Cell className="text-[11px] text-dust">{request.id}</Cell>
+                  <Cell className="font-semibold">{request.username}</Cell>
+                  <Cell className="text-[12px]">
+                    {`${request.lastName ?? ""} ${request.firstName ?? ""}`.trim() || "—"}
+                  </Cell>
+                  <Cell className="text-[12px]">{request.schoolUz || "—"}</Cell>
+                  <Cell className="text-[11px] text-dust">
+                    {request.regionUz || "—"}
+                    {request.districtUz ? `, ${request.districtUz}` : ""}
+                  </Cell>
+                  <Cell className="text-[11px] text-dust">{formatDateTime(request.requestedAt)}</Cell>
+                  <Cell className="whitespace-nowrap text-right">
+                    <AdminButton size="sm" variant="zar" onClick={() => decide(request, "approve")}>
+                      Подтвердить
+                    </AdminButton>{" "}
+                    <AdminButton size="sm" variant="qon" onClick={() => decide(request, "reject")}>
+                      Отклонить
+                    </AdminButton>
+                  </Cell>
+                </Row>
+              ))}
+            </Table>
+            <Pager page={data.page} pages={data.pages} total={data.total} onChange={setPage} />
+          </>
+        )}
+      </AdminCard>
     </>
   );
 }

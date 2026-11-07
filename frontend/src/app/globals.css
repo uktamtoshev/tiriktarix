@@ -358,6 +358,14 @@ summary:focus-visible,
   82%  { transform: translateY(-2%) scale(0.97, 1.04); }
   100% { transform: translateY(0) scale(1, 1); }
 }
+/* Seriya bosqichi «muhri» (B05): kattadan kichikka tushib, bosilgandek o'rnashadi */
+@keyframes tt-seal-stamp {
+  0% { transform: scale(1.4) rotate(-6deg); opacity: 0; }
+  70% { transform: scale(0.96) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.tt-seal-stamp { animation: tt-seal-stamp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both; }
+
 .mascot-pop {
   animation: mascot-pop 0.65s cubic-bezier(0.34, 1.2, 0.64, 1) both;
   transform-origin: bottom center;
@@ -818,6 +826,7 @@ html[data-lite] .mascot-bounce,
 html[data-lite] .mascot-droop,
 html[data-lite] .mascot-tear,
 html[data-lite] .mascot-spark,
+html[data-lite] .tt-seal-stamp,
 html[data-lite] .typing-dot,
 html[data-lite] .animate-pulse {
   animation: none !important;
@@ -941,6 +950,45 @@ html[data-lite] .tt-ember {
     border-color: #999 !important; box-shadow: none !important;
   }
   .tt-print-page section { break-inside: avoid; }
+}
+
+/* ============================ Chop etish (kalitli test, kartochkalar, dars paketi) ============================
+   B63: /oqituvchi/chop/[scope] — varaqlar `.tt-print .sheet`. Ekranda qog'oz ko'rinishida
+   (oq fon, soya), chop etishda: oq fon, qora matn, har varaq yangi sahifadan, A4 portret.
+   Qoidalar faqat shu sahifaga ta'sir qiladi (:has) — boshqa sahifalarning sarlavhasi buzilmaydi.
+   Kabinet sarlavhasi layout.tsx da .tt-no-print / print:hidden oladi. */
+.tt-print {
+  color: #111;
+  background: #fff;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
+}
+.tt-print .tt-serif,
+.tt-print h1,
+.tt-print h2,
+.tt-print h3 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0; color: #111; }
+.tt-print .sheet {
+  background: #fff;
+  color: #111;
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto 24px;
+  padding: 12mm;
+  box-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+}
+.tt-print .tt-avoid { break-inside: avoid; }
+
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  html:has(.tt-print),
+  body:has(.tt-print),
+  body:has(.tt-print) .tt-print-bg { background: #fff !important; color: #111 !important; }
+  body:has(.tt-print) footer,
+  body:has(.tt-print) .print-hide { display: none !important; }
+  .tt-print * { box-shadow: none !important; text-shadow: none !important; animation: none !important; }
+  .tt-print .sheet {
+    break-after: page; margin: 0; padding: 2mm; max-width: none; box-shadow: none !important;
+  }
+  .tt-print .sheet:last-child { break-after: auto; }
 }
 
 /* ============================ Ajdod suhbati (telefon) ============================

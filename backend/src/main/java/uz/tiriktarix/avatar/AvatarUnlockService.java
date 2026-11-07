@@ -9,6 +9,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.tiriktarix.chat.ConversationRepository;
+import uz.tiriktarix.classroom.TeacherAwardRepository;
 import uz.tiriktarix.era.EraRepository;
 import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.profile.LearnerProfile;
@@ -43,13 +44,14 @@ public class AvatarUnlockService {
      *                       Aynan kunlar sanaladi — topishmoq kuniga bitta
      *                       bo'lgani uchun bir javobni takror yuborish bilan
      *                       kvestni aldab bo'lmaydi.
+     * @param teacherAwards  o'qituvchidan olingan maqtovlar soni (B30).
      */
     public record QuestStats(int xp, int streakDays, int perfectQuizzes, int riddleDays,
                              int heroesTalked, Map<String, Integer> bestEraScore,
-                             Map<String, Integer> bestHeroScore) {
+                             Map<String, Integer> bestHeroScore, int teacherAwards) {
 
         static QuestStats empty() {
-            return new QuestStats(0, 0, 0, 0, 0, Map.of(), Map.of());
+            return new QuestStats(0, 0, 0, 0, 0, Map.of(), Map.of(), 0);
         }
 
         /** Istalgan davr bo'yicha eng yaxshi natija. */
@@ -79,11 +81,14 @@ public class AvatarUnlockService {
     private final ConversationRepository conversationRepository;
     private final EraRepository eraRepository;
     private final HeroRepository heroRepository;
+    private final TeacherAwardRepository teacherAwardRepository;
 
     public AvatarUnlockService(QuizResultRepository resultRepository,
                                ConversationRepository conversationRepository,
                                EraRepository eraRepository,
-                               HeroRepository heroRepository) {
+                               HeroRepository heroRepository,
+                               TeacherAwardRepository teacherAwardRepository) {
+        this.teacherAwardRepository = teacherAwardRepository;
         this.resultRepository = resultRepository;
         this.conversationRepository = conversationRepository;
         this.eraRepository = eraRepository;
@@ -125,8 +130,11 @@ public class AvatarUnlockService {
         int heroesTalked = (int) conversationRepository
                 .countDistinctHeroesByClientId(profile.getClientId());
 
+        int teacherAwards = profile.getId() == null ? 0
+                : (int) teacherAwardRepository.countByProfileId(profile.getId());
+
         return new QuestStats(profile.getXp(), profile.getStreakDays(), perfect,
-                riddleDays.size(), heroesTalked, bestEra, bestHero);
+                riddleDays.size(), heroesTalked, bestEra, bestHero, teacherAwards);
     }
 
     /** «era:temuriylar:medium» → «temuriylar». Mos kelmasa — null. */
@@ -162,6 +170,7 @@ public class AvatarUnlockService {
             case QUIZ_PERFECT -> s.perfectQuizzes() >= need;
             case RIDDLE_COUNT -> s.riddleDays() >= need;
             case TALK_HEROES -> s.heroesTalked() >= need;
+            case TEACHER_AWARDS -> s.teacherAwards() >= need;
             // Bo'sh ref — «istalgan davr / istalgan qahramon»
             case ERA_TEST_SCORE -> bestEra(s, ref) >= need;
             case HERO_QUIZ_SCORE -> bestHero(s, ref) >= need;
@@ -180,6 +189,7 @@ public class AvatarUnlockService {
             case QUIZ_PERFECT -> new int[]{s.perfectQuizzes(), need};
             case RIDDLE_COUNT -> new int[]{s.riddleDays(), need};
             case TALK_HEROES -> new int[]{s.heroesTalked(), need};
+            case TEACHER_AWARDS -> new int[]{s.teacherAwards(), need};
             // Bu yerda progress «eng yaxshi natijang» degani: 7/9 ball ham ko'rinadi
             case ERA_TEST_SCORE -> new int[]{bestEra(s, ref), need};
             case HERO_QUIZ_SCORE -> new int[]{bestHero(s, ref), need};
@@ -215,6 +225,7 @@ public class AvatarUnlockService {
             case QUIZ_PERFECT -> need + " ta testni xatosiz yakunla";
             case RIDDLE_COUNT -> need + " ta kunlik topishmoqni yech";
             case TALK_HEROES -> need + " ta turli qahramon bilan gaplash";
+            case TEACHER_AWARDS -> "Ustozdan " + need + " ta maqtov ol";
             case ERA_TEST_SCORE -> ref == null || ref.isBlank()
                     ? "Istalgan davr testini " + need + "+ ball bilan yech"
                     : labels.era(ref) + " testini " + need + "+ ball bilan yech";

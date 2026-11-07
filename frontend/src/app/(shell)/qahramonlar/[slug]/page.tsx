@@ -5,11 +5,12 @@ import { use, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEraId } from "@/lib/backdrop";
-import { api, API_URL, ChatAnswer, Era, FactCard, getClientId, Hero, QuizQuestion, tellMascot } from "@/lib/api";
+import { api, API_URL, ChatAnswer, Era, FactCard, getClientId, Hero, ProbeResult, QuizQuestion, tellMascot } from "@/lib/api";
 import { rememberLast } from "@/lib/lastActivity";
-import { clearTranscript, loadTranscript, saveTranscript } from "@/lib/chatHistory";
+import { clearTranscript, loadTranscript, saveTranscript, StoredMessage } from "@/lib/chatHistory";
 import QuizRunner from "@/components/QuizRunner";
 import QuizNextSteps from "@/components/QuizNextSteps";
+import ProbeCard from "@/components/ProbeCard";
 import Panel from "@/components/ui/Panel";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Badge from "@/components/ui/Badge";
@@ -58,6 +59,10 @@ const TXT = {
     microQuizHint: "У тебя есть одна минута.",
     microLesson: "Микро-урок",
     microLessonHint: "3 минуты: карточки и вопросы",
+    probe: "Проверь меня",
+    probeHint: "Предок спросит о том, что вы обсуждали",
+    quizLocked: (n: number) => `Ответь ещё на ${n} ${n === 1 ? "вопрос" : "вопроса"}, чтобы открыть мини-тест`,
+    chatXp: (n: number) => `+${n} XP за беседу`,
     suggestionsTitle: "О чём можно спросить",
     moreTopics: (n: number) => `Ещё ${n} тем…`,
     fewerTopics: "Свернуть",
@@ -99,6 +104,10 @@ const TXT = {
     microQuizHint: "Bir daqiqa vaqting bor.",
     microLesson: "Mikro-dars",
     microLessonHint: "3 daqiqa: kartalar va savollar",
+    probe: "Meni sinab ko'r",
+    probeHint: "Ajdod suhbatda aytganidan so'raydi",
+    quizLocked: (n: number) => `Mikro-sinov ochilishi uchun yana ${n} ta savolga javob ber`,
+    chatXp: (n: number) => `Suhbat uchun +${n} XP`,
     suggestionsTitle: "Nima haqida so'rash mumkin",
     moreTopics: (n: number) => `Yana ${n} ta mavzu…`,
     fewerTopics: "Yig'ish",
@@ -139,6 +148,10 @@ const TXT = {
     microQuizHint: "У тебе є одна хвилина.",
     microLesson: "Мікро-урок",
     microLessonHint: "3 хвилини: картки та питання",
+    probe: "Перевір мене",
+    probeHint: "Предок запитає про те, що ви обговорювали",
+    quizLocked: (n: number) => `Дай відповідь ще на ${n} питання, щоб відкрити міні-тест`,
+    chatXp: (n: number) => `+${n} XP за бесіду`,
     suggestionsTitle: "Про що можна запитати",
     moreTopics: (n: number) => `Ще ${n} тем…`,
     fewerTopics: "Згорнути",
@@ -167,7 +180,8 @@ const TXT = {
 };
 
 type Message = {
-  role: "user" | "hero";
+  /** «probe» — «Meni sinab ko'r» kartochkasi: lentada turadi, suhbat tarixiga saqlanmaydi. */
+  role: "user" | "hero" | "probe";
   /** Asl matn — ovoz shundan o'qiladi. */
   text: string;
   /** Ruscha matn (bazadagi ruscha fakt yoki rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
@@ -223,6 +237,51 @@ function parseSummary(raw: string | null): HeroSummary | null {
   }
 }
 
+/** «Meni sinab ko'r» da javob berilgan savollar soni — faqat shu tab uchun (sessionStorage). */
+const PROBE_COUNT_KEY = (slug: string) => `tirik-sinov:${slug}`;
+
+function loadProbeCount(slug: string): number {
+  try {
+    const n = Number(window.sessionStorage.getItem(PROBE_COUNT_KEY(slug)));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveProbeCount(slug: string, n: number): void {
+  try {
+    if (n > 0) window.sessionStorage.setItem(PROBE_COUNT_KEY(slug), String(n));
+    else window.sessionStorage.removeItem(PROBE_COUNT_KEY(slug));
+  } catch {
+    // Storage yopiq — son faqat shu sahifa ochiq turguncha saqlanadi
+  }
+}
+
+/**
+ * «Meni sinab ko'r» tugmasi tagidagi izoh: tooltip (title) sensorli ekranda va ekran
+ * o'quvchida ishlamaydi, shuning uchun matn ko'rinib turadi (yoki, joy tor bo'lsa, faqat
+ * aria-describedby orqali o'qiladi). Mikro-sinov hali yopiq bo'lsa, nima kerakligi yoziladi.
+ */
+function ProbeHint({
+  id,
+  hint,
+  locked,
+  srOnly = false,
+}: {
+  id: string;
+  hint: string;
+  locked: string | null;
+  srOnly?: boolean;
+}) {
+  return (
+    <p id={id} className={srOnly ? "sr-only" : "text-center text-[11px] leading-snug text-parchment/85"}>
+      {hint}
+      {locked ? ` · ${locked}` : ""}
+    </p>
+  );
+}
+
 export default function HeroChatPage({ params }: { params: Promise<{ slug: string }> }) {
   const t = useT(TXT);
   const { lang } = useLang();
@@ -250,6 +309,10 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
+  /* «Meni sinab ko'r» (B19): javob berilgan savollar soni va ochiq (javobsiz) savol bor-yo'qligi.
+     Soni sessionStorage da — sahifa yangilansa «Mikro-sinov» yo'qolmasin. */
+  const [probes, setProbes] = useState(0);
+  const [probeOpen, setProbeOpen] = useState(false);
   /* Har yangi urinishda oshadi: QuizRunner kaliti o'zgarib, holati tozalansin */
   const [quizAttempt, setQuizAttempt] = useState(0);
   // Davrlar — «keyingi qadam» blokidagi «shu davr» havolasi uchun; yiqilsa blok shunchaki davrsiz qoladi
@@ -291,6 +354,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
           setRestored(false);
         }
         loadedSlugRef.current = slug;
+        setProbes(loadProbeCount(slug));
+        setProbeOpen(false);
         // Bosh sahifadagi «Davom etish» kartasi shu ajdodga qaytaradi
         rememberLast({
           kind: "hero",
@@ -570,7 +635,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   // Suhbat o'zgarganda saqlanadi (yuklanish tugamaguncha — yo'q)
   useEffect(() => {
     if (loadedSlugRef.current !== slug) return;
-    if (messages.length > 1) saveTranscript(slug, messages);
+    // «Meni sinab ko'r» kartochkalari tarixga yozilmaydi (ularning holati serverda)
+    const chat = messages.filter((m) => m.role !== "probe") as StoredMessage[];
+    if (chat.length > 1) saveTranscript(slug, chat);
   }, [slug, messages]);
 
   /** «Suhbatni tozalash»: tarix va mini-sinov boshidan boshlanadi. */
@@ -581,6 +648,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     clearTranscript(slug);
     setRestored(false);
     setQuiz(null);
+    setProbes(0);
+    setProbeOpen(false);
+    saveProbeCount(slug, 0);
     setMessages((m) => m.filter((x) => x.greeting).slice(0, 1));
   }
 
@@ -608,6 +678,11 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
           refusal: answer.refusalType,
         },
       ]);
+      // Suhbat uchun XP (kuniga ajdod bilan bir marta): hisob va seriya yangilansin
+      if (answer.xpEarned > 0) {
+        window.dispatchEvent(new Event("tirik-xp"));
+        tellMascot("happy", t.chatXp(answer.xpEarned));
+      }
       // Ajdod javobni O'ZI o'qib beradi (bola allaqachon sahifa bilan
       // ishlagani uchun brauzer avto-ovozga ruxsat beradi)
       if (voice.tts) {
@@ -623,9 +698,25 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     }
   }
 
+  /** «Meni sinab ko'r»: lentaga yangi tekshiruv kartochkasi qo'shiladi (savolni kartochkaning o'zi so'raydi). */
+  function openProbe() {
+    if (probeOpen) return;
+    setProbeOpen(true);
+    setMessages((m) => [...m, { role: "probe", text: "" }]);
+  }
+
+  function probeDone(r: ProbeResult) {
+    setProbeOpen(false);
+    setProbes(r.answered);
+    saveProbeCount(slug, r.answered);
+  }
+
   async function startQuiz() {
     try {
-      const questions = await api<QuizQuestion[]>(`/api/quiz/hero/${slug}`);
+      // clientId bilan: savollar suhbatda muhokama qilingan kartochkalardan tuziladi (B19)
+      const questions = await api<QuizQuestion[]>(
+        `/api/quiz/hero/${slug}?clientId=${encodeURIComponent(getClientId())}`,
+      );
       setQuiz(questions);
       setQuizAttempt((n) => n + 1);
     } catch {
@@ -655,7 +746,12 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     );
   }
 
-  const heroAnswers = messages.filter((m) => m.role === "hero").length - 1;
+  // Ajdod kamida bitta FAKTIK (kartochkadan) javob bergan — shundan keyin so'rash mumkin
+  const hasFactReply = messages.some((m) => m.role === "hero" && m.source);
+  const showProbeButton = hasFactReply && !probeOpen && !quiz;
+  const showQuizButton = probes >= 2 && !quiz;
+  /** Mikro-sinov hali yopiq: nechta savol qolgani (probeni ko'rsatish mumkin bo'lganda). */
+  const quizLockedText = !quiz && probes < 2 ? t.quizLocked(2 - probes) : null;
   // To'liq bo'yli kadr bazadan (V102); yo'q bo'lsa — medalyondagi yaqin kadr.
   const fullPortrait = hero.portraitUrl ? (hero.portraitFullUrl ?? hero.portraitUrl) : null;
   const years = heroYears(hero.birthYear, hero.deathYear, lang);
@@ -692,7 +788,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
       */}
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr] lg:items-start lg:gap-6">
         {/* Telefon: ajdod bir qatorga yig'ilgan — bosilsa to'liq karta ochiladi */}
-        <div className="order-1 flex items-center gap-2 lg:hidden">
+        <div className="order-1 flex min-w-0 items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={() => setHeroCardOpen((v) => !v)}
@@ -722,10 +818,28 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               {heroCardOpen ? t.heroCollapse : t.heroDetails}
             </span>
           </button>
-          {heroAnswers >= 2 && !quiz && (
-            <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px] shrink-0">
-              {t.microQuiz}
-            </Button>
+          {(showProbeButton || showQuizButton) && (
+            <div className="flex shrink-0 flex-col gap-1.5">
+              {showProbeButton && (
+                <>
+                  <Button
+                    onClick={openProbe}
+                    variant="steel"
+                    size="sm"
+                    aria-describedby="probe-hint-m"
+                    className="min-h-[44px]"
+                  >
+                    {t.probe}
+                  </Button>
+                  <ProbeHint id="probe-hint-m" hint={t.probeHint} locked={quizLockedText} srOnly />
+                </>
+              )}
+              {showQuizButton && (
+                <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px]">
+                  {t.microQuiz}
+                </Button>
+              )}
+            </div>
           )}
         </div>
 
@@ -759,11 +873,27 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               />
               {/* Pastdan yumshoq soya — tugma tasvir ustida o'qiladi */}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,rgba(10,13,19,0.9),transparent)]" />
-              {heroAnswers >= 2 && !quiz && (
-                <div className="tt-rise absolute inset-x-4 bottom-4">
-                  <Button onClick={startQuiz} variant="zar" size="sm" className="w-full">
-                    {t.microQuiz}
-                  </Button>
+              {(showProbeButton || showQuizButton) && (
+                <div className="tt-rise absolute inset-x-4 bottom-4 flex flex-col gap-2">
+                  {showProbeButton && (
+                    <>
+                      <Button
+                        onClick={openProbe}
+                        variant="steel"
+                        size="sm"
+                        aria-describedby="probe-hint-a"
+                        className="min-h-[44px] w-full"
+                      >
+                        {t.probe}
+                      </Button>
+                      <ProbeHint id="probe-hint-a" hint={t.probeHint} locked={quizLockedText} />
+                    </>
+                  )}
+                  {showQuizButton && (
+                    <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px] w-full">
+                      {t.microQuiz}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -776,11 +906,27 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 size="md"
                 accent={accent}
               />
-              {heroAnswers >= 2 && !quiz && (
-                <div className="tt-rise mt-6">
-                  <Button onClick={startQuiz} variant="zar" size="sm" className="w-full">
-                    {t.microQuiz}
-                  </Button>
+              {(showProbeButton || showQuizButton) && (
+                <div className="tt-rise mt-6 flex flex-col gap-2">
+                  {showProbeButton && (
+                    <>
+                      <Button
+                        onClick={openProbe}
+                        variant="steel"
+                        size="sm"
+                        aria-describedby="probe-hint-b"
+                        className="min-h-[44px] w-full"
+                      >
+                        {t.probe}
+                      </Button>
+                      <ProbeHint id="probe-hint-b" hint={t.probeHint} locked={quizLockedText} />
+                    </>
+                  )}
+                  {showQuizButton && (
+                    <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px] w-full">
+                      {t.microQuiz}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -852,7 +998,18 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 </Button>
               </div>
             )}
-            {messages.map((m, i) => (
+            {messages.map((m, i) =>
+              m.role === "probe" ? (
+                <ProbeCard
+                  key={i}
+                  slug={slug}
+                  heroName={card.name}
+                  accent={accent}
+                  onDone={probeDone}
+                  onAgain={openProbe}
+                  onFail={() => setProbeOpen(false)}
+                />
+              ) : (
               <Message
                 key={i}
                 message={m}
@@ -861,7 +1018,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 speaking={speakingIdx === i}
                 onSpeak={voice.tts && m.role === "hero" ? () => speak(m.text, i) : undefined}
               />
-            ))}
+              ),
+            )}
 
             {sending && (
               <div className="tt-reveal flex justify-start">

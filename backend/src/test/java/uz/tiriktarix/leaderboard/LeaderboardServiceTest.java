@@ -316,4 +316,34 @@ class LeaderboardServiceTest {
         assertEquals(1, dto.classSize());
         assertEquals(List.of("Ali"), dto.rows().stream().map(RowDto::displayName).toList());
     }
+
+    /** B52: o'qituvchi arizachisi (roli hali USER) hafta jadvaliga tushmaydi, o'rinlarda «teshik» yo'q. */
+    @Test
+    void weekBoardSkipsProfilesExcludedFromRanking() {
+        LearnerProfile applicant = profile(7, "c-7", "Ustoz", 500, 0);
+        applicant.setExcludedFromRanking(true);
+        when(profiles.staffProfileIds()).thenReturn(List.of());
+        when(results.xpEarnedSince(any(OffsetDateTime.class))).thenReturn(List.of(
+                new Object[] {7L, 500}, new Object[] {1L, 30}));
+        when(profiles.findAllById(any())).thenReturn(List.of(applicant, profile(1, "c-1", "Ali", 900, 5)));
+
+        PageDto dto = service.page(Period.WEEK, 0, 50, "c-7");
+
+        assertEquals(1, dto.rows().size());
+        assertEquals("Ali", dto.rows().get(0).displayName());
+        assertEquals(1, dto.rows().get(0).rank(), "o'qituvchi tashlab ketilgach o'rin 1 dan boshlanadi");
+        assertEquals(1, dto.total());
+        assertNull(dto.me(), "reytingdan chiqarilgan hisobda «men» qatori yo'q");
+    }
+
+    @Test
+    void allTimeMeRowIsNullForExcludedProfile() {
+        when(profiles.ranking(any(PageRequest.class))).thenReturn(new PageImpl<>(
+                List.of(profile(1, "c-1", "Ali", 900, 5)), PageRequest.of(0, 1), 1));
+        LearnerProfile applicant = profile(7, "c-7", "Ustoz", 500, 0);
+        applicant.setExcludedFromRanking(true);
+        when(profiles.findByClientId("c-7")).thenReturn(Optional.of(applicant));
+
+        assertNull(service.page(Period.ALL, 0, 1, "c-7").me());
+    }
 }

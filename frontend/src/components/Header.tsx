@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, fetchTodo, getClientId, getRole, getToken, logout, Profile, Role } from "@/lib/api";
+import { api, authApi, AvatarState, fetchTodo, getClientId, getRole, getToken, isTeacherApplicant, logout, Profile, Role } from "@/lib/api";
 import Character from "@/components/art/Character";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
@@ -52,9 +52,12 @@ const TXT = {
     myClass: "Мой класс",
     todo: "Задания",
     todoAria: (n: number) => (n > 0 ? `Задания — ${n}` : "Задания"),
+    letters: "Письма учителя",
+    lettersAria: (n: number) => `Письма от учителя: ${n}`,
     teacherPanel: "Панель учителя",
     days: "дн.",
     streakAria: (n: number) => `Серия: ${n} дн.`,
+    shieldsAria: (n: number) => `Щитов: ${n}`,
     streakToday: "Сегодня ты занимался — серия сохранена",
     streakNotYet: "Сегодня ты ещё не занимался",
     level: (n: number) => `${n}-й уровень`,
@@ -83,9 +86,12 @@ const TXT = {
     myClass: "Mening sinfim",
     todo: "Vazifalar",
     todoAria: (n: number) => (n > 0 ? `Vazifalar — ${n} ta` : "Vazifalar"),
+    letters: "Ustoz xatlari",
+    lettersAria: (n: number) => `Ustozdan xatlar: ${n} ta`,
     teacherPanel: "O'qituvchi paneli",
     days: "kun",
     streakAria: (n: number) => `Seriya: ${n} kun`,
+    shieldsAria: (n: number) => `Qalqon: ${n} ta`,
     streakToday: "Bugun shug'ullanding — seriya saqlandi",
     streakNotYet: "Bugun hali shug'ullanmading",
     level: (n: number) => `${n}-daraja`,
@@ -114,9 +120,12 @@ const TXT = {
     myClass: "Мій клас",
     todo: "Завдання",
     todoAria: (n: number) => (n > 0 ? `Завдання — ${n}` : "Завдання"),
+    letters: "Листи вчителя",
+    lettersAria: (n: number) => `Листи від вчителя: ${n}`,
     teacherPanel: "Панель учителя",
     days: "дн.",
     streakAria: (n: number) => `Серія: ${n} дн.`,
+    shieldsAria: (n: number) => `Щитів: ${n}`,
     streakToday: "Сьогодні ти займався — серію збережено",
     streakNotYet: "Сьогодні ти ще не займався",
     level: (n: number) => `${n}-й рівень`,
@@ -152,7 +161,10 @@ export default function Header() {
   const { lang } = useLang();
   const pathname = usePathname();
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileData, setProfile] = useState<Profile | null>(null);
+  /** O'qituvchilik arizasi bergan hisob (hali USER): bolalar mexanikasi yashiriladi. */
+  const [applicant, setApplicant] = useState(false);
+  const profile = applicant ? null : profileData;
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
@@ -170,6 +182,9 @@ export default function Header() {
   const [todoCount, setTodoCount] = useState(0);
   /** Qo'ng'iroqchadagi o'qilmaganlar: telefonda belgi bo'lmagani uchun burgerda nuqta ko'rsatiladi. */
   const [bellUnread, setBellUnread] = useState(0);
+
+  /** Ochilmagan o'qituvchi xatlari (B30): profil javobidan; kirmagan mehmonda yo'q. */
+  const unseenAwards = signedIn ? (profile?.unseenAwards ?? 0) : 0;
 
   useEffect(() => {
     return () => {
@@ -246,11 +261,13 @@ export default function Header() {
         setAvatar(state);
         setSignedIn(Boolean(getToken()));
         setRole(getRole());
+        setApplicant(isTeacherApplicant());
       })
       .catch(() => {
         setAvatar(null);
         setSignedIn(Boolean(getToken()));
         setRole(getRole());
+        setApplicant(isTeacherApplicant());
       });
   }, [pathname]);
 
@@ -265,7 +282,7 @@ export default function Header() {
       if (alive) setTodoCount(n);
     };
     const load = (force: boolean) => {
-      if (!getToken() || getRole() !== "USER") {
+      if (!getToken() || getRole() !== "USER" || isTeacherApplicant()) {
         apply(0);
         return;
       }
@@ -426,7 +443,9 @@ export default function Header() {
                 <Link
                   href="/profil"
                   onClick={() => setMenuOpen(false)}
-                  aria-label={`${t.streakAria(profile.streakDays)} — ${profile.activeToday ? t.streakToday : t.streakNotYet}`}
+                  aria-label={`${t.streakAria(profile.streakDays)} — ${profile.activeToday ? t.streakToday : t.streakNotYet}${
+                    profile.streakShields > 0 ? `. ${t.shieldsAria(profile.streakShields)}` : ""
+                  }`}
                   title={profile.activeToday ? t.streakToday : t.streakNotYet}
                   className={`flex min-h-11 items-center gap-1 rounded-sm border px-1.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] transition sm:gap-1.5 sm:px-3 sm:tracking-[0.12em] ${
                     profile.activeToday
@@ -437,14 +456,36 @@ export default function Header() {
                   <span aria-hidden>🔥</span>
                   {profile.streakDays}
                   <span className="hidden sm:inline lg:hidden 2xl:inline">{t.days}</span>
+                  {profile.streakShields > 0 && (
+                    <span aria-hidden className="hidden text-[10px] normal-case tracking-normal sm:inline">
+                      ·🛡️{profile.streakShields}
+                    </span>
+                  )}
                 </Link>
               )}
             </>
           )}
 
+          {/* O'qituvchi xati (B30): ochilmagan maqtovlar soni. sm (640) dan past joy yo'q —
+              u yerda menyuda (belgi bilan). Qo'ng'iroqcha ham xabar beradi, lekin konvert
+              xat ochilguncha turadi (qo'ng'iroqcha «o'qildi» bo'lsa ham). */}
+          {signedIn && unseenAwards > 0 && (
+            <Link
+              href="/profil#maqtovlar"
+              aria-label={t.lettersAria(unseenAwards)}
+              title={t.letters}
+              data-testid="letters-link"
+              onClick={() => setMenuOpen(false)}
+              className="hidden min-h-11 shrink-0 items-center gap-1 rounded-sm border border-zar/40 bg-steel/70 px-2.5 text-[11px] font-bold text-zar-bright transition hover:border-zar sm:flex"
+            >
+              <span aria-hidden className="text-base leading-none">💌</span>
+              {unseenAwards > 99 ? "99+" : unseenAwards}
+            </Link>
+          )}
+
           {/* «Vazifalar» (B28): faqat kirgan bolaga; md (768) dan past joy yo'q —
               u yerda menyuda (belgi bilan) */}
-          {signedIn && role === "USER" && (
+          {signedIn && role === "USER" && !applicant && (
             <Link
               href="/vazifalar"
               aria-label={t.todoAria(todoCount)}
@@ -553,7 +594,7 @@ export default function Header() {
             />
             <span className={`absolute h-px w-5 bg-zar transition-all duration-300 ${menuOpen ? "opacity-0" : ""}`} />
             {/* Telefonda «Vazifalar» va qo'ng'iroqcha menyuda — yopiq menyuda nuqta bilan ko'rsatamiz */}
-            {!menuOpen && signedIn && ((todoCount > 0 && role === "USER") || bellUnread > 0) && (
+            {!menuOpen && signedIn && ((todoCount > 0 && role === "USER") || bellUnread > 0 || unseenAwards > 0) && (
               <span aria-hidden data-testid="menu-dot" className="absolute -end-1 -top-1 h-2.5 w-2.5 rounded-full bg-qon md:hidden" />
             )}
             <span
@@ -572,9 +613,11 @@ export default function Header() {
               { href: "/", label: t.home },
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
-              { href: "/sinfim", label: t.myClass },
+              ...(applicant ? [] : [{ href: "/sinfim", label: t.myClass }]),
               // «Vazifalar» (B28): kirgan bolaga, son belgisi bilan
-              ...(signedIn && role === "USER" ? [{ href: "/vazifalar", label: t.todo, count: todoCount }] : []),
+              ...(signedIn && role === "USER" && !applicant ? [{ href: "/vazifalar", label: t.todo, count: todoCount }] : []),
+              // Ustoz xati (B30): ochilmagan maqtov bo'lsa, son belgisi bilan
+              ...(signedIn && unseenAwards > 0 ? [{ href: "/profil#maqtovlar", label: t.letters, count: unseenAwards }] : []),
               // Panel havolasi faqat o'qituvchi/admin hisobida (B51)
               ...(role !== "USER" ? [{ href: "/oqituvchi", label: t.teacherPanel }] : []),
             ] as { href: string; label: string; count?: number }[]).map((item, i) => {

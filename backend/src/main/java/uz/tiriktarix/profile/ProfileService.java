@@ -2,7 +2,11 @@ package uz.tiriktarix.profile;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,10 +15,16 @@ public class ProfileService {
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
-    private final LearnerProfileRepository repository;
+    /** Faollik natijasi: yangilangan profil va seriya o'zgarishlari (qalqon, bosqich). */
+    public record Activity(LearnerProfile profile, LearnerProfile.TouchResult touch) {
+    }
 
-    public ProfileService(LearnerProfileRepository repository) {
+    private final LearnerProfileRepository repository;
+    private final ActivityDayRepository activityDays;
+
+    public ProfileService(LearnerProfileRepository repository, ActivityDayRepository activityDays) {
         this.repository = repository;
+        this.activityDays = activityDays;
     }
 
     @Transactional
@@ -58,11 +68,69 @@ public class ProfileService {
 
     @Transactional
     public LearnerProfile recordActivity(String clientId, int xpEarned) {
+        return recordActivityDetailed(clientId, xpEarned).profile();
+    }
+
+    /**
+     * Faollikni yozadi (seriya, XP) va seriya o'zgarishlarini ham qaytaradi: qalqon
+     * ishladimi, yangi bosqich bormi. Bugungi kun {@code learner_activity_days} ga
+     * yoziladi (haftalik doiralar uchun); qalqon yopgan kun ham yoziladi — seriya uzilmagan.
+     */
+    @Transactional
+    public Activity recordActivityDetailed(String clientId, int xpEarned) {
         LearnerProfile profile = getOrCreate(clientId);
-        profile.touch(LocalDate.now(TASHKENT));
+        LocalDate today = LocalDate.now(TASHKENT);
+        LearnerProfile.TouchResult touch = profile.touch(today);
+        if (touch.newDay()) {
+            markActive(profile.getId(), today);
+            if (touch.shieldUsed()) {
+                markActive(profile.getId(), today.minusDays(1));
+            }
+        }
         if (xpEarned > 0) {
             profile.addXp(xpEarned);
         }
+        return new Activity(profile, touch);
+    }
+
+    private void markActive(Long profileId, LocalDate day) {
+        if (profileId != null && !activityDays.existsByProfileIdAndDay(profileId, day)) {
+            activityDays.save(new ActivityDay(profileId, day));
+        }
+    }
+
+    /** Bola bosqich bayramini ko'rdi. */
+    @Transactional
+    public LearnerProfile markMilestoneSeen(String clientId, int milestone) {
+        LearnerProfile profile = getOrCreate(clientId);
+        profile.markMilestoneSeen(milestone);
         return profile;
+    }
+
+    /** Xatosiz test mukofoti: qalqon (eng ko'pi bilan {@link LearnerProfile#MAX_SHIELDS}). {@code true} — qo'shildi. */
+    @Transactional
+    public boolean grantPerfectShield(String clientId) {
+        return getOrCreate(clientId).grantShield();
+    }
+
+    /**
+     * Oxirgi 7 kun (kun-6 … bugun): har biri faol bo'ldimi. Bugun — profilning
+     * oxirgi faollik sanasidan ham aniqlanadi (jadvalga yozilishi shart emas).
+     */
+    @Transactional(readOnly = true)
+    public List<Boolean> weekDays(LearnerProfile profile, LocalDate today) {
+        Set<LocalDate> active = new HashSet<>();
+        if (profile.getId() != null) {
+            activityDays.findByProfileIdAndDayAfterOrderByDay(profile.getId(), today.minusDays(7))
+                    .forEach(d -> active.add(d.getDay()));
+        }
+        if (profile.getLastActiveDate() != null) {
+            active.add(profile.getLastActiveDate());
+        }
+        List<Boolean> days = new ArrayList<>(7);
+        for (int i = 6; i >= 0; i--) {
+            days.add(active.contains(today.minusDays(i)));
+        }
+        return days;
     }
 }

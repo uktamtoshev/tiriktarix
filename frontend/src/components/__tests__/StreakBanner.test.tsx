@@ -27,6 +27,10 @@ const AT_RISK: Profile = {
   activeToday: false,
   mascot: null,
   streakAtRisk: true,
+  streakShields: 0,
+  shieldUsedToday: false,
+  pendingMilestone: 0,
+  weekDays: [false, false, false, false, false, true, false],
 };
 
 /* Til ombori modul darajasida keshlanadi — setLang orqali almashtiriladi. */

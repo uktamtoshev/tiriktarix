@@ -1,17 +1,23 @@
 package uz.tiriktarix.classroom;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
+import uz.tiriktarix.auth.AuthService;
+import uz.tiriktarix.auth.LoginThrottle;
+import org.springframework.web.server.ResponseStatusException;
 
 /** O'qituvchi kabineti (V320). Ruxsat SecurityConfig da: TEACHER yoki ADMIN. */
 @RestController
@@ -25,15 +31,67 @@ public class TeacherController {
     public record BulkRequest(List<PupilProvisioningService.PupilInput> pupils) {
     }
 
+    /** Parolni almashtirish (B52). */
+    public record PasswordRequest(String currentPassword, String newPassword) {
+    }
+
+    private final AuthService authService;
+    private final LoginThrottle throttle;
     private final ClassroomService service;
     private final PupilProvisioningService provisioning;
     private final AssignmentService assignments;
+    private final PrintPackService printPacks;
+    private final TeacherAwardService teacherAwards;
 
     public TeacherController(ClassroomService service, PupilProvisioningService provisioning,
-                             AssignmentService assignments) {
+                             AssignmentService assignments, PrintPackService printPacks,
+                             TeacherAwardService teacherAwards, AuthService authService,
+                             LoginThrottle throttle) {
+        this.authService = authService;
+        this.throttle = throttle;
+        this.teacherAwards = teacherAwards;
         this.service = service;
         this.provisioning = provisioning;
         this.assignments = assignments;
+        this.printPacks = printPacks;
+    }
+
+    /** O'qituvchining o'z profili (B52): ism, maktab, hudud va sinflar soni. */
+    @GetMapping("/me")
+    public AuthService.TeacherProfile me(@AuthenticationPrincipal AuthPrincipal teacher) {
+        return authService.teacherProfile(teacher, service.classCount(teacher));
+    }
+
+    /** Profilni saqlash. Maktab nomi keyingi YANGI sinflarga o'tadi; mavjudlari o'zgarmaydi. */
+    @PutMapping("/me")
+    public AuthService.TeacherProfile updateMe(@AuthenticationPrincipal AuthPrincipal teacher,
+                                               @RequestBody(required = false) AuthService.TeacherProfileRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "So'rov bo'sh");
+        }
+        return authService.updateTeacherProfile(teacher, request, service.classCount(teacher));
+    }
+
+    /** Joriy parol noto'g'ri — 401, yangisi qisqa — 400; muvaffaqiyatda 204. */
+    @PostMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal AuthPrincipal teacher,
+                               @RequestBody(required = false) PasswordRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "So'rov bo'sh");
+        }
+        // Joriy parolni cheksiz terib bo'lmasin: kalit — hisob, taxallus bilan aralashmaydi
+        String key = "parol:" + teacher.userId();
+        throttle.check(key);
+        try {
+            authService.changePassword(teacher.userId(), request.currentPassword(), request.newPassword());
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                throttle.failed(key);
+            }
+            throw e;
+        }
+        throttle.succeeded(key);
     }
 
     @GetMapping("/classes")
@@ -66,6 +124,25 @@ public class TeacherController {
     public AssignmentService.QuestionGrid questionGrid(@AuthenticationPrincipal AuthPrincipal teacher,
                                                        @PathVariable Long id) {
         return assignments.questionGrid(teacher, id);
+    }
+
+    /**
+     * Maqtov yuborish (B30): {@code profileIds} bo'sh/null — butun sinfga. Kuniga bitta
+     * o'qituvchidan bitta stiker; takrorlar {@code skippedProfileIds} da qaytadi.
+     */
+    @PostMapping("/classes/{id}/award")
+    public TeacherAwardService.AwardResult award(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                 @PathVariable Long id,
+                                                 @RequestBody TeacherAwardService.AwardRequest request) {
+        return teacherAwards.award(teacher, id, request);
+    }
+
+    /** Sinfning so'nggi maqtovlari ({@code days} 1..90, standart 7). */
+    @GetMapping("/classes/{id}/awards")
+    public List<TeacherAwardService.ClassAwardView> awards(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                           @PathVariable Long id,
+                                                           @RequestParam(defaultValue = "7") int days) {
+        return teacherAwards.recentForClass(teacher, id, days);
     }
 
     /** Bitta o'quvchi haqida batafsil — faqat o'z sinfidagi bola. */
@@ -106,5 +183,17 @@ public class TeacherController {
     public List<PupilProvisioningService.PupilLogin> logins(@AuthenticationPrincipal AuthPrincipal teacher,
                                                            @PathVariable Long id) {
         return provisioning.logins(teacher, id);
+    }
+
+    /**
+     * Chop etish materiali (B63): kalitli test, kartochkalar, dars paketi. {@code scope} —
+     * «era:{code}» yoki «hero:{slug}»; {@code n} 5..20. Faqat o'qish, bolalar ma'lumoti yo'q —
+     * shuning uchun sinf egaligi tekshirilmaydi (kalit ommaviy API'da yo'q, faqat shu yerda).
+     */
+    @GetMapping("/print/{scope}")
+    public PrintPackService.PrintPack print(@PathVariable String scope,
+                                            @RequestParam(defaultValue = "10") int n,
+                                            @RequestParam(defaultValue = "1") long seed) {
+        return printPacks.build(scope, n, seed);
     }
 }

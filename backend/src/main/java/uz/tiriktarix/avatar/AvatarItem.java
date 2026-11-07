@@ -19,7 +19,7 @@ public class AvatarItem {
     }
 
     /**
-     * Ochilish sharti. Uchtasi profil ko'rsatkichlaridan, beshtasi esa bajarilgan
+     * Ochilish sharti. Uchtasi profil ko'rsatkichlaridan, qolganlari esa bajarilgan
      * topshiriqlardan hisoblanadi — lekin ikkalasi ham saqlanmaydi, har safar
      * qayta hisoblanadi.
      */
@@ -34,7 +34,9 @@ public class AvatarItem {
         /** unlock_value ta kunlik topishmoqni yechish. */
         RIDDLE_COUNT,
         /** unlock_value ta turli qahramon bilan suhbatlashish. */
-        TALK_HEROES
+        TALK_HEROES,
+        /** unlock_value ta o'qituvchi maqtovi olish (B30). */
+        TEACHER_AWARDS
     }
 
     /** Vitrinadagi belgi. Ochilish shartiga ta'sir qilmaydi. */

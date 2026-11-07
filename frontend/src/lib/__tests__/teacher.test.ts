@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ClassPupil } from "@/lib/api";
 import { logout, saveSession } from "@/lib/api";
-import { adoptSiteSession, classAverage, csvCell, getTeacherToken, isIdle, loginCardText, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
+import { adoptSiteSession, AWARD_SKILLS, AWARD_TEXT_MAX, classAverage, csvCell, errorText, getTeacherToken, isIdle, loginCardText, notTeacherMessage, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
 
 const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
 
@@ -122,6 +122,8 @@ function pupil(over: Partial<ClassPupil> = {}): ClassPupil {
     filmsCompleted: 0,
     achievementsEarned: 2,
     achievementsTotal: 10,
+    awardsTotal: 0,
+    awardedToday: false,
     avatar: null,
     ...over,
   };
@@ -258,5 +260,77 @@ describe("csvCell: formula in'ektsiyasidan himoya", () => {
     expect(csvCell(-5)).toBe('"-5"');
     expect(csvCell(null)).toBe('""');
     expect(csvCell('a"b')).toBe('"a""b"');
+  });
+});
+
+describe("Maqtov plitkalari (B30)", () => {
+  it("oltita kod, XP 5 yoki 10, takrorlanmaydi", () => {
+    expect(AWARD_SKILLS.map((s) => s.code)).toEqual([
+      "BARAKALLA", "FAOL", "DARSDA_SORAYMAN", "YANA_URIN", "TEZ_OSDI", "YORDAMCHI",
+    ]);
+    for (const s of AWARD_SKILLS) {
+      expect([5, 10]).toContain(s.xp);
+      expect(s.title.uz.length).toBeGreaterThan(0);
+      expect(s.title.ru.length).toBeGreaterThan(0);
+      expect(s.emoji.length).toBeGreaterThan(0);
+    }
+    expect(new Set(AWARD_SKILLS.map((s) => s.emoji)).size).toBe(6);
+  });
+
+  it("nomlar serverdagi AwardSkill bilan bir xil", () => {
+    const uz = Object.fromEntries(AWARD_SKILLS.map((s) => [s.code, s.title.uz]));
+    expect(uz.BARAKALLA).toBe("Barakalla!");
+    expect(uz.DARSDA_SORAYMAN).toBe("Darsda javobingni kutaman");
+    expect(uz.YANA_URIN).toBe("Yana urinib ko'r");
+    expect(AWARD_SKILLS.find((s) => s.code === "TEZ_OSDI")?.title.ru).toBe("Быстро растёшь");
+  });
+
+  it("matn chegarasi 300", () => {
+    expect(AWARD_TEXT_MAX).toBe(300);
+  });
+
+  it("maqtov ko'rsatkichlari bola qatorida bor (fixtura)", () => {
+    const p = pupil({ awardsTotal: 3, awardedToday: true });
+    expect(p.awardsTotal).toBe(3);
+    expect(p.awardedToday).toBe(true);
+    expect(isIdle(pupil())).toBe(isIdle(pupil({ awardsTotal: 5 })));
+  });
+});
+
+describe("notTeacherMessage", () => {
+  it("ariza bergan o'qituvchiga arizasi holati aytiladi, oddiy hisobga umumiy matn", () => {
+    expect(notTeacherMessage("PENDING", "ru")).toContain("рассматривается");
+    expect(notTeacherMessage("PENDING", "uz")).toContain("ko'rib chiqilmoqda");
+    expect(notTeacherMessage("REJECTED", "ru")).toContain("отклонена");
+    expect(notTeacherMessage("REJECTED", "uz")).toContain("rad etilgan");
+    expect(notTeacherMessage(null, "ru")).toContain("не учительский");
+    expect(notTeacherMessage(undefined, "uz")).toContain("o'qituvchi emas");
+  });
+});
+
+describe("teacher applicant flag", () => {
+  it("PENDING/REJECTED saqlanadi, TEACHER roli yoki chiqish uni o'chiradi", async () => {
+    const api = await import("@/lib/api");
+    api.saveSession("tok", "c-1", "USER", "PENDING");
+    expect(api.isTeacherApplicant()).toBe(true);
+    api.saveSession("tok", "c-1", "TEACHER", "APPROVED");
+    expect(api.isTeacherApplicant()).toBe(false);
+    api.saveSession("tok", "c-1", "USER", "REJECTED");
+    expect(api.isTeacherApplicant()).toBe(true);
+    api.logout();
+    expect(api.isTeacherApplicant()).toBe(false);
+    api.saveSession("tok", "c-1", "USER", null);
+    expect(api.isTeacherApplicant()).toBe(false);
+    api.logout();
+  });
+});
+
+describe("errorText", () => {
+  it("server xabari o'zbekcha — faqat uz interfeysda ko'rsatiladi, ruscha interfeysda o'z matni", () => {
+    const err = new Error("Noma'lum maqtov turi");
+    expect(errorText(err, "Не удалось", "uz")).toBe("Noma'lum maqtov turi");
+    expect(errorText(err, "Не удалось", "ru")).toBe("Не удалось");
+    expect(errorText(new Error(""), "Xato", "uz")).toBe("Xato");
+    expect(errorText("nimadir", "Xato", "uz")).toBe("Xato");
   });
 });

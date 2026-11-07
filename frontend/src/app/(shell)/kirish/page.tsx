@@ -86,6 +86,7 @@ export default function LoginPage() {
    * shuning uchun «Saytda qolish» ham oddiy kirish kabi davom etadi.
    */
   const [teacherOffer, setTeacherOffer] = useState(false);
+  const [teacherHasHero, setTeacherHasHero] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -108,9 +109,17 @@ export default function LoginPage() {
       }
       const auth = body as AuthResponse;
       // clientId ham saqlanadi — shu sabab boshqa qurilmada progress tiklanadi
-      saveSession(auth.token!, auth.clientId, auth.role);
+      saveSession(auth.token!, auth.clientId, auth.role, auth.teacherStatus);
       if (auth.role === "TEACHER" || auth.role === "ADMIN") {
+        // Kinematik kirish faqat qahramoni bor hisobga (B52): yangi o'qituvchida qahramon yo'q
+        setTeacherHasHero(!!auth.profile?.avatarGender);
         setTeacherOffer(true);
+        return;
+      }
+      // O'qituvchi arizasi hali ko'rib chiqilmoqda / rad etilgan (B52): kinematik kirish
+      // bolalar uchun — to'g'ri profilga, u yerda ariza holati ko'rinadi
+      if (auth.teacherStatus) {
+        router.push("/profil");
         return;
       }
       // O'qituvchi yaratgan bola (B53): taxallus hali tanlanmagan — avval shuni
@@ -138,9 +147,9 @@ export default function LoginPage() {
     router.push("/oqituvchi");
   }
 
-  /** Saytda qolish — oddiy kirish kabi: kinematik kirish va profil. */
+  /** Saytda qolish — oddiy kirish kabi: profil (qahramoni bo'lsa — kinematik kirish ham). */
   function stayOnSite() {
-    armWelcome();
+    if (teacherHasHero) armWelcome();
     router.push(afterSignInPath());
   }
 

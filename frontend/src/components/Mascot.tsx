@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, getClientId, MascotMood, Profile } from "@/lib/api";
+import { api, getClientId, isTeacherApplicant, MascotMood, Profile } from "@/lib/api";
 import { useT } from "@/lib/lang";
 
 /**
@@ -24,6 +24,8 @@ const TXT = {
       celebrate: "Отлично! Я тобой горжусь!",
     } as Record<MascotMood, string>,
     streak: (days: number) => `Твоя серия — ${days} дн. Продолжим и сегодня? 🔥`,
+    shieldSaved: "Щит сохранил твою серию 🛡️",
+    withShields: (n: number) => ` (🛡️ ${n})`,
     closeMessage: "Закрыть сообщение",
     mascotAria: "Илвирс — маскот проекта",
   },
@@ -34,6 +36,8 @@ const TXT = {
       celebrate: "Ajoyib! Sen bilan faxrlanaman!",
     } as Record<MascotMood, string>,
     streak: (days: number) => `Seriyang ${days} kun bo'ldi — bugun ham davom ettiramizmi? 🔥`,
+    shieldSaved: "Qalqon seriyangni saqlab qoldi 🛡️",
+    withShields: (n: number) => ` (🛡️ ${n})`,
     closeMessage: "Xabarni yopish",
     mascotAria: "Ilvirs — loyiha maskoti",
   },
@@ -44,6 +48,8 @@ const TXT = {
       celebrate: "Чудово! Я тобою пишаюся!",
     } as Record<MascotMood, string>,
     streak: (days: number) => `Твоя серія — ${days} дн. Продовжимо й сьогодні? 🔥`,
+    shieldSaved: "Щит зберіг твою серію 🛡️",
+    withShields: (n: number) => ` (🛡️ ${n})`,
     closeMessage: "Закрити повідомлення",
     mascotAria: "Ілвірс — маскот проєкту",
   },
@@ -83,21 +89,27 @@ export default function Mascot() {
   }, []);
 
   useEffect(() => {
+    // Ariza bergan o'qituvchiga maskot ko'rsatilmaydi (bolalar mexanikasi emas)
+    if (isTeacherApplicant()) return;
     let greetTimer: ReturnType<typeof setTimeout> | null = null;
     api<Profile>(`/api/profile/${getClientId()}`)
       .then((p) => {
-        baseMood.current = p.activeToday ? "happy" : "sad";
+        baseMood.current = p.activeToday || p.shieldUsedToday ? "happy" : "sad";
         setMood(baseMood.current);
         setReady(true);
         // Sahifa ochilgach biroz kutib, salomlashib chiqadi
         greetTimer = setTimeout(() => {
           const txt = tRef.current;
-          if (p.activeToday) {
+          if (p.shieldUsedToday) {
+            // Qalqon seriyani saqladi — xafalik emas, quvonch (B05)
+            popOut("happy", txt.shieldSaved, 7);
+          } else if (p.activeToday) {
             popOut("happy", txt.idle.happy, 5);
           } else {
+            const shields = p.streakShields > 0 ? txt.withShields(p.streakShields) : "";
             popOut(
               "sad",
-              p.streakDays > 0 ? txt.streak(p.streakDays) : txt.idle.sad,
+              p.streakDays > 0 ? txt.streak(p.streakDays) + shields : txt.idle.sad,
               7
             );
           }

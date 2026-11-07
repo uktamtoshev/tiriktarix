@@ -20,6 +20,9 @@ const TXT = {
     quietWeek: "Bu hafta jim",
     weekLine: (s: number, q: number, c: number) => `🔥 ${s} · ${q} test · ${c} suhbat`,
     note: "Kartochka ustiga bosing — batafsil sahifa. Kulrang doira va xira qahramon — bola bu hafta hech narsa qilmagan.",
+    award: "Maqtash",
+    awardAria: (name: string) => `Maqtash: ${name}`,
+    awardedToday: "Bugun maqtalgan",
   },
   ru: {
     badgeLabel: "Очки в кружке:",
@@ -33,6 +36,9 @@ const TXT = {
     quietWeek: "На этой неделе тихо",
     weekLine: (s: number, q: number, c: number) => `🔥 ${s} · ${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")}`,
     note: "Нажмите на карточку — подробная страница. Серый кружок и бледный герой — ребёнок на этой неделе ничего не делал.",
+    award: "Похвалить",
+    awardAria: (name: string) => `Похвалить: ${name}`,
+    awardedToday: "Сегодня уже хвалили",
   },
 };
 
@@ -67,10 +73,13 @@ export default function PupilCards({
   pupils,
   period,
   onPeriod,
+  onAward,
 }: {
   pupils: ClassPupil[];
   period: Period;
   onPeriod: (p: Period) => void;
+  /** Maqtov varag'ini shu bola uchun ochadi (B30); berilmasa tugma chizilmaydi. */
+  onAward?: (p: ClassPupil) => void;
 }) {
   const t = useT(TXT);
   const periodLabel = useT(PERIOD_LABEL);
@@ -144,7 +153,7 @@ export default function PupilCards({
                 }`}
               >
                 <Badge value={xpFor(p, period)} muted={off && xpFor(p, period) === 0} />
-                <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className="flex items-center gap-4">
+                <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className={`flex items-center gap-4 ${onAward ? "pr-12" : ""}`}>
                   <span className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden ${off ? "opacity-60 grayscale-[0.4]" : ""}`}>
                     <AvatarFigure avatar={p.avatar} size={80} mascotSize={76} />
                   </span>
@@ -158,6 +167,30 @@ export default function PupilCards({
                     </span>
                   </span>
                 </Link>
+                {onAward && (
+                  <button
+                    type="button"
+                    onClick={() => onAward(p)}
+                    title={p.awardedToday ? t.awardedToday : t.award}
+                    aria-label={`${t.awardAria(shortName(p))}${p.awardedToday ? ` — ${t.awardedToday}` : ""}`}
+                    data-testid={`award-${p.profileId}`}
+                    className={`absolute bottom-2 right-2 grid h-11 w-11 place-items-center rounded-full border text-xl transition ${
+                      p.awardedToday
+                        ? "border-feruza/50 bg-feruza/12 hover:border-feruza"
+                        : "border-zar/40 bg-steel/70 hover:border-zar hover:bg-zar/15"
+                    }`}
+                  >
+                    <span aria-hidden>🌟</span>
+                    {p.awardedToday && (
+                      <span
+                        aria-hidden
+                        className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-feruza text-[11px] font-bold leading-none text-obsidian"
+                      >
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                )}
               </li>
             );
           })}

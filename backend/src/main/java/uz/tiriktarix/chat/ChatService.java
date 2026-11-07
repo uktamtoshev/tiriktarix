@@ -1,5 +1,9 @@
 package uz.tiriktarix.chat;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +21,21 @@ public class ChatService {
      * Ajdod javobi. {@code answerUz} — asl matn (ovoz ham shundan o'qiladi),
      * {@code answerRu} — til tanlagich «RU» uchun: kartochkaning ruscha fakti
      * yoki ruscha rad javobi; ruscha matn bo'lmasa null — interfeys
-     * o'zbekchasini ko'rsatadi (V335).
+     * o'zbekchasini ko'rsatadi (V335). {@code xpEarned} — suhbat uchun XP (B19):
+     * ajdodning kunning birinchi fakt javobida {@link #CHAT_XP}, qolganda 0.
      */
-    public record ChatAnswer(String answerUz, String answerRu, String refusalType, String source) {
+    public record ChatAnswer(String answerUz, String answerRu, String refusalType, String source,
+                             int xpEarned) {
     }
+
+    /**
+     * Suhbat uchun XP: har ajdod bilan kuniga bir marta (Toshkent kuni). Bu
+     * suhbatni XP fermasiga aylantirmaydi; haftalik reytingga tushmaydi
+     * ({@code LeaderboardService} faqat quiz_results ni sanaydi).
+     */
+    public static final int CHAT_XP = 2;
+
+    private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final HeroRepository heroRepository;
     private final ConversationRepository conversationRepository;
@@ -52,6 +67,11 @@ public class ChatService {
                 .findFirstByClientIdAndHeroIdOrderByStartedAtDesc(clientId, hero.getId())
                 .orElseGet(() -> conversationRepository.save(new Conversation(hero.getId(), clientId)));
 
+        // Bugungi fakt javobi bormi — hozirgi xabarlarni saqlashdan OLDIN tekshiramiz
+        OffsetDateTime dayStart = LocalDate.now(TASHKENT).atStartOfDay(TASHKENT).toOffsetDateTime();
+        boolean factToday = hasFactReplySince(
+                messageRepository.findByConversationIdOrderByCreatedAt(conversation.getId()), dayStart);
+
         messageRepository.save(new ChatMessage(conversation.getId(), ChatMessage.Role.USER,
                 question, ChatMessage.RefusalType.NONE, null));
 
@@ -61,10 +81,20 @@ public class ChatService {
                 answer.textUz(), answer.refusalType(),
                 answer.usedFact() == null ? null : answer.usedFact().getId()));
 
-        profileService.recordActivity(clientId, 0);
+        int xp = answer.refusalType() == ChatMessage.RefusalType.NONE && !factToday ? CHAT_XP : 0;
+        profileService.recordActivity(clientId, xp);
 
         return new ChatAnswer(answer.textUz(), answerRu(answer), answer.refusalType().name(),
-                answer.usedFact() == null ? null : answer.usedFact().getSource());
+                answer.usedFact() == null ? null : answer.usedFact().getSource(), xp);
+    }
+
+    /** Berilgan paytdan beri ajdodning fakt javobi (rad emas) bo'lganmi. */
+    static boolean hasFactReplySince(List<ChatMessage> messages, OffsetDateTime since) {
+        return messages.stream().anyMatch(m ->
+                m.getRole() == ChatMessage.Role.HERO
+                        && m.getRefusalType() == ChatMessage.RefusalType.NONE
+                        && m.getCreatedAt() != null
+                        && !m.getCreatedAt().isBefore(since));
     }
 
     /**

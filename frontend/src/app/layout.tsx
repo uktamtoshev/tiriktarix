@@ -98,7 +98,7 @@ export default function RootLayout({
               <Header />
             </SiteChrome>
             <main className="flex-1">{children}</main>
-            <SiteChrome>
+            <SiteChrome milestones>
               <Mascot />
               <Footer />
               {/* Kirish/ro'yxatdan keyin bir marta: fon-film va kattalashuvchi «TIRIK TARIX» */}

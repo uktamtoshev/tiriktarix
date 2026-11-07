@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -160,6 +161,31 @@ class ClassroomServiceTest {
         service.join(principal, "K7M3PX");
 
         verify(notifications, org.mockito.Mockito.times(1)).notifyTeacher(eq(100L), any(), any());
+    }
+
+    /** B52: o'qituvchi o'z sinfining kodini kiritsa — 400, profil o'zgarmaydi. */
+    @Test
+    void teacherCannotJoinOwnClassAsPupil() {
+        when(classrooms.findByCode("K7M3PX")).thenReturn(Optional.of(classroomOf(100L)));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.join(teacher(100L), "K7M3PX"));
+
+        assertEquals(400, ex.getStatusCode().value());
+        assertEquals("O'qituvchi o'z sinfiga o'quvchi sifatida qo'shila olmaydi", ex.getReason());
+        verify(profiles, never()).save(any());
+    }
+
+    /** B52: TEACHER roli bolalar mexanikasidan tashqarida — begona sinfga ham qo'shilmaydi (403). */
+    @Test
+    void teacherRoleCannotJoinAnyClass() {
+        when(classrooms.findByCode("K7M3PX")).thenReturn(Optional.of(classroomOf(100L)));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.join(teacher(200L), "K7M3PX"));
+
+        assertEquals(403, ex.getStatusCode().value());
+        verify(profiles, never()).save(any());
     }
 
     @Test
@@ -455,11 +481,13 @@ class ClassroomServiceTest {
 
     private final uz.tiriktarix.quiz.QuizAnswerRepository answerRepo = mock(uz.tiriktarix.quiz.QuizAnswerRepository.class);
     private final uz.tiriktarix.quiz.QuizQuestionRepository questionRepo = mock(uz.tiriktarix.quiz.QuizQuestionRepository.class);
+    private final TeacherAwardRepository teacherAwards = mock(TeacherAwardRepository.class);
     private final ClassroomService reporting = new ClassroomService(classrooms, profiles,
             quizResults, mock(ConversationRepository.class),
             mock(HeroRepository.class), mock(EraRepository.class), mock(FilmRepository.class),
             mock(FilmWatchRepository.class), mock(AchievementService.class),
-            mock(uz.tiriktarix.avatar.AvatarService.class), notifications, answerRepo, questionRepo);
+            mock(uz.tiriktarix.avatar.AvatarService.class), notifications, answerRepo, questionRepo,
+            teacherAwards);
 
     private static LearnerProfile profileWithId(long id, String clientId) {
         LearnerProfile p = new LearnerProfile(clientId);
@@ -585,5 +613,44 @@ class ClassroomServiceTest {
         ResponseStatusException missing = assertThrows(ResponseStatusException.class,
                 () -> assignmentService.questionGrid(teacher(100L), 99L));
         assertEquals(404, missing.getStatusCode().value());
+    }
+
+    // ======================= O'qituvchi maqtovi (B30) =======================
+
+    /** Hisobot qatorida maqtovlar soni va «bugun maqtalgan» belgisi — sinf egasi bo'yicha. */
+    @Test
+    void pupilRowShowsAwardsTotalAndAwardedToday() {
+        LearnerProfile praised = profileWithId(9L, "client-9");
+        LearnerProfile other = profileWithId(10L, "client-10");
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(List.of(praised, other));
+        // Butun sinf uchun BITTA guruhlangan so'rov (N+1 yo'q)
+        when(teacherAwards.countGroupedByProfile(any()))
+                .thenReturn(java.util.Collections.singletonList(new Object[] {9L, 4L}));
+        when(teacherAwards.profileIdsAwardedAfter(any(), eq(100L), any())).thenReturn(List.of(9L));
+
+        List<ClassroomService.PupilRow> rows = reporting.report(teacher(100L), 5L).pupils();
+
+        ClassroomService.PupilRow first = rows.stream().filter(r -> r.profileId() == 9L).findFirst().orElseThrow();
+        ClassroomService.PupilRow second = rows.stream().filter(r -> r.profileId() == 10L).findFirst().orElseThrow();
+        assertEquals(4L, first.awardsTotal());
+        assertTrue(first.awardedToday());
+        assertEquals(0L, second.awardsTotal());
+        assertFalse(second.awardedToday());
+        verify(teacherAwards, times(1)).countGroupedByProfile(any());
+        verify(teacherAwards, never()).countByProfileId(any());
+        verify(teacherAwards, never()).existsByProfileIdAndTeacherUserIdAndCreatedAtAfter(any(), any(), any());
+    }
+
+    /** Maqtov ombori ulanmagan (eski shakl) — ko'rsatkichlar 0 / false, hisobot yiqilmaydi. */
+    @Test
+    void pupilRowWithoutAwardStoreHasNoAwards() {
+        when(classrooms.findById(5L)).thenReturn(Optional.of(classroomOf(100L)));
+        when(profiles.findByClassroomIdOrderByXpDesc(any())).thenReturn(List.of(profileWithId(9L, "client-9")));
+
+        ClassroomService.PupilRow row = service.report(teacher(100L), 5L).pupils().get(0);
+
+        assertEquals(0L, row.awardsTotal());
+        assertFalse(row.awardedToday());
     }
 }

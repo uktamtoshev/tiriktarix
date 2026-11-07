@@ -49,6 +49,7 @@ vi.mock("@/lib/api", () => ({
   // «Vazifalar» belgisi (B28): sinov qaytaradigan javobni almashtiradi
   fetchTodo: () => Promise.resolve(todoBoard()),
   getToken: () => "t",
+  isTeacherApplicant: () => false,
   getClientId: () => "c1",
   getRole: () => getRole(),
   logout: vi.fn(),

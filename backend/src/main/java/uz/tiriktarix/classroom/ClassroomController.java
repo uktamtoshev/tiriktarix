@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
+import uz.tiriktarix.auth.AuthService;
 
 /** O'quvchi tomoni: sinfga kod bilan qo'shilish va chiqish. Kirgan hisob talab qilinadi. */
 @RestController
@@ -24,9 +25,11 @@ public class ClassroomController {
     private final ClassroomService service;
     private final CodeGuessThrottle codeGuessThrottle;
     private final AssignmentService assignmentService;
+    private final AuthService authService;
 
     public ClassroomController(ClassroomService service, CodeGuessThrottle codeGuessThrottle,
-                               AssignmentService assignmentService) {
+                               AssignmentService assignmentService, AuthService authService) {
+        this.authService = authService;
         this.service = service;
         this.codeGuessThrottle = codeGuessThrottle;
         this.assignmentService = assignmentService;
@@ -70,6 +73,11 @@ public class ClassroomController {
                                          @RequestBody JoinRequest request) {
         Long key = pupil == null ? Long.valueOf(0L) : pupil.userId();
         codeGuessThrottle.check(key);
+        // Ariza bergan o'qituvchi (hali USER roli) ham o'quvchi bo'lib kirmaydi: boshqa o'qituvchi hisobotiga tushmasin
+        if (pupil != null && authService.isTeacherApplicant(pupil.userId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "O'qituvchi hisobi sinfga o'quvchi sifatida qo'shilmaydi");
+        }
         try {
             return service.join(pupil, request.code());
         } catch (ResponseStatusException e) {

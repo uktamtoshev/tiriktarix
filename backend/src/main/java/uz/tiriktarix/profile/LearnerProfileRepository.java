@@ -53,6 +53,7 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
     @Query("""
             select p from LearnerProfile p
              where p.xp > 0
+               and p.excludedFromRanking = false
                and (p.userId is null
                     or p.userId not in (select u.id from User u where coalesce(u.role, 'USER') <> 'USER'))
              order by p.xp desc, p.id asc
@@ -67,6 +68,7 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
     @Query("""
             select count(p) from LearnerProfile p
              where p.xp > 0
+               and p.excludedFromRanking = false
                and (p.userId is null
                     or p.userId not in (select u.id from User u where coalesce(u.role, 'USER') <> 'USER'))
                and (p.xp > :xp or (p.xp = :xp and p.id < :id))

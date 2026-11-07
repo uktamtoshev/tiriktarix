@@ -143,3 +143,13 @@ export function useT<T>(texts: Texts<T>): T {
 export function pick<T>(texts: Texts<T>, lang: Lang): T {
   return texts[lang] ?? texts.uz;
 }
+
+/** Ruscha ko'plik: 1 тест, 2 теста, 5 тестов. */
+export function ruPlural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+}

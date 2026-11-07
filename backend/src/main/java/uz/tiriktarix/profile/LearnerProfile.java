@@ -70,6 +70,45 @@ public class LearnerProfile {
 
     private int duelDraws;
 
+    /** O'qituvchi hisobi (V347): ochiq reytingda ko'rinmaydi — bolalar jadvalida kattalar bo'lmasin. */
+    private boolean excludedFromRanking;
+
+    // ===== Seriya qalqoni va bosqichlar (V344) =====
+
+    /** Seriyani saqlovchi qalqonlar soni (0–{@link #MAX_SHIELDS}). */
+    private int streakShields;
+
+    /** Qalqon oxirgi marta berilgan seriya uzunligi (7 ning karrasi) — bir seriya uchun ikki marta bermaslik uchun. */
+    private int shieldAwardedStreak;
+
+    /** Qalqon seriyani saqlab qolgan oxirgi kun. */
+    private LocalDate shieldUsedOn;
+
+    /** Bola bayramini ko'rgan eng katta bosqich (3/7/14/30/100); 0 — hali yo'q. */
+    private int milestoneSeen;
+
+    /** Eng uzun seriya (hech qachon kamaymaydi). */
+    private int bestStreak;
+
+    /** Bir vaqtda ushlab turish mumkin bo'lgan qalqonlar soni. */
+    public static final int MAX_SHIELDS = 2;
+
+    /** Seriya bosqichlari: shu kunlarda «muhr» ekrani va jihoz beriladi. */
+    public static final int[] MILESTONES = {3, 7, 14, 30, 100};
+
+    /**
+     * {@link #touch} natijasi.
+     *
+     * @param newDay        bugun birinchi faollik (seriya hisoblandi)
+     * @param shieldUsed    o'tkazib yuborilgan kunni qalqon yopdi
+     * @param milestone     bugun erishilgan yangi bosqich (0 — yo'q)
+     * @param shieldEarned  yetti kunlik seriya uchun yangi qalqon berildi
+     */
+    public record TouchResult(boolean newDay, boolean shieldUsed, int milestone, boolean shieldEarned) {
+
+        static final TouchResult NONE = new TouchResult(false, false, 0, false);
+    }
+
     protected LearnerProfile() {
     }
 
@@ -79,17 +118,77 @@ public class LearnerProfile {
         this.streakDays = 0;
     }
 
-    /** Faollik seriyasini (strik) yangilaydi: kecha faol bo'lsa +1, uzilsa 1 dan boshlanadi. */
-    public void touch(LocalDate today) {
+    /**
+     * Faollik seriyasini (strik) yangilaydi.
+     * <ul>
+     *   <li>kecha faol edi — seriya +1;</li>
+     *   <li>aynan bir kun o'tkazilgan va qalqon bor — qalqon sarflanadi, seriya davom etadi;</li>
+     *   <li>aks holda — seriya 1 dan boshlanadi (va yetti kunlik qalqon hisobi nolga qaytadi).</li>
+     * </ul>
+     */
+    public TouchResult touch(LocalDate today) {
         if (today.equals(lastActiveDate)) {
-            return;
+            return TouchResult.NONE;
         }
+        boolean shieldUsed = false;
         if (lastActiveDate != null && lastActiveDate.plusDays(1).equals(today)) {
+            streakDays++;
+        } else if (lastActiveDate != null && lastActiveDate.plusDays(2).equals(today)
+                && streakShields > 0 && streakDays > 0) {
+            streakShields--;
+            shieldUsedOn = today;
+            shieldUsed = true;
             streakDays++;
         } else {
             streakDays = 1;
+            // Yangi seriya — yetti kunlik qalqon qaytadan hisoblanadi
+            shieldAwardedStreak = 0;
         }
         lastActiveDate = today;
+        bestStreak = Math.max(bestStreak, streakDays);
+
+        boolean shieldEarned = false;
+        if (streakDays % 7 == 0 && streakDays > shieldAwardedStreak) {
+            shieldAwardedStreak = streakDays;
+            shieldEarned = grantShield();
+        }
+        int milestone = 0;
+        for (int m : MILESTONES) {
+            if (streakDays == m && m > milestoneSeen) {
+                milestone = m;
+            }
+        }
+        return new TouchResult(true, shieldUsed, milestone, shieldEarned);
+    }
+
+    /** Qalqon beradi (eng ko'pi {@link #MAX_SHIELDS}). {@code true} — haqiqatan qo'shildi. */
+    public boolean grantShield() {
+        if (streakShields >= MAX_SHIELDS) {
+            return false;
+        }
+        streakShields++;
+        return true;
+    }
+
+    /** Bola bosqich bayramini ko'rdi: ekran shu bosqich uchun qayta chiqmaydi. */
+    public void markMilestoneSeen(int milestone) {
+        milestoneSeen = Math.max(milestoneSeen, milestone);
+    }
+
+    /** Ko'rilmagan eng katta bosqich (seriyadan oshmaydi); yo'q bo'lsa 0. */
+    public int pendingMilestone() {
+        int pending = 0;
+        for (int m : MILESTONES) {
+            if (m <= streakDays && m > milestoneSeen) {
+                pending = m;
+            }
+        }
+        return pending;
+    }
+
+    /** Bugun qalqon seriyani saqlab qoldimi. */
+    public boolean shieldUsedToday(LocalDate today) {
+        return today.equals(shieldUsedOn);
     }
 
     public void addXp(int amount) {
@@ -152,6 +251,26 @@ public class LearnerProfile {
 
     public LocalDate getLastActiveDate() {
         return lastActiveDate;
+    }
+
+    public int getStreakShields() {
+        return streakShields;
+    }
+
+    public int getShieldAwardedStreak() {
+        return shieldAwardedStreak;
+    }
+
+    public LocalDate getShieldUsedOn() {
+        return shieldUsedOn;
+    }
+
+    public int getMilestoneSeen() {
+        return milestoneSeen;
+    }
+
+    public int getBestStreak() {
+        return bestStreak;
     }
 
     public Long getUserId() {
@@ -234,6 +353,24 @@ public class LearnerProfile {
         this.regionUz = regionUz;
         this.districtUz = districtUz;
         this.schoolUz = schoolUz;
+    }
+
+    public boolean isExcludedFromRanking() {
+        return excludedFromRanking;
+    }
+
+    public void setExcludedFromRanking(boolean excludedFromRanking) {
+        this.excludedFromRanking = excludedFromRanking;
+    }
+
+    /** O'qituvchi kabinetidagi profil tahriri: ism, familiya, maktab va hudud (tekshiruv AuthService da). */
+    public void updateTeacherDetails(String firstName, String lastName, String schoolUz,
+                                     String regionUz, String districtUz) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.schoolUz = schoolUz;
+        this.regionUz = regionUz;
+        this.districtUz = districtUz;
     }
 
     // ===== Boshqaruv paneli uchun (V37) =====

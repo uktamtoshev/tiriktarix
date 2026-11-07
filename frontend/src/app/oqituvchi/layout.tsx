@@ -11,8 +11,8 @@ import NotificationBell from "@/components/NotificationBell";
 import { Spinner } from "@/components/admin/ui";
 
 const TXT = {
-  uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", battle: "Sinf jangi", guide: "Qo'llanma", signOut: "Chiqish" },
-  ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", battle: "Битва класса", guide: "Памятка", signOut: "Выйти" },
+  uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", battle: "Sinf jangi", guide: "Qo'llanma", profile: "Profil", signOut: "Chiqish" },
+  ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", battle: "Битва класса", guide: "Памятка", profile: "Профиль", signOut: "Выйти" },
 };
 
 /**
@@ -79,7 +79,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="tt-print-bg min-h-screen bg-obsidian text-parchment">
-      <header className="tt-no-print border-b border-zar/20 bg-basalt/70">
+      <header className="tt-no-print print:hidden border-b border-zar/20 bg-basalt/70">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
           <Link href="/oqituvchi" className="flex items-center gap-3">
             <Logo size="sm" />
@@ -109,6 +109,12 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
             >
               {t.guide}
             </Link>
+            <Link
+              href="/oqituvchi/profil"
+              className={`${NAV_LINK} ${pathname.startsWith("/oqituvchi/profil") ? "text-zar-bright" : "text-dust hover:text-marble"}`}
+            >
+              {t.profile}
+            </Link>
             <NotificationBell mode="teacher" />
             <LangSwitch />
             <span className="hidden text-dust/70 sm:inline">{name}</span>
@@ -116,7 +122,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8 print:max-w-none print:px-0 print:py-0">{children}</main>
     </div>
   );
 }

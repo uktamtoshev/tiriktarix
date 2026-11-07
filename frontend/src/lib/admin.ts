@@ -290,6 +290,20 @@ export type AdminUser = {
   xp: number | null;
   streakDays: number | null;
   lastActiveDate: string | null;
+  /** «Men o'qituvchiman» arizasi holati (B52); ariza bo'lmasa null. */
+  teacherStatus?: "PENDING" | "APPROVED" | "REJECTED" | null;
+};
+
+/** Metodist ko'radigan o'qituvchi arizasi (GET /api/admin/teacher-requests). */
+export type TeacherRequest = {
+  id: number;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  schoolUz: string | null;
+  regionUz: string | null;
+  districtUz: string | null;
+  requestedAt: string | null;
 };
 
 export type AdminProfile = {

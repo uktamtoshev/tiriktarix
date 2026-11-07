@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { api, Era, QuizQuestion } from "@/lib/api";
+import { api, Era, isTeacherApplicant, QuizQuestion } from "@/lib/api";
 import QuizRunner from "@/components/QuizRunner";
 import ContinueCard from "@/components/ContinueCard";
 import DailyQuests from "@/components/DailyQuests";
+import NextSteps from "@/components/NextSteps";
 import AssignmentCard from "@/components/AssignmentCard";
 import ReviewNudge from "@/components/ReviewNudge";
 import HeroScene from "@/components/art/HeroScene";
@@ -241,6 +242,10 @@ export default function Home() {
     label: t.statLabels[i],
   }));
 
+  /* Ariza bergan o'qituvchiga bolalar bloklari (davom etish, keyingi qadam, bugun, topshiriq)
+     ko'rsatilmaydi. Server tomonda bu bayroq yo'q, shuning uchun gidratsiyadan keyin o'qiladi. */
+  const applicant = useSyncExternalStore(() => () => {}, isTeacherApplicant, () => false);
+
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
        kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
@@ -330,25 +335,40 @@ export default function Home() {
       {/* Kirgan bola oxirgi to'xtagan joyini ko'radi (lib/lastActivity.ts).
           Mehmonga va yozuv yo'q bo'lsa karta o'zi chizilmaydi — bo'sh bo'lim
           qoladi, lekin u ko'zga tashlanmaydi. */}
-      <section className="relative">
-        <Container width="wide">
-          <ContinueCard />
-        </Container>
-      </section>
+      {!applicant && (
+        <section className="relative">
+          <Container width="wide">
+            <ContinueCard />
+          </Container>
+        </section>
+      )}
+
+      {/* ========================== KEYINGI QADAM ========================== */}
+      {/* Shaxsiy 3 ta tavsiya (server qoidalari, B07). Kirgan yoki XP si bor
+          bolaga; mehmonga va ro'yxat bo'sh bo'lsa blok o'zi chizilmaydi. */}
+      {!applicant && (
+        <section className="relative">
+          <Container width="wide">
+            <NextSteps variant="home" limit={3} hideKinds={["ASSIGNMENT"]} />
+          </Container>
+        </section>
+      )}
 
       {/* ============================== BUGUN ============================== */}
       {/* Kunning uchta topshirig'i va sandiq (server hisoblaydi). XP siz yangi
           mehmonga blok chizilmaydi; bo'shliq blokning o'zida. «Topishmoq»
           topshirig'i quyidagi #topishmoq bo'limiga olib boradi. */}
-      <section className="relative">
-        <Container width="wide">
-          <DailyQuests />
-          {/* Muddati yetgan xatolar bo'lsa — daftarga olib boradigan bir qator (B11) */}
-          <div className="mt-4">
-            <ReviewNudge />
-          </div>
-        </Container>
-      </section>
+      {!applicant && (
+        <section className="relative">
+          <Container width="wide">
+            <DailyQuests />
+            {/* Muddati yetgan xatolar bo'lsa — daftarga olib boradigan bir qator (B11) */}
+            <div className="mt-4">
+              <ReviewNudge />
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* ============================= DARVOZALAR ============================= */}
       <section id="darvozalar" className="relative scroll-mt-24 py-24">
@@ -369,11 +389,13 @@ export default function Home() {
 
       {/* ======================= USTOZ TOPSHIRIG'I (B27) ======================= */}
       {/* Sinfdagi bolaga o'qituvchining muddatli topshirig'i; boshqalarga karta chizilmaydi. */}
-      <section className="relative">
-        <Container width="wide">
-          <AssignmentCard compact />
-        </Container>
-      </section>
+      {!applicant && (
+        <section className="relative">
+          <Container width="wide">
+            <AssignmentCard compact />
+          </Container>
+        </section>
+      )}
 
       {/* ============================== SALNOMA ============================== */}
       {eras.length > 0 && (

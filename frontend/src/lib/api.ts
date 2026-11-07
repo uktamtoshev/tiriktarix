@@ -240,6 +240,14 @@ export type SubmitResult = {
   bestStreak: number;
   /** Seriya uchun qo'shilgan XP (xpEarned ichida): har 5 ta ketma-ket = +1, ko'pi bilan +5. */
   streakBonusXp: number;
+  /** Qalqon o'tkazib yuborilgan kunni yopdi — seriya saqlandi (V344). */
+  shieldUsed: boolean;
+  /** Sinovdan keyingi qalqonlar soni (0–2). */
+  streakShields: number;
+  /** Bugun erishilgan yangi seriya bosqichi (3/7/14/30/100); 0 — yo'q. */
+  milestone: number;
+  /** Shu sinov uchun (xatosiz test) qalqon berildi — natija ekranida tushuntiriladi. */
+  shieldGranted?: boolean;
 };
 
 /** Mavzu bo'yicha eng yaxshi natija: barcha qiyinliklar va urinishlar birga (V339). */
@@ -337,7 +345,26 @@ export type Profile = {
   mascot: string | null;
   /** Kecha faol edi, bugun hali yo'q — seriya bugun kechgacha saqlanadi. */
   streakAtRisk: boolean;
+  /** Seriyani saqlovchi qalqonlar (0–2), V344. */
+  streakShields: number;
+  /** Bugun qalqon o'tkazib yuborilgan kunni yopdi. */
+  shieldUsedToday: boolean;
+  /** Bayrami hali ko'rilmagan seriya bosqichi (3/7/14/30/100); 0 — yo'q. */
+  pendingMilestone: number;
+  /** Oxirgi 7 kun (kun-6 … bugun, Toshkent): faol bo'ldimi. */
+  weekDays: boolean[];
+  /** Ochilmagan o'qituvchi xatlari (B30) — sarlavhadagi konvert; eski serverda yo'q. */
+  unseenAwards?: number;
 };
+
+/** Bola seriya bosqichi bayramini ko'rdi: ekran shu bosqich uchun qayta chiqmaydi. */
+export function markMilestoneSeen(milestone: number): Promise<Profile> {
+  // Token bilan: hisobga bog'langan profilni faqat egasi o'zgartiradi
+  return authApi<Profile>(`/api/profile/${getClientId()}/milestone-seen`, {
+    method: "POST",
+    body: JSON.stringify({ milestone }),
+  });
+}
 
 /** Unvonlar zinapoyasining pog'onasi (V107) — `/api/ranks`. */
 export type Rank = {
@@ -410,6 +437,66 @@ export type ProgressSummary = {
 /** Hisobga bog'langan profilni faqat egasi o'qiydi — token bo'lsa yuboriladi (authApi). */
 export function fetchProgressSummary(): Promise<ProgressSummary> {
   return authApi<ProgressSummary>(`/api/profile/${getClientId()}/progress-summary`);
+}
+
+// ===================== O'qituvchi maqtovi: «xatlar» (B30) =====================
+
+/** Bolaga yuborilgan maqtov (GET /api/profile/{clientId}/awards). `titleRu` null — o'zbekchasi ko'rsatiladi. */
+export type TeacherAwardView = {
+  id: number;
+  skillCode: string;
+  emoji: string;
+  titleUz: string;
+  titleRu: string | null;
+  xp: number;
+  /** O'qituvchining qo'shimcha matni (≤300), yo'q bo'lsa null. */
+  text: string | null;
+  createdAt: string;
+  /** Xat ochilgan. */
+  seen: boolean;
+  /** «Rahmat» aytilgan. */
+  thanked: boolean;
+  /** Faqat o'qituvchining foydalanuvchi nomi. */
+  teacherName: string | null;
+};
+
+/** Hamma maqtovlar: ochilmaganlari birinchi. Hisobga bog'langan profilni faqat egasi o'qiydi (token ketadi). */
+export function fetchAwards(): Promise<TeacherAwardView[]> {
+  return authApi<TeacherAwardView[]>(`/api/profile/${getClientId()}/awards`);
+}
+
+/** Xat ochildi (takroriy chaqiruv xavfsiz). */
+export function markAwardSeen(id: number): Promise<TeacherAwardView> {
+  return authApi<TeacherAwardView>(`/api/profile/${getClientId()}/awards/${id}/seen`, { method: "POST" });
+}
+
+/** «Rahmat» — yagona javob: matn yo'q, chat yo'q. */
+export function thankAward(id: number): Promise<TeacherAwardView> {
+  return authApi<TeacherAwardView>(`/api/profile/${getClientId()}/awards/${id}/thanks`, { method: "POST" });
+}
+
+// ===================== «Keyingi qadam»: shaxsiy tavsiyalar (B07) =====================
+
+/** Tavsiya turi. Server yangi tur qo'shsa ham UI yiqilmasligi kerak (nomalum tur — umumiy belgi). */
+export type NextStepKind = "ASSIGNMENT" | "WEAK_TOPIC" | "MASTER" | "NEXT_ERA" | "HERO_TALK" | "FILM";
+
+export type NextStep = {
+  kind: NextStepKind;
+  titleUz: string;
+  titleRu: string | null;
+  hintUz: string;
+  hintRu: string | null;
+  /** Ichki yo'l: «/testlar?davr=temuriylar», «/qahramonlar/amir-temur»... */
+  href: string;
+  /** «+N XP gacha» ishorasi; 0 — ko'rsatilmaydi. */
+  xpHint: number;
+  /** 1 — eng muhim. */
+  priority: number;
+};
+
+/** GET /api/profile/{clientId}/next-steps — 3–5 kartochka, muhimlik tartibida. */
+export function fetchNextSteps(): Promise<NextStep[]> {
+  return authApi<NextStep[]>(`/api/profile/${getClientId()}/next-steps`);
 }
 
 // ===================== «Bugun» bloki: kunlik topshiriqlar =====================
@@ -721,7 +808,56 @@ export type ChatAnswer = {
   answerRu: string | null;
   refusalType: "NONE" | "NO_FACT" | "OFF_TOPIC";
   source: string | null;
+  /** Suhbat uchun XP (B19): ajdodning kunning birinchi fakt javobida 2, qolganda 0. */
+  xpEarned: number;
 };
+
+/**
+ * «Meni sinab ko'r» (B19): ajdod suhbatda aytganidan savol beradi.
+ * Ruscha maydonlar null bo'lishi mumkin — interfeys o'zbekchasini ko'rsatadi.
+ */
+export type ProbeQuestion = {
+  probeId: number;
+  factCardId: number;
+  questionUz: string;
+  questionRu: string | null;
+  optionsUz: string[];
+  optionsRu: string[] | null;
+  /** Suhbatda shu paytgacha javob berilgan savollar soni. */
+  answered: number;
+};
+
+/** Javob natijasi: kartochka matni va manbasi har doim qaytadi (to'g'ri javobda ham). */
+export type ProbeResult = {
+  correct: boolean;
+  factUz: string;
+  factRu: string | null;
+  source: string | null;
+  xpEarned: number;
+  totalXp: number;
+  answered: number;
+};
+
+/** Yangi tekshiruv savoli. Kartochka yetarli bo'lmasa server 404 beradi. */
+export function startProbe(slug: string): Promise<ProbeQuestion> {
+  return api<ProbeQuestion>(`/api/chat/${encodeURIComponent(slug)}/probe`, {
+    method: "POST",
+    body: JSON.stringify({ clientId: getClientId() }),
+  });
+}
+
+/** Javob: variant tartibi YOKI erkin matn (ikkinchisi null). */
+export function answerProbe(
+  slug: string,
+  probeId: number,
+  chosenIndex: number | null,
+  text: string | null,
+): Promise<ProbeResult> {
+  return api<ProbeResult>(`/api/chat/${encodeURIComponent(slug)}/probe/answer`, {
+    method: "POST",
+    body: JSON.stringify({ clientId: getClientId(), probeId, chosenIndex, text }),
+  });
+}
 
 // MVPda ro'yxatdan o'tish yo'q — brauzer anonim UUID orqali taniladi.
 export function getClientId(): string {
@@ -840,16 +976,27 @@ async function timedFetch<R>(
   }
 }
 
+/** Egasini token bilan tekshiradigan yo'llar (public `api()` ham token yuboradi). */
+const OWNER_PATHS = /^\/api\/(profile|chat|quiz\/hero)\//;
+
 export async function api<T>(
   path: string,
   init?: RequestInit,
   opts?: { timeoutMs?: number },
 ): Promise<T> {
+  // clientId bo'yicha shaxsiy ma'lumot yo'llari (profil, ajdod sinovi, suhbatdan test): hisobga
+  // bog'langan profilni server faqat egasiga to'liq beradi (begonaga — qisqartirilgan shakl yoki
+  // 403). Shuning uchun bu yo'llarga token qo'shiladi (bo'lsa).
+  const token = OWNER_PATHS.test(path) ? getToken() : null;
   return timedFetch(
     `${API_URL}${path}`,
     {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init?.headers,
+      },
     },
     timeoutFor(init, opts),
     async (res) => {
@@ -1009,12 +1156,16 @@ export type AuthProfile = {
 /** Hisob roli: o'quvchi, o'qituvchi (V320) yoki boshqaruv paneli egasi. */
 export type Role = "USER" | "TEACHER" | "ADMIN";
 
+/** O'qituvchi arizasi holati (B52): PENDING — metodist ko'rib chiqmoqda; null — ariza yo'q (oddiy o'quvchi). */
+export type TeacherStatus = "PENDING" | "APPROVED" | "REJECTED";
+
 export type AuthResponse = {
   token: string | null;
   clientId: string;
   username: string | null;
   profile: AuthProfile;
   role: Role;
+  teacherStatus?: TeacherStatus | null;
 };
 
 // ============================ Sinflar (V320) ============================
@@ -1055,6 +1206,10 @@ export type ClassPupil = {
   filmsCompleted: number;
   achievementsEarned: number;
   achievementsTotal: number;
+  /** O'qituvchi maqtovlari soni (B30). */
+  awardsTotal: number;
+  /** Sinf egasi bugun (Toshkent) shu bolani maqtagan — kunlik cheklov. */
+  awardedToday: boolean;
   /** Bolaning qahramoni — sinf kartochkalarida chiziladi. */
   avatar: {
     gender: Gender | null;
@@ -1127,7 +1282,8 @@ export type UnlockType =
   | "ERA_TEST_SCORE"
   | "HERO_QUIZ_SCORE"
   | "RIDDLE_COUNT"
-  | "TALK_HEROES";
+  | "TALK_HEROES"
+  | "TEACHER_AWARDS";
 
 /** Vitrinadagi belgi. Ochilish shartiga ta'sir qilmaydi. */
 export type Rarity = "COMMON" | "RARE";
@@ -1175,13 +1331,45 @@ export function getToken(): string | null {
  * clientId ham yozib qo'yiladi — shu sabab boshqa qurilmadan kirganda
  * eski progress (XP, seriya) o'z-o'zidan tiklanadi.
  */
-export function saveSession(token: string, clientId: string, role: Role = "USER") {
+export function saveSession(
+  token: string,
+  clientId: string,
+  role: Role = "USER",
+  teacherStatus: string | null = null,
+) {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem("tirik-tarix-client-id", clientId);
   localStorage.setItem(ROLE_KEY, role);
+  setTeacherStatus(teacherStatus);
 }
 
 const ROLE_KEY = "tirik-tarix-role";
+const TEACHER_STATUS_KEY = "tirik-tarix-teacher-status";
+
+/** O'qituvchi arizasi holatini eslab qoladi (null — ariza yo'q). Faqat KO'RSATISH uchun. */
+export function setTeacherStatus(status: string | null | undefined) {
+  try {
+    if (status) localStorage.setItem(TEACHER_STATUS_KEY, status);
+    else localStorage.removeItem(TEACHER_STATUS_KEY);
+  } catch {
+    // saqlash yopiq — interfeys oddiy bola ko'rinishida qoladi
+  }
+}
+
+/**
+ * Hisob o'qituvchilik arizasini bergan (kutilmoqda yoki rad etilgan), lekin roli hali USER.
+ * Bunday hisobga bolalar mexanikasi (XP, seriya, maskot, «Vazifalar», sinf) ko'rsatilmaydi.
+ * Faqat ko'rsatish uchun: ruxsatni server tekshiradi.
+ */
+export function isTeacherApplicant(): boolean {
+  if (typeof window === "undefined" || !getToken()) return false;
+  try {
+    const status = localStorage.getItem(TEACHER_STATUS_KEY);
+    return localStorage.getItem(ROLE_KEY) !== "TEACHER" && (status === "PENDING" || status === "REJECTED");
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Sessiya roli — interfeys o'qituvchi kabinetiga havolani shunga qarab
@@ -1215,12 +1403,21 @@ export function logout() {
   }
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(ROLE_KEY);
+  localStorage.removeItem(TEACHER_STATUS_KEY);
   clearAllQuizzes();
   clearAllTranscripts();
   clearAllDecks();
   clearInviteCode();
   clearTodoBadge();
   resetTodoCache();
+}
+
+/**
+ * Tokenni chiqmasdan qayta chiqarish (B52): metodist rolni bergach, hisob yangi
+ * rol bilan davom etadi. Chaqiruvchi natijani saveSession() bilan saqlaydi.
+ */
+export function refreshSession(): Promise<AuthResponse> {
+  return authApi<AuthResponse>("/api/auth/refresh", { method: "POST" });
 }
 
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */

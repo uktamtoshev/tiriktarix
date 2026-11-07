@@ -20,6 +20,11 @@ public class User {
     /** O'qituvchi (V320): o'z sinfini ko'radi, boshqaruv paneliga kirmaydi. */
     public static final String ROLE_TEACHER = "TEACHER";
 
+    /** Ariza holatlari (V347). Ruxsat manbai — {@link #role}; bu faqat ariza bosqichi. */
+    public static final String TEACHER_PENDING = "PENDING";
+    public static final String TEACHER_APPROVED = "APPROVED";
+    public static final String TEACHER_REJECTED = "REJECTED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -32,6 +37,13 @@ public class User {
     private String role;
 
     private OffsetDateTime createdAt;
+
+    /** O'qituvchi arizasi holati (V347): null — ariza yo'q; PENDING / APPROVED / REJECTED. */
+    private String teacherStatus;
+
+    private OffsetDateTime teacherRequestedAt;
+
+    private OffsetDateTime teacherReviewedAt;
 
     protected User() {
     }
@@ -77,5 +89,41 @@ public class User {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getTeacherStatus() {
+        return teacherStatus;
+    }
+
+    public OffsetDateTime getTeacherRequestedAt() {
+        return teacherRequestedAt;
+    }
+
+    public OffsetDateTime getTeacherReviewedAt() {
+        return teacherReviewedAt;
+    }
+
+    public boolean isPendingTeacher() {
+        return TEACHER_PENDING.equals(teacherStatus);
+    }
+
+    /** «Men o'qituvchiman» arizasi: rol hali USER, metodist tasdiqlaguncha hech narsa ochilmaydi. */
+    public void requestTeacher() {
+        this.teacherStatus = TEACHER_PENDING;
+        this.teacherRequestedAt = OffsetDateTime.now();
+        this.teacherReviewedAt = null;
+    }
+
+    /** Metodist tasdiqladi (yoki rolni qo'lda TEACHER qildi): rol beriladi. */
+    public void approveTeacher() {
+        this.role = ROLE_TEACHER;
+        this.teacherStatus = TEACHER_APPROVED;
+        this.teacherReviewedAt = OffsetDateTime.now();
+    }
+
+    /** Ariza rad etildi; rol o'zgarmaydi. */
+    public void rejectTeacher() {
+        this.teacherStatus = TEACHER_REJECTED;
+        this.teacherReviewedAt = OffsetDateTime.now();
     }
 }

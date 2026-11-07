@@ -24,7 +24,9 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
 import { CornerFrame } from "@/components/ui/Ornament";
-import { Lang, pick, useLang, useT } from "@/lib/lang";
+import RegisterSteps from "@/components/RegisterSteps";
+import { isLastStep, RegisterRole, stepsFor, teacherPayload } from "@/lib/register";
+import { useLang, useT, type Texts } from "@/lib/lang";
 
 /*
   Viloyat va tuman NOMLARI tarjima qilinmaydi: ular atoqli ot va aynan shu
@@ -299,70 +301,60 @@ const TXT = {
 };
 
 
+/*
+  «Men o'qituvchiman» yo'li (B52). Alohida lug'at: sahifaning asosiy TXT i uch tilli
+  va katta, o'qituvchi matnlari esa faqat uz/ru.
+*/
+const TEACHER_TXT: Texts<{
+  checkbox: string;
+  hint: string;
+  step2Title: string;
+  step2Subtitle: string;
+  submit: string;
+  busy: string;
+  usernameHint: string;
+  whoAreYou: string;
+  whereWork: string;
+  privacy: string;
+}> = {
+  uz: {
+    checkbox: "Men o'qituvchiman",
+    hint: "O'qituvchi hisobi: maskot va qahramon yo'q, metodist tasdiqlagach o'qituvchi paneli ochiladi.",
+    step2Title: "O'zingiz haqingizda",
+    step2Subtitle:
+      "Ism, familiya va maktab — metodist arizani shu bo'yicha tekshiradi. Bu ma'lumotlarni o'quvchilar ko'rmaydi.",
+    submit: "Ariza yuborish",
+    busy: "Yuborilmoqda…",
+    usernameHint:
+      "Bu taxallus bilan tizimga kirasiz. 3–20 ta lotin harfi, raqam yoki pastki chiziq.",
+    whoAreYou: "Siz haqingizda",
+    whereWork: "Qayerda ishlaysiz",
+    privacy:
+      "Bu ma'lumotlarni faqat metodist ko'radi; o'quvchilarga ko'rsatilmaydi va reytingda yo'q.",
+  },
+  ru: {
+    checkbox: "Я учитель",
+    hint: "Учительский аккаунт: без маскота и героя; после подтверждения методистом откроется панель учителя.",
+    step2Title: "О вас",
+    step2Subtitle:
+      "Имя, фамилия и школа — методист проверит заявку по этим данным. Ученики этих данных не видят.",
+    submit: "Отправить заявку",
+    busy: "Отправляем…",
+    usernameHint:
+      "С этим логином вы будете входить на сайт. 3–20 латинских букв, цифр или знаков подчёркивания.",
+    whoAreYou: "О вас",
+    whereWork: "Где вы работаете",
+    privacy:
+      "Эти данные видит только методист; ученикам они не показываются, в рейтинге вас нет.",
+  },
+};
+
 const GENDERS: Gender[] = ["MALE", "FEMALE"];
 
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const FIELD_CLASS =
   "mt-2 w-full rounded-md border border-zar/25 bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors placeholder:text-dust/60 focus:border-zar/70";
-
-const STEPS: Step[] = [1, 2, 3, 4, 5];
-
-/**
- * Qadamlar yo'lkasi. Avval to'rtta chiziqcha edi — bola nechanchi qadamda
- * turganini va oldinda yana nima borligini bilmasdi. Endi har qadamning
- * raqami va nomi bor, o'tilganlari zar belgi bilan yopiladi.
- */
-function Steps({ step, lang }: { step: Step; lang: Lang }) {
-  const t = pick(TXT, lang);
-  return (
-    <ol className="mx-auto flex max-w-2xl items-start justify-center" aria-label={t.stepsAria}>
-      {STEPS.map((n, i) => {
-        const done = n < step;
-        const current = n === step;
-        return (
-          <li
-            key={n}
-            aria-current={current ? "step" : undefined}
-            className="flex flex-1 flex-col items-center gap-2"
-          >
-            <span className="flex w-full items-center">
-              <span className={`h-px flex-1 ${i === 0 ? "bg-transparent" : done || current ? "bg-zar/55" : "bg-steel-2"}`} />
-              <span
-                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border font-display text-xs font-bold transition-colors duration-500 ${
-                  done
-                    ? "border-zar/60 bg-zar/15 text-zar-bright"
-                    : current
-                      ? "border-zar bg-[linear-gradient(160deg,#c8a247,#7a5f1c)] text-obsidian"
-                      : "border-steel-2 bg-steel/60 text-dust/70"
-                }`}
-              >
-                {/* Belgi — SVG: Cinzel da «✓» ingichka chiqadi va ko'rinmay ketadi */}
-                {done ? (
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4">
-                    <path d="M4.5 10.5 L8.5 14.5 L15.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : (
-                  n
-                )}
-              </span>
-              <span
-                className={`h-px flex-1 ${i === STEPS.length - 1 ? "bg-transparent" : done ? "bg-zar/55" : "bg-steel-2"}`}
-              />
-            </span>
-            <span
-              className={`text-center text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                current ? "text-zar-bright" : done ? "text-dust" : "text-dust/55"
-              }`}
-            >
-              {t.steps[n].label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 /** Kiritilgan sanadan to'la yosh. Bola «necha yosh chiqdi» ni ko'rib tursin. */
 function ageOf(iso: string): number | null {
@@ -426,6 +418,10 @@ export default function RegisterPage() {
   const { lang } = useLang();
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
+  // «Men o'qituvchiman» (B52): qisqa yo'l — faqat 1 va 2-qadam
+  const [teacher, setTeacher] = useState(false);
+  const role: RegisterRole = teacher ? "teacher" : "pupil";
+  const tt = useT(TEACHER_TXT);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<Gender>("MALE");
@@ -515,7 +511,7 @@ export default function RegisterPage() {
   const missing = [
     firstName.trim().length < 2 && "firstName",
     lastName.trim().length < 2 && "lastName",
-    !birthDate && "birthDate",
+    !teacher && !birthDate && "birthDate",
     !region && "region",
     !districtValue && "district",
     school.trim().length < 2 && "school",
@@ -523,7 +519,7 @@ export default function RegisterPage() {
     .filter((x): x is string => typeof x === "string")
     .map((key) => t.missingFields[key]);
   // Yosh chegarasi serverda ham tekshiriladi — bu yerda oldindan aytiladi
-  const tooYoung = age !== null && age < 5;
+  const tooYoung = !teacher && age !== null && age < 5;
   const canContinueDetails = missing.length === 0 && !tooYoung && !firstNameBad && !lastNameBad;
   const options = archetypesOf(archetypes, gender);
 
@@ -540,28 +536,46 @@ export default function RegisterPage() {
       const res = await fetch(`${API_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: username.trim(),
-          password,
-          gender,
-          archetype,
-          mascot,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          birthDate,
-          region,
-          district: districtValue,
-          school: school.trim(),
-          // Mehmon sifatida to'plagan XP yo'qolmasligi uchun
-          anonymousClientId: getClientId(),
-        }),
+        body: JSON.stringify(
+          teacher
+            ? teacherPayload({
+                username,
+                password,
+                firstName,
+                lastName,
+                region,
+                district: districtValue,
+                school,
+              })
+            : {
+                username: username.trim(),
+                password,
+                gender,
+                archetype,
+                mascot,
+                firstName: firstName.trim(),
+                lastName: lastName.trim(),
+                birthDate,
+                region,
+                district: districtValue,
+                school: school.trim(),
+                // Mehmon sifatida to'plagan XP yo'qolmasligi uchun
+                anonymousClientId: getClientId(),
+              }
+        ),
       });
       const body = await res.json();
       if (!res.ok) {
         throw new Error(body?.message ?? t.registerError);
       }
       const auth = body as AuthResponse;
-      saveSession(auth.token!, auth.clientId, auth.role);
+      saveSession(auth.token!, auth.clientId, auth.role, auth.teacherStatus);
+      if (teacher) {
+        // Ariza yuborildi: kinematik kirish bolalar uchun — o'qituvchi to'g'ri profilga
+        // (u yerda ariza holati ko'rinadi), sinf taklifi esa unga taalluqli emas
+        router.push("/profil");
+        return;
+      }
       // Ro'yxatdan o'tgach bir martalik kinematik kirish (WelcomeCinematic)
       armWelcome();
       // Sinf taklifi bilan kelgan bola — sinf ko'rinishiga qaytadi (B35)
@@ -577,11 +591,22 @@ export default function RegisterPage() {
     <div className="mx-auto max-w-4xl space-y-10">
       <SectionTitle
         overline={t.steps[step].overline}
-        title={t.steps[step].title}
-        subtitle={t.steps[step].subtitle}
+        title={teacher && step === 2 ? tt.step2Title : t.steps[step].title}
+        subtitle={teacher && step === 2 ? tt.step2Subtitle : t.steps[step].subtitle}
       />
 
-      <Steps step={step} lang={lang} />
+      <RegisterSteps
+        steps={stepsFor(role)}
+        step={step}
+        labels={{
+          1: t.steps[1].label,
+          2: t.steps[2].label,
+          3: t.steps[3].label,
+          4: t.steps[4].label,
+          5: t.steps[5].label,
+        }}
+        ariaLabel={t.stepsAria}
+      />
 
       {error && (
         <Panel tone="hollow" className="p-4 text-center">
@@ -621,7 +646,7 @@ export default function RegisterPage() {
             ) : usernameTaken === false ? (
               <p className="mt-2 text-xs leading-relaxed text-zar/90">{t.usernameFree}</p>
             ) : (
-              <p className="mt-2 text-xs leading-relaxed text-dust">{t.usernameHint}</p>
+              <p className="mt-2 text-xs leading-relaxed text-dust">{teacher ? tt.usernameHint : t.usernameHint}</p>
             )}
           </div>
 
@@ -641,6 +666,26 @@ export default function RegisterPage() {
             />
             <p className="mt-2 text-xs text-dust">{t.passwordHint}</p>
           </div>
+
+          {/* O'qituvchi yo'li (B52): 2 qadam, qahramon va maskotsiz */}
+          <label
+            htmlFor="teacher"
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-zar/20 bg-steel/40 p-3"
+          >
+            <input
+              id="teacher"
+              type="checkbox"
+              checked={teacher}
+              onChange={(e) => setTeacher(e.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-[#c8a247]"
+            />
+            <span>
+              <span className="block font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+                {tt.checkbox}
+              </span>
+              <span className="mt-1 block text-xs leading-relaxed text-dust">{tt.hint}</span>
+            </span>
+          </label>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
@@ -664,7 +709,7 @@ export default function RegisterPage() {
       */}
       {step === 2 && (
         <Panel corners girih className="tt-reveal mx-auto max-w-3xl space-y-6 p-7 sm:p-9">
-          <GroupTitle>{t.whoAreYou}</GroupTitle>
+          <GroupTitle>{teacher ? tt.whoAreYou : t.whoAreYou}</GroupTitle>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="firstName" label={t.firstName} hint={firstNameBad ? t.nameLetters : undefined} tone={firstNameBad ? "warn" : "dust"}>
               <input
@@ -692,24 +737,26 @@ export default function RegisterPage() {
               />
             </Field>
 
-            <Field
-              id="birthDate"
-              label={t.birthDate}
-              hint={tooYoung ? t.tooYoung : age !== null ? t.years(age) : t.dateHint}
-              tone={tooYoung ? "warn" : age !== null ? "ok" : "dust"}
-            >
-              <input
+            {!teacher && (
+              <Field
                 id="birthDate"
-                type="date"
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                max={new Date().toISOString().slice(0, 10)}
-                className={FIELD_CLASS}
-              />
-            </Field>
+                label={t.birthDate}
+                hint={tooYoung ? t.tooYoung : age !== null ? t.years(age) : t.dateHint}
+                tone={tooYoung ? "warn" : age !== null ? "ok" : "dust"}
+              >
+                <input
+                  id="birthDate"
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  max={new Date().toISOString().slice(0, 10)}
+                  className={FIELD_CLASS}
+                />
+              </Field>
+            )}
           </div>
 
-          <GroupTitle>{t.whereStudy}</GroupTitle>
+          <GroupTitle>{teacher ? tt.whereWork : t.whereStudy}</GroupTitle>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="region" label={t.region}>
               <select
@@ -775,8 +822,14 @@ export default function RegisterPage() {
           </div>
 
           <p className="border-t border-steel-2 pt-4 text-xs leading-relaxed text-dust">
-            {t.privacyA} <span className="text-zar/90">{t.privacyB}</span>
-            {t.privacyC}
+            {teacher ? (
+              tt.privacy
+            ) : (
+              <>
+                {t.privacyA} <span className="text-zar/90">{t.privacyB}</span>
+                {t.privacyC}
+              </>
+            )}
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
@@ -792,14 +845,25 @@ export default function RegisterPage() {
                   {t.missing} <span className="text-zar/90">{missing.join(", ")}</span>
                 </p>
               )}
-              <Button
-                variant="zar"
-                size="md"
-                disabled={!canContinueDetails}
-                onClick={() => setStep(3)}
-              >
-                {t.next}
-              </Button>
+              {isLastStep(role, 2) ? (
+                <Button
+                  variant="zar"
+                  size="md"
+                  disabled={!canContinueDetails || busy}
+                  onClick={submit}
+                >
+                  {busy ? tt.busy : tt.submit}
+                </Button>
+              ) : (
+                <Button
+                  variant="zar"
+                  size="md"
+                  disabled={!canContinueDetails}
+                  onClick={() => setStep(3)}
+                >
+                  {t.next}
+                </Button>
+              )}
             </div>
           </div>
         </Panel>

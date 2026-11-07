@@ -8,6 +8,9 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
 
     List<QuizQuestion> findByHeroId(Long heroId);
 
+    /** «Meni sinab ko'r» (B19): qahramonning muhokama qilingan kartochkalariga tayangan savollar. */
+    List<QuizQuestion> findByHeroIdAndFactCardIdIn(Long heroId, java.util.Collection<Long> factCardIds);
+
     List<QuizQuestion> findByEraId(Long eraId);
 
     /** Mikro-dars (B71): dars kartochkalariga tayangan savollar. */

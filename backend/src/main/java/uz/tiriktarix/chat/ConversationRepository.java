@@ -5,13 +5,20 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
 
     Optional<Conversation> findFirstByClientIdAndHeroIdOrderByStartedAtDesc(String clientId, Long heroId);
+
+    /** Suhbat qatorini yozish uchun qulflaydi (probaga parallel javoblar ketma-ket bo'lsin). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Conversation c where c.id = :id")
+    Optional<Conversation> lockById(@Param("id") Long id);
 
     long countByClientId(String clientId);
 
