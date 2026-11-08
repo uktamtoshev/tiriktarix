@@ -72,6 +72,9 @@ public class ClassroomAssignment {
     /** Yopilgan topshiriq o'quvchiga ko'rinmaydi. */
     private OffsetDateTime closedAt;
 
+    /** Kirishsiz qisqa havola kodi (V349): tiriktarix.uz/v/K7P3; 4 belgi, yagona. */
+    private String guestCode;
+
     protected ClassroomAssignment() {
     }
 
@@ -149,5 +152,13 @@ public class ClassroomAssignment {
 
     public void setClosedAt(OffsetDateTime closedAt) {
         this.closedAt = closedAt;
+    }
+
+    public String getGuestCode() {
+        return guestCode;
+    }
+
+    public void setGuestCode(String guestCode) {
+        this.guestCode = guestCode;
     }
 }

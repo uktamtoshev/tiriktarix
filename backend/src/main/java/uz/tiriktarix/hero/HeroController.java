@@ -24,7 +24,9 @@ public class HeroController {
                           String portraitFullUrl, String accent,
                           String nameRu, String titleRu, String bioRu,
                           String portraitCaptionRu,
-                          String fameTier, int fameScore) {
+                          String fameTier, int fameScore,
+                          // V348: ruscha tarjimai hol va qisqacha ma'lumot — faqat shu (to'liq) javobda
+                          String biographyRu, String summaryRu) {
 
         static HeroDto from(Hero h) {
             return new HeroDto(h.getId(), h.getSlug(), h.getNameUz(), h.getTitleUz(),
@@ -37,7 +39,8 @@ public class HeroController {
                     h.getPortraitFullUrl(), h.getAccent(),
                     h.getNameRu(), h.getTitleRu(), h.getBioRu(),
                     h.getPortraitCaptionRu(),
-                    h.getFameTier(), h.getFameScore());
+                    h.getFameTier(), h.getFameScore(),
+                    h.getBiographyRu(), h.getSummaryRu());
         }
     }
 

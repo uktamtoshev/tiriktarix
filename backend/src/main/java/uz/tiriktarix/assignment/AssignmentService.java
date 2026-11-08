@@ -1,5 +1,6 @@
 package uz.tiriktarix.assignment;
 
+import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -147,7 +148,9 @@ public class AssignmentService {
     public record AssignmentView(Long id, Kind kind, String scope, String titleUz, String titleRu,
                                  OffsetDateTime dueAt, Integer minScore, Integer attempts, int bonusXp,
                                  OffsetDateTime createdAt, OffsetDateTime closedAt, Integer targets,
-                                 int done, int doneWithThreshold, int notStarted, int total) {
+                                 int done, int doneWithThreshold, int notStarted, int total,
+                                 /** Kirishsiz qisqa havola kodi (V349), masalan K7P3. */
+                                 String guestCode) {
     }
 
     public record GridRow(Long profileId, String displayName, String firstName, String lastName,
@@ -187,6 +190,7 @@ public class AssignmentService {
     private final AssignmentQuestionRepository assignmentQuestions;
     private final QuizAnswerRepository quizAnswers;
     private final QuizQuestionRepository questionBank;
+    private final SecureRandom random = new SecureRandom();
 
     /** Bildirishnomasiz shakl: faqat sinovlar uchun. */
     public AssignmentService(ClassroomAssignmentRepository assignments, AssignmentTargetRepository targets,
@@ -306,8 +310,10 @@ public class AssignmentService {
             }
         }
 
-        ClassroomAssignment saved = assignments.save(new ClassroomAssignment(classroomId, teacher.userId(),
-                kind, scope, titleUz, titleRu, request.dueAt(), minScore, attempts, DEFAULT_BONUS_XP));
+        ClassroomAssignment created = new ClassroomAssignment(classroomId, teacher.userId(),
+                kind, scope, titleUz, titleRu, request.dueAt(), minScore, attempts, DEFAULT_BONUS_XP);
+        created.setGuestCode(freshGuestCode());
+        ClassroomAssignment saved = assignments.save(created);
         for (LearnerProfile p : picked) {
             targets.save(new AssignmentTarget(saved.getId(), p.getId()));
         }
@@ -461,11 +467,73 @@ public class AssignmentService {
     }
 
     /** Begona sinf topshirig'i — «yo'q» deb javob beriladi (sinf bilan bir xil siyosat). */
-    private ClassroomAssignment ownedAssignment(AuthPrincipal teacher, Long assignmentId) {
+    ClassroomAssignment ownedAssignment(AuthPrincipal teacher, Long assignmentId) {
         ClassroomAssignment a = assignments.findById(assignmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Topshiriq topilmadi"));
         classroomService.ownedClassroom(teacher, a.getClassroomId());
         return a;
+    }
+
+    // ======================= Kirishsiz havola (B77) =======================
+
+    /**
+     * Yangi topshiriq uchun yagona 4 belgili havola kodi ({@link GuestAssignmentService#randomCode}).
+     * 31^4 ≈ 920 ming kombinatsiya; to'qnashuvda qayta tanlanadi (50 urinishgacha).
+     */
+    String freshGuestCode() {
+        for (int attempt = 0; attempt < 50; attempt++) {
+            String code = GuestAssignmentService.randomCode(random);
+            if (!assignments.existsByGuestCode(code)) {
+                return code;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Havola kodi tanlanmadi");
+    }
+
+    /**
+     * «Xatolar ustida ish» topshirig'ining savollari (tanlangan tartibda) — kirishsiz havola
+     * uchun: sinf a'zosi tekshiruvi chaqiruvchida (u yerda hisob yo'q).
+     */
+    @Transactional(readOnly = true)
+    public List<QuizQuestion> fixedQuestions(ClassroomAssignment a) {
+        List<Long> ids = a.getKind() == Kind.QUESTIONS ? questionIdsOf(a.getId()) : List.of();
+        if (ids.isEmpty() || questionBank == null) {
+            return List.of();
+        }
+        Map<Long, QuizQuestion> byId = questionBank.findAllById(ids).stream()
+                .collect(Collectors.toMap(QuizQuestion::getId, q -> q, (x, y) -> x));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Mehmon natijasi o'qituvchi tomonidan ro'yxatdagi bolaga bog'langanda topshiriqqa yoziladi.
+     *
+     * <p>Topshiriq bajarilishi odatda faktlardan hisoblanadi, lekin mehmon natijasi bolaning
+     * profilida yo'q (u anonim profilda). Shuning uchun talab bajarilgan bo'lsa ({@code minScore};
+     * savollar ro'yxatida chegara yo'q bo'lsa 100 %) bajarilish satri yoziladi — BONUS XPSIZ:
+     * mehmon XP sini allaqachon anonim profilida olgan. Chegaradan past natija jadvalga
+     * tushmaydi (faqat to'liq bajarilish yoziladi — {@link AssignmentCompletion}). Bola o'zi
+     * topshiriqni allaqachon bajargan bo'lsa ham hech narsa yozilmaydi (bonusi {@link #mine} da).
+     *
+     * @return jadvalga yozildimi
+     */
+    @Transactional
+    public boolean recordResult(LearnerProfile pupil, ClassroomAssignment a, int score, int total,
+                                OffsetDateTime at) {
+        if (total <= 0 || !a.getKind().hasScore()) {
+            return false;
+        }
+        int pct = (int) Math.round(100.0 * score / total);
+        int needed = a.getMinScore() != null ? a.getMinScore() : a.getKind() == Kind.QUESTIONS ? 100 : 0;
+        if (pct < needed) {
+            return false;
+        }
+        if (evaluate(a, pupil).status() == Status.DONE_THRESHOLD) {
+            return false;
+        }
+        OffsetDateTime when = at == null ? OffsetDateTime.now() : at;
+        return completions.insertIfAbsent(a.getId(), pupil.getId(), when, pct,
+                when.isAfter(a.getDueAt()), 0) > 0;
     }
 
     // =============================== O'quvchi ===============================
@@ -824,7 +892,7 @@ public class AssignmentService {
         return new AssignmentView(a.getId(), a.getKind(), a.getScope(), a.getTitleUz(), a.getTitleRu(),
                 a.getDueAt(), a.getMinScore(), a.getAttempts(), a.getBonusXp(), a.getCreatedAt(), a.getClosedAt(),
                 targetCount == 0 ? null : targetCount,
-                rows.size() - notStarted, withThreshold, notStarted, rows.size());
+                rows.size() - notStarted, withThreshold, notStarted, rows.size(), a.getGuestCode());
     }
 
     private static MyAssignment mineView(ClassroomAssignment a, Status status, Integer bestPct,

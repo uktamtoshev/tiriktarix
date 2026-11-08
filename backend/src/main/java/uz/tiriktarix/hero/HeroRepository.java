@@ -28,5 +28,8 @@ public interface HeroRepository extends JpaRepository<Hero, Long> {
 
     long countByEraId(Long eraId);
 
+    /** Davr ajdodlari (B34 boshlang'ich sinov: rasmli ajdodlar afzal). */
+    List<Hero> findByEraId(Long eraId);
+
     long countByBiographyVerifiedFalse();
 }

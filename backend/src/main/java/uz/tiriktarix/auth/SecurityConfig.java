@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(reg -> reg
                         .requestMatchers("/api/auth/me").authenticated()
+                        // Ism/maktab/sinfni keyin to'ldirish (B34)
+                        .requestMatchers("/api/auth/me/**").authenticated()
                         // Tokenni chiqmasdan yangilash (B52): rol tasdiqlangach yangi token olinadi
                         .requestMatchers("/api/auth/refresh").authenticated()
                         .requestMatchers("/api/avatar/**").authenticated()

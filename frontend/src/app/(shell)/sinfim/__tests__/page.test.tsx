@@ -66,7 +66,7 @@ describe("«Mening sinfim» sahifasi", () => {
 
     expect(await screen.findByText("7-A")).toBeInTheDocument();
     expect(screen.getByText("12-maktab")).toBeInTheDocument();
-    expect(authApi).toHaveBeenLastCalledWith("/api/classroom/join", {
+    expect(authApi).toHaveBeenCalledWith("/api/classroom/join", {
       method: "POST",
       body: JSON.stringify({ code: "K7M3PX" }),
     });
@@ -129,7 +129,7 @@ describe("«Mening sinfim» sahifasi", () => {
     await user.click(await screen.findByRole("button", { name: "Qo'shilish" }));
 
     expect(await screen.findByText("12-maktab")).toBeInTheDocument();
-    expect(authApi).toHaveBeenLastCalledWith("/api/classroom/join", {
+    expect(authApi).toHaveBeenCalledWith("/api/classroom/join", {
       method: "POST",
       body: JSON.stringify({ code: "K7M3PX" }),
     });

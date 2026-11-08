@@ -47,6 +47,7 @@ public class AdminHeroController {
                           List<String> onTopicKeywords,
                           String portraitFullUrl, String accent,
                           String nameRu, String titleRu, String bioRu, String portraitCaptionRu,
+                          String biographyRu, String summaryRu,
                           String fameTier, int fameScore, String voiceGender,
                           long factCards, long quizQuestions, long films, long conversations) {
     }
@@ -59,6 +60,7 @@ public class AdminHeroController {
                               List<String> onTopicKeywords,
                               String portraitFullUrl, String accent,
                               String nameRu, String titleRu, String bioRu, String portraitCaptionRu,
+                              String biographyRu, String summaryRu,
                               String fameTier, Integer fameScore, String voiceGender) {
     }
 
@@ -166,6 +168,9 @@ public class AdminHeroController {
         hero.setTitleRu(optional(request.titleRu()));
         hero.setBioRu(optional(request.bioRu()));
         hero.setPortraitCaptionRu(optional(request.portraitCaptionRu()));
+        // Ruscha tarjimai hol va qisqacha ma'lumot (V348) — ham ixtiyoriy
+        hero.setBiographyRu(optional(request.biographyRu()));
+        hero.setSummaryRu(optional(request.summaryRu()));
         // Buyuklik (V311). Berilmasa — C/0: yangi ajdod ro'yxat oxiriga tushadi.
         String tier = optional(request.fameTier());
         hero.setFameTier(tier == null ? "C"
@@ -190,6 +195,7 @@ public class AdminHeroController {
                 h.getOnTopicKeywords() == null ? List.of() : h.getOnTopicKeywords(),
                 h.getPortraitFullUrl(), h.getAccent(),
                 h.getNameRu(), h.getTitleRu(), h.getBioRu(), h.getPortraitCaptionRu(),
+                h.getBiographyRu(), h.getSummaryRu(),
                 h.getFameTier(), h.getFameScore(), h.getVoiceGender(),
                 factCardRepository.countByHeroId(h.getId()),
                 quizQuestionRepository.countByHeroId(h.getId()),

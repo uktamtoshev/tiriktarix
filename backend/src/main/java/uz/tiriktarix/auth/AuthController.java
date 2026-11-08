@@ -3,6 +3,7 @@ package uz.tiriktarix.auth;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,9 +23,10 @@ import uz.tiriktarix.profile.Levels;
 public class AuthController {
 
     /**
-     * Ro'yxatdan o'tish so'rovi. `firstName`…`school` — V91 dan boshlab
-     * majburiy: maktablar bilan ishlash uchun bola kim ekani va qayerda
-     * o'qishi kerak. `birthDate` — ISO sana (yyyy-MM-dd).
+     * Ro'yxatdan o'tish so'rovi. `firstName`…`school` — V91 dan boshlab maktablar
+     * bilan ishlash uchun kerak edi; B34 dan o'quvchi uchun IXTIYORIY (bo'sh qoldirilsa
+     * keyin sinfga qo'shilganda so'raladi), to'ldirilgan bo'lsa tekshiruv avvalgidek.
+     * `birthDate` — ISO sana (yyyy-MM-dd). `grade` — sinf raqami (1..11), ixtiyoriy.
      *
      * <p>{@code teacher=true} (B52) — «Men o'qituvchiman» arizasi: tug'ilgan sana,
      * jins, tip va maskot kerak emas; hisob PENDING holatida ochiladi.
@@ -33,7 +35,26 @@ public class AuthController {
                                   String archetype, String displayName,
                                   String firstName, String lastName, String birthDate,
                                   String region, String district, String school,
-                                  String anonymousClientId, String mascot, Boolean teacher) {
+                                  String anonymousClientId, String mascot, Boolean teacher,
+                                  Integer grade) {
+
+        /** B34 dan oldingi shakl (sinfsiz): eski chaqiruvlar va sinovlar uchun. */
+        public RegisterRequest(String username, String password, String gender,
+                               String archetype, String displayName,
+                               String firstName, String lastName, String birthDate,
+                               String region, String district, String school,
+                               String anonymousClientId, String mascot, Boolean teacher) {
+            this(username, password, gender, archetype, displayName, firstName, lastName, birthDate,
+                    region, district, school, anonymousClientId, mascot, teacher, null);
+        }
+    }
+
+    /**
+     * Ma'lumotlarni keyin to'ldirish (B34): hamma maydon ixtiyoriy; berilgani (bo'sh emasi)
+     * tekshiriladi va saqlanadi, qolganlari o'zgarmaydi.
+     */
+    public record DetailsRequest(String firstName, String lastName, String birthDate,
+                                 String region, String district, String school, Integer grade) {
     }
 
     public record LoginRequest(String username, String password) {
@@ -42,7 +63,8 @@ public class AuthController {
     public record ProfileDto(String clientId, String displayName, int xp, int streakDays,
                              int level, String rankUz, String rankEmoji,
                              int xpIntoLevel, int xpForNext, String avatarGender,
-                             String avatarArchetype, String rankRu, String mascot) {
+                             String avatarArchetype, String rankRu, String mascot,
+                             boolean detailsComplete, Integer grade) {
 
         /*
           Tip endi bazadan olinadi (V107), shuning uchun uni chaqiruvchi beradi:
@@ -52,8 +74,13 @@ public class AuthController {
             Levels.LevelInfo info = Levels.of(p.getXp());
             return new ProfileDto(p.getClientId(), p.getDisplayName(), p.getXp(), p.getStreakDays(),
                     info.level(), info.rankUz(), info.rankEmoji(), info.xpIntoLevel(),
-                    info.xpForNext(), p.getAvatarGender(), archetype, info.rankRu(), p.getMascot());
+                    info.xpForNext(), p.getAvatarGender(), archetype, info.rankRu(), p.getMascot(),
+                    notBlank(p.getFirstName()) && notBlank(p.getLastName()), p.getGrade());
         }
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
     }
 
     /**
@@ -123,6 +150,19 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring");
         }
         return response(authService.me(principal), authService.usernameOf(principal.userId()));
+    }
+
+    /**
+     * Ism, maktab, sinfni keyin to'ldirish (B34). Faqat o'z hisobi uchun — token shart
+     * (SecurityConfig: {@code /api/auth/me/**}); begona profilga yozib bo'lmaydi.
+     */
+    @PatchMapping("/me/details")
+    public AuthResponse updateDetails(@AuthenticationPrincipal AuthPrincipal principal,
+                                      @RequestBody DetailsRequest request) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring");
+        }
+        return response(authService.updateDetails(principal, request), authService.usernameOf(principal.userId()));
     }
 
     /** Tokenni chiqmasdan qayta chiqarish: metodist rol bergach, yangi rol bilan token olinadi. */

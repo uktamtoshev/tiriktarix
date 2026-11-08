@@ -2,10 +2,41 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import AvatarFigure from "@/components/ui/AvatarFigure";
+import CharacterLazy from "@/components/art/CharacterLazy";
+import MascotImage from "@/components/mascots/MascotImage";
+import type { Avatar } from "@/components/ui/AvatarFigure";
+import { isMascot } from "@/lib/mascots";
 import { AdminButton, Empty } from "@/components/admin/ui";
 import { ClassPupil, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, ruPlural, xpFor } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
+
+/**
+ * Bola rasmi (maskot yoki qahramon). ui/AvatarFigure bilan bir xil qoida, lekin qahramon
+ * figurasi ALOHIDA JS bo'lagidan yuklanadi (B44): sinf sahifasi birinchi yuklanishda og'ir
+ * SVG lug'atini kutmasin.
+ */
+function PupilAvatar({
+  avatar,
+  size,
+  crop = "full",
+  mascotSize,
+}: {
+  avatar: Avatar | null | undefined;
+  size: number;
+  crop?: "full" | "head";
+  mascotSize: number;
+}) {
+  if (isMascot(avatar?.mascot)) return <MascotImage code={avatar?.mascot} size={mascotSize} />;
+  return (
+    <CharacterLazy
+      gender={avatar?.gender}
+      archetype={avatar?.archetype}
+      equipped={avatar?.equipped ?? {}}
+      size={size}
+      crop={crop}
+    />
+  );
+}
 
 const TXT = {
   uz: {
@@ -128,7 +159,7 @@ export default function PupilCards({
               <div className="flex h-20 w-20 shrink-0 items-end justify-center -space-x-5">
                 {heads.map((p) => (
                   <span key={p.profileId} className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-zar/40 bg-steel/70">
-                    <AvatarFigure avatar={p.avatar} size={40} crop="head" mascotSize={34} />
+                    <PupilAvatar avatar={p.avatar} size={40} crop="head" mascotSize={34} />
                   </span>
                 ))}
               </div>
@@ -155,7 +186,7 @@ export default function PupilCards({
                 <Badge value={xpFor(p, period)} muted={off && xpFor(p, period) === 0} />
                 <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className={`flex items-center gap-4 ${onAward ? "pr-12" : ""}`}>
                   <span className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden ${off ? "opacity-60 grayscale-[0.4]" : ""}`}>
-                    <AvatarFigure avatar={p.avatar} size={80} mascotSize={76} />
+                    <PupilAvatar avatar={p.avatar} size={80} mascotSize={76} />
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-marble">{shortName(p)}</span>

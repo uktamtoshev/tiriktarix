@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { EquipSlot, Gender } from "@/lib/api";
 import { ArchetypeCode, defaultArchetype, hasArtwork } from "@/lib/archetypes";
-import WarriorFigure from "./WarriorFigure";
+import WarriorFigure from "./WarriorFigureLazy";
 import { useT } from "@/lib/lang";
 
 /**

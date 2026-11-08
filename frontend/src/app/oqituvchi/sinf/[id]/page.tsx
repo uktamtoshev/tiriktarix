@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  addManyToNextLesson, classAverage, ClassPupil, ClassReport, createQuestionsAssignment, dueInDays, fmtDate, inLang,
-  isIdle, Period, PERIOD_LABEL, PERIODS, pickedQuestionIds, pupilName, pupilsCsv, questionsCsv, questionText,
+  addManyToNextLesson, assignHref, classAverage, ClassPupil, ClassReport, createQuestionsAssignment, dueInDays, fmtDate, inLang,
+  isIdle, parseAssignPrefill, Period, PERIOD_LABEL, PERIODS, pickedQuestionIds, pupilName, pupilsCsv, questionsCsv, questionText,
   pupilShortName, rankPupils, ruPlural, teacherApi, xpFor,
 } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
@@ -69,7 +69,11 @@ const TXT = {
     topics: "Mavzular bo'yicha natija",
     topicsHint: "Eng zaif mavzu birinchi — darsda shuni takrorlang",
     noQuizzes: "Sinf hali test yechmagan.",
-    topicsHead: ["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija"],
+    topicsHead: ["Mavzu", "Urinishlar", "O'quvchilar", "O'rtacha natija", ""],
+    assignTopic: "Topshiriq qilib bering",
+    assignTopicLabel: (n: string) => `Topshiriq qilib bering: ${n}`,
+    kitLink: "Dars to'plami →",
+    kitLinkLabel: (n: string) => `Dars to'plami: ${n}`,
     cards: "Kartochkalar",
     table: "Jadval",
     search: "Ism bo'yicha qidirish",
@@ -146,7 +150,11 @@ const TXT = {
     topics: "Результат по темам",
     topicsHint: "Самая слабая тема первой — повторите её на уроке",
     noQuizzes: "Класс ещё не решал тесты.",
-    topicsHead: ["Тема", "Попытки", "Ученики", "Средний результат"],
+    topicsHead: ["Тема", "Попытки", "Ученики", "Средний результат", ""],
+    assignTopic: "Дать как задание",
+    assignTopicLabel: (n: string) => `Дать как задание: ${n}`,
+    kitLink: "Набор урока →",
+    kitLinkLabel: (n: string) => `Набор урока: ${n}`,
     cards: "Карточки",
     table: "Таблица",
     search: "Поиск по имени",
@@ -230,12 +238,14 @@ export default function SinfPage() {
   /** «Hisobot» — odatdagi sahifa; «Topshiriqlar» — muddatli topshiriqlar (B27). */
   // B55: «Diqqat talab» havolasi #topshiriqlar bilan kelsa — shu yorliq ochiladi
   const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && (window.location.hash === "#topshiriqlar" || assignmentFromHash() !== null)
+    typeof window !== "undefined" && (window.location.hash === "#topshiriqlar" || assignmentFromHash() !== null || parseAssignPrefill(window.location.search) !== null)
       ? "assignments"
       : "report",
   );
   /** B57: yaratilgan «savollar ro'yxati» topshirig'i — «Topshiriqlar» yorlig'i uni darrov ochadi. */
   const [openAssignment, setOpenAssignment] = useState<number | null>(assignmentFromHash);
+  /** B64: «Topshiriq qilib bering» / «Bugungi dars» havolasi — mastyor mavzu va muddat bilan ochiladi. */
+  const [assignPrefill] = useState(() => (typeof window !== "undefined" ? parseAssignPrefill(window.location.search) : null));
   /** B57: «Eng qiyin savollar» davri (kun), tanlangan savollar va holatlar. */
   const [days, setDays] = useState<number>(30);
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
@@ -444,7 +454,7 @@ export default function SinfPage() {
             ))}
           </div>
 
-          {tab === "assignments" && <Assignments classroomId={id} pupils={report.pupils} initialOpenId={openAssignment} />}
+          {tab === "assignments" && <Assignments classroomId={id} pupils={report.pupils} initialOpenId={openAssignment} prefill={assignPrefill} />}
 
           {tab === "report" && (
           <>
@@ -559,6 +569,25 @@ export default function SinfPage() {
                             </div>
                             <Pill tone={scoreTone(topic.avgScorePct)}>{topic.avgScorePct} %</Pill>
                           </div>
+                        </Cell>
+                        <Cell className="text-right">
+                          <span className="inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                            {/* Faqat davr/ajdod/film mavzusi topshiriq bo'la oladi (o'yin, kirish sinovi va h.k. — yo'q) */}
+                            {/^(era|hero|film):/.test(topic.scope) && (
+                              <Link href={assignHref(id, topic.scope)} aria-label={t.assignTopicLabel(inLang(topic.labelRu, topic.label, lang))}>
+                                <AdminButton size="sm" className="min-h-[44px]" tabIndex={-1}>{t.assignTopic}</AdminButton>
+                              </Link>
+                            )}
+                            {topic.scope.startsWith("era:") && (
+                              <Link
+                                href={`/oqituvchi/dars/${topic.scope.slice(4)}`}
+                                aria-label={t.kitLinkLabel(inLang(topic.labelRu, topic.label, lang))}
+                                className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline"
+                              >
+                                {t.kitLink}
+                              </Link>
+                            )}
+                          </span>
                         </Cell>
                         <Cell className="text-right">
                           {isPrintableScope(topic.scope) && (

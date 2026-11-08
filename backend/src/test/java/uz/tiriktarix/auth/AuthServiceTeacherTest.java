@@ -96,16 +96,20 @@ class AuthServiceTeacherTest {
     }
 
     @Test
-    void pupilRegistrationStillRequiresBirthDateAndBuildsAvatar() {
+    void pupilRegistrationBirthDateIsOptionalButCheckedWhenGivenAndBuildsAvatar() {
+        // B34: sana ixtiyoriy, lekin yozilgan bo'lsa tekshiriladi (kelajak sanasi — 400)
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.register(request(false, null), null));
+                () -> service.register(request(false, "2999-01-01"), null));
         assertEquals(400, ex.getStatusCode().value());
+
+        AuthService.AuthResult withoutDate = service.register(request(false, null), null);
+        assertNull(withoutDate.profile().getBirthDate());
 
         AuthService.AuthResult result = service.register(request(false, "2012-05-01"), null);
 
         assertNull(result.teacherStatus());
         assertFalse(result.profile().isExcludedFromRanking());
-        verify(avatars).initialise(any(), any(), any(), any());
+        verify(avatars, org.mockito.Mockito.times(2)).initialise(any(), any(), any(), any());
     }
 
     // ============================ Parol ============================

@@ -63,3 +63,25 @@ export function portraitCaption(
   if (!hero.portraitCaptionUz) return null;
   return pick(hero.portraitCaptionRu, hero.portraitCaptionUz, lang);
 }
+
+/**
+ * Tarjimai hol matni (`## sarlavha` bloklari, `[1][2]` manba belgilari).
+ *
+ * Ruscha matn bazada (`heroes.biography_ru`, V348) — avval alohida frontend faylida
+ * (biographies.ru.ts) yotardi va har bolaning telefoniga JS bilan yuklanardi. Ruscha
+ * bo'sh bo'lsa — o'zbekcha asl; ikkalasi ham yo'q bo'lsa — null.
+ */
+export function heroBiography(
+  hero: { biographyUz?: string | null; biographyRu?: string | null },
+  lang: Lang,
+): string | null {
+  return pick(hero.biographyRu, hero.biographyUz ?? "", lang) || null;
+}
+
+/** Portret ostidagi qisqacha ma'lumot (JSON matni). Zaxira qoidasi `heroBiography` bilan bir xil. */
+export function heroSummary(
+  hero: { summaryUz?: string | null; summaryRu?: string | null },
+  lang: Lang,
+): string | null {
+  return pick(hero.summaryRu, hero.summaryUz ?? "", lang) || null;
+}

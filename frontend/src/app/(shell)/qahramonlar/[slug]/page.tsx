@@ -5,7 +5,7 @@ import { use, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEraId } from "@/lib/backdrop";
-import { api, API_URL, ChatAnswer, Era, FactCard, getClientId, Hero, ProbeResult, QuizQuestion, tellMascot } from "@/lib/api";
+import { api, API_URL, ChatAnswer, FactCard, getClientId, Hero, ProbeResult, QuizQuestion, tellMascot } from "@/lib/api";
 import { rememberLast } from "@/lib/lastActivity";
 import { clearTranscript, loadTranscript, saveTranscript, StoredMessage } from "@/lib/chatHistory";
 import QuizRunner from "@/components/QuizRunner";
@@ -19,9 +19,10 @@ import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/
 import FactDetail from "@/components/ui/FactDetail";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
-import { heroCard, portraitCaption } from "@/lib/heroes.ru";
+import { NO_ERAS, useEras } from "@/lib/catalog";
+import { useCountry } from "@/lib/country";
+import { heroCard, heroSummary, portraitCaption } from "@/lib/heroes.ru";
 import { factCard } from "@/lib/content.ru";
-import { heroSummary } from "@/lib/biographies.ru";
 
 /*
   DIQQAT. Bu yerdagi yozuvlar interfeysga tegishli va tarjima qilinadi, LEKIN
@@ -316,7 +317,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   /* Har yangi urinishda oshadi: QuizRunner kaliti o'zgarib, holati tozalansin */
   const [quizAttempt, setQuizAttempt] = useState(0);
   // Davrlar — «keyingi qadam» blokidagi «shu davr» havolasi uchun; yiqilsa blok shunchaki davrsiz qoladi
-  const [eras, setEras] = useState<Era[]>([]);
+  // Davrlar umumiy keshdan (lib/catalog.tsx): ajdodlar orasida o'tganda qayta so'ralmaydi
+  const { country } = useCountry();
+  const eras = useEras(country).data ?? NO_ERAS;
   /* Telefonda ajdod kartasi bir qatorga yig'iladi (medalyon + ism + yillar);
      bosilganda to'liq karta ochiladi. lg+ da karta doim ochiq. */
   const [heroCardOpen, setHeroCardOpen] = useState(false);
@@ -365,9 +368,6 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         });
       })
       .catch(() => setNotFound(true));
-    api<Era[]>("/api/eras")
-      .then(setEras)
-      .catch(() => setEras([]));
     api<FactCard[]>(`/api/library/factcards?heroSlug=${slug}`)
       .then((cards) => {
         setFacts(cards);

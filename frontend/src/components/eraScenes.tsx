@@ -14,6 +14,7 @@
  */
 
 import { ReactNode } from "react";
+import { DEFAULT_SCENE, sceneKeyFor, type SceneKey } from "@/lib/eraSceneKey";
 
 const INK = "#05070b";
 const INK2 = "#0f141f";
@@ -1631,7 +1632,7 @@ const Xazina: Scene = ({ id }) => (
 );
 
 /** Davr kodi → sahna. Ro'yxatda yo'q kod uchun `DEFAULT_SCENE` ishlatiladi. */
-export const ERA_SCENES: Record<string, Scene> = {
+export const ERA_SCENES: Record<SceneKey, Scene> = {
   qadimgi: Qadimgi,
   antik: Antik,
   arab: Arab,
@@ -1652,9 +1653,20 @@ export const ERA_SCENES: Record<string, Scene> = {
   "rus-federatsiya": RusFederatsiya,
 };
 
-export const DEFAULT_SCENE = "xazina";
+export { DEFAULT_SCENE };
 
+/** Kalit/kod → sahna. Kalitni hisoblash lib/eraSceneKey.ts da (yengil modul). */
 export function sceneFor(code: string | null): { key: string; Scene: Scene } {
-  if (code && ERA_SCENES[code]) return { key: code, Scene: ERA_SCENES[code] };
-  return { key: DEFAULT_SCENE, Scene: Xazina };
+  const key = sceneKeyFor(code);
+  return { key, Scene: key === DEFAULT_SCENE ? Xazina : ERA_SCENES[key as SceneKey] };
+}
+
+/**
+ * Sahnani kod bo'yicha chizadi. Bu komponent faqat EraSceneLazy orqali, alohida JS
+ * bo'lagi sifatida yuklanadi (B44) — landing va ichki sahifalar uni birinchi
+ * yuklanishda olmaydi.
+ */
+export default function EraScene({ code, id }: { code: string | null; id: string }) {
+  const { Scene } = sceneFor(code);
+  return <Scene id={id} />;
 }

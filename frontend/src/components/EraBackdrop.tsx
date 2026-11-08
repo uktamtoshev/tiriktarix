@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sceneFor } from "@/components/eraScenes";
+import EraSceneLazy from "@/components/EraSceneLazy";
+import { sceneKeyFor } from "@/lib/eraSceneKey";
 
 /**
  * Xazina foni — tanlangan davrning manzarasi butun ekran orqasida.
@@ -16,7 +17,7 @@ import { sceneFor } from "@/components/eraScenes";
  * lekin marmar sarlavha va chiplar o'qilishi og'irlashmasin.
  */
 export default function EraBackdrop({ code }: { code: string | null }) {
-  const key = sceneFor(code).key;
+  const key = sceneKeyFor(code);
 
   /* Oldingi sahna `prev` da qoladi, yangisi `cur`. Kod render vaqtida
      almashtiriladi (React'ning «oldingi renderdan ma'lumot saqlash» usuli),
@@ -45,14 +46,13 @@ export default function EraBackdrop({ code }: { code: string | null }) {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     >
       {layers.map((k, i) => {
-        const { Scene } = sceneFor(k);
         const entering = i === layers.length - 1 && layers.length > 1;
         return (
           <div
             key={k}
             className={`tt-era-drift absolute inset-0 ${entering ? "tt-era-in" : ""}`}
           >
-            <Scene id={`era-${k}`} />
+            <EraSceneLazy code={k} id={`era-${k}`} />
           </div>
         );
       })}

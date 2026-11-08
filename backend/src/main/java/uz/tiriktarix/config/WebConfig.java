@@ -20,6 +20,12 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(properties.cors().allowedOrigins().split(","))
                 // PATCH ham kerak: avatar sozlamalari va panelning qisman
                 // yangilanishlari shu usul bilan yuboriladi.
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                // Mijoz faqat shu ikki sarlavhani yuboradi (api.ts jsonHeaders): ro'yxat aniq
+                // berilsa preflight javobi ham aniq va keshlanadi.
+                .allowedHeaders("Content-Type", "Authorization")
+                // Preflight bir soatga keshlanadi — kuchsiz tarmoqda har GET oldidan
+                // OPTIONS yurmaydi (B44).
+                .maxAge(3600);
     }
 }

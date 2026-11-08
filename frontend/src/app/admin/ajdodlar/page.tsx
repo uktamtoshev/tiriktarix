@@ -4,10 +4,32 @@ import CrudPage, { CrudConfig } from "@/components/admin/CrudPage";
 import { useEraHeroRefs } from "@/components/admin/useRefs";
 import { Spinner, VerifiedPill } from "@/components/admin/ui";
 import { formatYear } from "@/lib/admin";
+import { useT } from "@/lib/lang";
+
+/** Ruscha tarjimai hol maydonlari yorlig'i (V348) — sayt tiliga qarab. */
+const RU_FIELDS = {
+  uz: {
+    name: "Ism (ru)",
+    title: "Unvon (ru)",
+    shortBio: "Qisqa tarjimai hol (ru)",
+    caption: "Rasm izohi (ru)",
+    bio: "Tarjimai hol (ru)",
+    summary: "Qisqacha ma'lumot (ru, JSON)",
+  },
+  ru: {
+    name: "Имя (ru)",
+    title: "Титул (ru)",
+    shortBio: "Краткая биография (ru)",
+    caption: "Подпись к изображению (ru)",
+    bio: "Биография (ru)",
+    summary: "Краткая справка (ru, JSON)",
+  },
+};
 
 /** Ajdodlar — qahramonlar katalogi va ularning tarjimai hollari. */
 export default function AdminHeroesPage() {
   const { eraOptions, eraName, ready } = useEraHeroRefs();
+  const ruFields = useT(RU_FIELDS);
 
   if (!ready) return <Spinner />;
 
@@ -20,6 +42,9 @@ export default function AdminHeroesPage() {
       { name: "slug", label: "Slug", required: true, hint: "amir-temur" },
       { name: "nameUz", label: "Имя", required: true },
       { name: "titleUz", label: "Титул", inTable: false },
+      // Ruscha maydonlar formada bo'lmasa, har saqlashda server ularni tozalab yuborardi
+      { name: "nameRu", label: ruFields.name, inTable: false, hint: "Пусто — показывается узбекский вариант" },
+      { name: "titleRu", label: ruFields.title, inTable: false },
       {
         name: "eraId",
         label: "Эпоха",
@@ -77,6 +102,7 @@ export default function AdminHeroesPage() {
       { name: "portraitEmoji", label: "Эмодзи", inTable: false },
       { name: "greetingUz", label: "Приветствие", type: "textarea", rows: 2, inTable: false },
       { name: "bioUz", label: "Краткая биография", type: "textarea", rows: 3, inTable: false },
+      { name: "bioRu", label: ruFields.shortBio, type: "textarea", rows: 3, inTable: false },
       {
         name: "onTopicKeywords",
         label: "Ключевые слова темы",
@@ -111,6 +137,7 @@ export default function AdminHeroesPage() {
         hint: "У средневекового предка не может быть «фотографии» — интерфейс говорит об этом прямо",
       },
       { name: "portraitCaptionUz", label: "Подпись к изображению", inTable: false },
+      { name: "portraitCaptionRu", label: ruFields.caption, inTable: false },
       { name: "portraitSource", label: "Источник изображения", inTable: false },
       {
         name: "summaryUz",
@@ -127,6 +154,22 @@ export default function AdminHeroesPage() {
         rows: 12,
         inTable: false,
         hint: "Блоки «## заголовок», [n] — ссылка на источник",
+      },
+      {
+        name: "biographyRu",
+        label: ruFields.bio,
+        type: "textarea",
+        rows: 12,
+        inTable: false,
+        hint: "Русский текст. Пусто — показывается узбекский. Та же структура: «## заголовок», [n]",
+      },
+      {
+        name: "summaryRu",
+        label: ruFields.summary,
+        type: "textarea",
+        rows: 6,
+        inTable: false,
+        hint: 'Тот же формат, что у справки выше: {"rows":[{"label":"…","value":"…"}],"source":"…"}',
       },
       {
         name: "biographySources",

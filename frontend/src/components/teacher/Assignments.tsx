@@ -13,6 +13,7 @@ import { buildRows, DEFAULT_THRESHOLDS, PupilScore } from "@/lib/grades";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, Table } from "@/components/admin/ui";
 import GradeTable from "@/components/teacher/GradeTable";
 import AnswerGrid from "@/components/teacher/AnswerGrid";
+import GuestResults from "@/components/teacher/GuestResults";
 
 const KINDS: AssignmentKind[] = ["QUIZ_ERA", "QUIZ_HERO", "FILM", "HERO_TALK", "CARDS"];
 const DEFAULT_DAYS = 7;
@@ -207,10 +208,12 @@ const hasScore = (k: AssignmentKind) => k === "QUIZ_ERA" || k === "QUIZ_HERO" ||
  * Bajarilgani saytdagi natijalardan o'zi hisoblanadi — o'qituvchi "tekshirmaydi".
  */
 export default function Assignments({
-  classroomId, pupils, initialOpenId = null,
+  classroomId, pupils, initialOpenId = null, prefill = null,
 }: {
   classroomId: number | string;
   pupils: ClassPupil[];
+  /** B64: «Topshiriq qilib bering» — mastyor shu mavzu va muddat bilan (kun) ochiladi. */
+  prefill?: { scope: string; days: number } | null;
   /** B57: sahifa ochilishi bilan shu topshiriq tafsiloti ko'rsatiladi (savollardan yaratilgandan keyin). */
   initialOpenId?: number | null;
 }) {
@@ -221,7 +224,7 @@ export default function Assignments({
   const [list, setList] = useState<AssignmentView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [wizard, setWizard] = useState(false);
+  const [wizard, setWizard] = useState(prefill !== null);
   const [openId, setOpenId] = useState<number | null>(initialOpenId);
 
   const load = useCallback(() => {
@@ -247,6 +250,7 @@ export default function Assignments({
     return (
       <Detail
         id={openId}
+        pupils={pupils}
         onBack={() => {
           setOpenId(null);
           load();
@@ -266,7 +270,7 @@ export default function Assignments({
       {error && <Notice>{error}</Notice>}
 
       {wizard ? (
-        <Wizard classroomId={classroomId} pupils={pupils} onCancel={() => setWizard(false)} onCreated={afterCreate} />
+        <Wizard classroomId={classroomId} pupils={pupils} prefill={prefill} onCancel={() => setWizard(false)} onCreated={afterCreate} />
       ) : (
         <AdminCard
           title={t.title}
@@ -326,10 +330,11 @@ export default function Assignments({
 // ============================ Mastyor ============================
 
 function Wizard({
-  classroomId, pupils, onCancel, onCreated,
+  classroomId, pupils, prefill = null, onCancel, onCreated,
 }: {
   classroomId: number | string;
   pupils: ClassPupil[];
+  prefill?: { scope: string; days: number } | null;
   onCancel: () => void;
   onCreated: () => void;
 }) {
@@ -338,18 +343,20 @@ function Wizard({
   const { lang } = useLang();
 
   const [step, setStep] = useState(0);
-  const [kind, setKind] = useState<AssignmentKind>("QUIZ_ERA");
-  const [scope, setScope] = useState("");
+  const [kind, setKind] = useState<AssignmentKind>(() =>
+    prefill?.scope.startsWith("hero:") ? "QUIZ_HERO" : prefill?.scope.startsWith("film:") ? "FILM" : "QUIZ_ERA",
+  );
+  const [scope, setScope] = useState(prefill?.scope ?? "");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [whole, setWhole] = useState(true);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [day, setDay] = useState(() => {
     const d = new Date();
-    d.setDate(d.getDate() + DEFAULT_DAYS);
+    d.setDate(d.getDate() + (prefill?.days ?? DEFAULT_DAYS));
     return dateInputValue(d);
   });
-  const [minScore, setMinScore] = useState<string>(String(DEFAULT_MIN_SCORE));
+  const [minScore, setMinScore] = useState<string>(prefill?.scope.startsWith("film:") ? "" : String(DEFAULT_MIN_SCORE));
   const [attempts, setAttempts] = useState("");
   /** null — o'qituvchi sarlavhaga tegmagan: mavzu nomi ko'rinadi va serverga yuborilmaydi (ruscha ham avtomatik). */
   const [titleEdited, setTitleEdited] = useState<string | null>(null);
@@ -613,7 +620,15 @@ function Wizard({
 /** Jadval tartibi: avval bajarmaganlar, so'ng past natija, so'ng bajarganlar; ichida ism bo'yicha. */
 const ORDER: Record<GridRow["status"], number> = { NOT_STARTED: 0, DONE: 1, DONE_THRESHOLD: 2 };
 
-function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNotice: (message: string) => void }) {
+function Detail({
+  id, pupils, onBack, onNotice,
+}: {
+  id: number;
+  /** Sinf ro'yxati — mehmon natijasini bolaga bog'lash uchun (B77). */
+  pupils: ClassPupil[];
+  onBack: () => void;
+  onNotice: (message: string) => void;
+}) {
   const t = useT(TXT);
   const kindLabel = useT(ASSIGNMENT_KIND_LABEL);
   const { lang } = useLang();
@@ -756,6 +771,9 @@ function Detail({ id, onBack, onNotice }: { id: number; onBack: () => void; onNo
               </Table>
             )}
           </AdminCard>
+
+          {/* Kirishsiz havola (B77): kod, nusxalash va havola orqali yechgan mehmonlar */}
+          <GuestResults assignment={a} pupils={pupils} onAttached={load} />
 
           {/* Suhbat va kartalar topshirig'ida foiz yo'q: jurnal jadvali bo'sh baholar bilan chiqmasin */}
           {rows.length > 0 && a.kind !== "HERO_TALK" && a.kind !== "CARDS" && (

@@ -5,9 +5,11 @@
 // /api/auth/login orqali, lekin rol TEACHER yoki ADMIN bo'lmasa — qabul
 // qilinmaydi: bu platforma bolalar uchun emas.
 
-import { API_URL, AssignmentKind, AssignmentStatus, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, logout, PupilTopicScore, QuestionStat, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
+import { API_URL, AssignmentKind, AssignmentStatus, AuthResponse, ClassPupil, ClassReport, getRole, getToken, HeroTalk, jsonHeaders, logout, PupilTopicScore, QuestionStat, Role, TEACHER_NAME_KEY, TEACHER_TOKEN_KEY, TeacherClass, TopicStat, WeekActivity } from "@/lib/api";
 import { currentLang, Lang, Texts } from "@/lib/lang";
 import { suggestUsername } from "@/lib/username";
+import { gameHref, type GameKind } from "@/lib/games";
+import { printHref } from "@/lib/print";
 
 const TOKEN_KEY = TEACHER_TOKEN_KEY;
 const NAME_KEY = TEACHER_NAME_KEY;
@@ -94,11 +96,8 @@ export async function teacherApi<T>(path: string, init?: RequestInit): Promise<T
   const token = getTeacherToken();
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
+    // Content-Type faqat tana bo'lganda (api.ts jsonHeaders): GET lar preflight'siz ketadi
+    headers: jsonHeaders(init, token ? { Authorization: `Bearer ${token}` } : undefined),
   });
   if (!res.ok) {
     let message = currentLang() === "ru" ? `Ошибка: ${res.status}` : `Xato: ${res.status}`;
@@ -523,6 +522,8 @@ export type AssignmentView = {
   doneWithThreshold: number;
   notStarted: number;
   total: number;
+  /** Kirishsiz qisqa havola kodi (B77), masalan K7P3; eski serverda yo'q. */
+  guestCode?: string | null;
 };
 
 export type GridRow = {
@@ -570,6 +571,67 @@ export const extendAssignment = (assignmentId: number, dueAt: string) =>
 
 export const closeAssignment = (assignmentId: number) =>
   teacherApi<void>(`/api/teacher/assignments/${assignmentId}/close`, { method: "POST" });
+
+// ===================== Kirishsiz havola (B77) =====================
+
+/** Havola orqali yechgan mehmon (server: `GuestAssignmentService.GuestRow`). */
+export type GuestResult = {
+  id: number;
+  displayName: string;
+  score: number;
+  total: number;
+  xpEarned: number;
+  at: string;
+  /** Ro'yxatdagi bolaga bog'langan bo'lsa — uning profil id si. */
+  attachedProfileId: number | null;
+  attachedName: string | null;
+};
+
+export type AttachResult = { attachedProfileId: number; counted: boolean };
+
+/** Ommaviy domen; mahalliy ishlab chiqishda sahifaning o'z manzili olinadi. */
+export const PUBLIC_ORIGIN = "https://tiriktarix.uz";
+
+/** Mahalliy tarmoq nomi (localhost, 127.0.0.1, *.localhost) — havola o'sha manzilda ochiladi. */
+function isLocalHost(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kirishsiz havola: ishlab chiqarishda `https://tiriktarix.uz/v/K7P3`, mahalliy
+ * serverda (`localhost`) — `${origin}/v/K7P3`, shunda o'qituvchi havolani sinab ko'ra oladi.
+ */
+export function guestUrl(code: string, origin?: string): string {
+  const here = origin ?? (typeof window === "undefined" ? "" : window.location.origin);
+  const base = here && isLocalHost(here) ? here : PUBLIC_ORIGIN;
+  return `${base}/v/${encodeURIComponent(code)}`;
+}
+
+/** Havola orqali yechish mumkin bo'lgan turlar (suhbat va kartalar — yo'q). */
+export const isGuestSolvable = (kind: AssignmentKind): boolean => kind !== "HERO_TALK" && kind !== "CARDS";
+
+/** Mehmon ismi qoidasi (server bilan bir xil): 2–40 belgi, harf bilan, @ va faqat raqam yo'q. */
+const GUEST_NAME = /^[\p{L}\p{N}][\p{L}\p{N}'’‘ʻʼ`\- ]{1,39}$/u;
+
+export function guestNameOk(raw: string): boolean {
+  const name = raw.trim().replace(/\s+/g, " ");
+  return GUEST_NAME.test(name) && /\p{L}/u.test(name);
+}
+
+export const fetchGuestResults = (assignmentId: number) =>
+  teacherApi<GuestResult[]>(`/api/teacher/assignments/${assignmentId}/guests`);
+
+/** Mehmon natijasini ro'yxatdagi bolaga bog'lash; boshqa sinf bolasi — 404, allaqachon bog'langan — 409. */
+export const attachGuestResult = (assignmentId: number, guestId: number, profileId: number) =>
+  teacherApi<AttachResult>(`/api/teacher/assignments/${assignmentId}/guests/${guestId}/attach`, {
+    method: "POST",
+    body: JSON.stringify({ profileId }),
+  });
 
 /** Panelning «Diqqat talab» qatori uchun ochiq topshiriqning qisqa ko'rinishi (B55). */
 export type AssignmentSummary = {
@@ -964,3 +1026,165 @@ export const changeTeacherPassword = (currentPassword: string, newPassword: stri
     method: "POST",
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+
+// ===================== «Bugungi dars» (B64) =====================
+
+/** Dars to'plamidagi savol — o'qituvchi DTO'si: to'g'ri javob indeksi va izoh bilan. */
+export type KitQuestion = {
+  id: number;
+  questionUz: string;
+  questionRu: string | null;
+  options: string[];
+  optionsRu: string[] | null;
+  correctIndex: number;
+  explanationUz: string | null;
+  explanationRu: string | null;
+  heroSlug: string | null;
+  heroNameUz: string | null;
+  heroNameRu: string | null;
+};
+export type KitHero = {
+  slug: string;
+  nameUz: string;
+  nameRu: string | null;
+  titleUz: string | null;
+  titleRu: string | null;
+  portraitUrl: string | null;
+  questionCount: number;
+};
+export type KitFilm = { id: number; titleUz: string; titleRu: string | null; durationMinutes: number | null; posterEmoji: string | null };
+export type ChatPrompt = { heroSlug: string; heroNameUz: string; heroNameRu: string | null; questionUz: string; questionRu: string | null };
+export type KitEvent = { id: number; titleUz: string; titleRu: string | null; yearFrom: number };
+export type LessonKit = {
+  eraCode: string;
+  eraNameUz: string;
+  eraNameRu: string | null;
+  grades: number[];
+  questions: KitQuestion[];
+  heroes: KitHero[];
+  film: KitFilm | null;
+  filmQuestions: KitQuestion[];
+  chatPrompts: ChatPrompt[];
+  events: KitEvent[];
+  games: string[];
+};
+export type KitHeroHit = KitHero & { eraCode: string };
+export type CurriculumRow = { grade: number; quarter: number; eras: string[] };
+
+export const GRADES = [7, 8, 9] as const;
+export type Grade = (typeof GRADES)[number];
+
+/** Server jadvali (era/Curriculum.java) nusxasi: tarmoq yiqilsa ham panel bo'sh qolmasin. METODIST TEKSHIRADI. */
+export const FALLBACK_CURRICULUM: CurriculumRow[] = [
+  { grade: 7, quarter: 1, eras: ["qadimgi", "antik"] },
+  { grade: 7, quarter: 2, eras: ["arab"] },
+  { grade: 7, quarter: 3, eras: ["xorazmshohlar"] },
+  { grade: 7, quarter: 4, eras: ["temuriylar"] },
+  { grade: 8, quarter: 1, eras: ["xonliklar"] },
+  { grade: 8, quarter: 2, eras: ["xonliklar"] },
+  { grade: 8, quarter: 3, eras: ["jadidlar"] },
+  { grade: 8, quarter: 4, eras: ["jadidlar"] },
+  { grade: 9, quarter: 1, eras: ["jadidlar", "xx-asr"] },
+  { grade: 9, quarter: 2, eras: ["xx-asr"] },
+  { grade: 9, quarter: 3, eras: ["xx-asr"] },
+  { grade: 9, quarter: 4, eras: ["mustaqillik"] },
+];
+
+/** Javob jadval shaklidami (tarmoq/mock xatosidan himoya). */
+export function isCurriculum(v: unknown): v is CurriculumRow[] {
+  return (
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.every((r) => r && typeof r.grade === "number" && typeof r.quarter === "number" && Array.isArray(r.eras))
+  );
+}
+
+/** Sinfdagi davr kodlari: takrorsiz, choraklar tartibida. */
+export function erasForGrade(rows: CurriculumRow[], grade: number): string[] {
+  const out: string[] = [];
+  for (const r of [...rows].sort((a, b) => a.quarter - b.quarter)) {
+    if (r.grade !== grade) continue;
+    for (const e of r.eras) if (!out.includes(e)) out.push(e);
+  }
+  return out;
+}
+
+/** Davr qaysi sinf/chorakda o'tiladi — birinchi uchragan joy (kartadagi «7-sinf · 4-chorak»). */
+export function eraPlacement(rows: CurriculumRow[], eraCode: string, grade?: number | null): { grade: number; quarter: number } | null {
+  const hits = rows
+    .filter((r) => r.eras.includes(eraCode) && (grade == null || r.grade === grade))
+    .sort((a, b) => a.grade - b.grade || a.quarter - b.quarter);
+  return hits.length ? { grade: hits[0].grade, quarter: hits[0].quarter } : null;
+}
+
+/** Tanlangan sinf bo'yicha davrlar (grade=null — hammasi, Hammasi ro'yxati o'zgarishsiz). */
+export function filterErasByGrade<T extends { code: string }>(eras: T[], rows: CurriculumRow[], grade: number | null): T[] {
+  if (grade == null) return eras;
+  const codes = erasForGrade(rows, grade);
+  return codes.map((c) => eras.find((e) => e.code === c)).filter((e): e is T => !!e);
+}
+
+/** Topshiriq muddati standarti (kun). */
+export const KIT_DUE_DAYS = 7;
+
+/**
+ * «Bugungi dars» havolalari — hammasi shu yerda, yo'llar o'zgarsa bitta joyda tuzatiladi.
+ * Sinf jangi: /oqituvchi/jang (mavzu query'si sahifa tomonidan hali o'qilmaydi).
+ * Topshiriq: sinf sahifasining «Topshiriqlar» yorlig'i, mavzu va muddat query bilan.
+ */
+export function kitLinks(eraCode: string) {
+  const scope = `era:${eraCode}`;
+  return {
+    sinfJangi: `/oqituvchi/jang?scope=${encodeURIComponent(scope)}`,
+    games: (kind: GameKind) => gameHref(kind, eraCode, { projector: true }),
+    print: printHref(scope, "packet"),
+    assign: (classId?: number | string | null) => assignHref(classId, scope),
+    film: (id: number) => `/filmlar?film=${id}`,
+    hero: (slug: string) => `/qahramonlar/${slug}`,
+    lesson: `/oqituvchi/dars/${eraCode}`,
+  };
+}
+
+/** Sinf sahifasidagi topshiriq yaratish: mavzu va muddat oldindan to'ldiriladi. Sinf noma'lum — sinflar ro'yxati. */
+export function assignHref(classId: number | string | null | undefined, scope: string, days: number = KIT_DUE_DAYS): string {
+  if (classId == null || classId === "") return "/oqituvchi";
+  return `/oqituvchi/sinf/${classId}?scope=${encodeURIComponent(scope)}&due=${days}#topshiriqlar`;
+}
+
+/** «scope=era:x&due=7» query'ini o'qiydi; noto'g'ri bo'lsa null. */
+export function parseAssignPrefill(search: string): { scope: string; days: number } | null {
+  const q = new URLSearchParams(search);
+  const scope = q.get("scope");
+  if (!scope || !/^(era|hero|film):.+/.test(scope)) return null;
+  const due = Number(q.get("due"));
+  const days = Number.isInteger(due) && due >= 1 && due <= 60 ? due : KIT_DUE_DAYS;
+  return { scope, days };
+}
+
+const kitHeroName = (q: Pick<KitQuestion, "heroNameUz" | "heroNameRu">, lang: Lang) =>
+  q.heroNameUz ? inLang(q.heroNameRu, q.heroNameUz, lang) : null;
+export { kitHeroName };
+
+/** Savol matni va variantlari tilga mos (ruscha yo'q bo'lsa — o'zbekcha). */
+export function kitQuestionView(q: KitQuestion, lang: Lang): { text: string; options: string[]; explanation: string | null } {
+  const ruOk = lang === "ru" && !!q.questionRu && !!q.optionsRu && q.optionsRu.length === q.options.length;
+  return {
+    text: ruOk ? (q.questionRu as string) : q.questionUz,
+    options: ruOk ? (q.optionsRu as string[]) : q.options,
+    explanation: lang === "ru" && q.explanationRu ? q.explanationRu : q.explanationUz,
+  };
+}
+
+/** Messenjerga yopishtirish uchun oddiy matn: savollar, A) B) C) variantlar, to'g'risi «✓» bilan. */
+export function kitQuestionsText(questions: KitQuestion[], lang: Lang, title?: string): string {
+  const letters = "ABCDEFGH";
+  const lines: string[] = [];
+  if (title) lines.push(title, "");
+  questions.forEach((q, i) => {
+    const v = kitQuestionView(q, lang);
+    lines.push(`${i + 1}. ${v.text}`);
+    v.options.forEach((o, j) => lines.push(`   ${letters[j] ?? j + 1}) ${o}${j === q.correctIndex ? " ✓" : ""}`));
+    lines.push("");
+  });
+  return lines.join("\n").trimEnd();
+}

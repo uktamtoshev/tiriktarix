@@ -1,0 +1,22 @@
+{
+  "name": "Tirik tarix — Ajdodlar bilan gaplash",
+  "short_name": "Tirik tarix",
+  "description": "O'zbekiston tarixi: ajdodlar bilan suhbat, sinovlar, o'yinlar",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0d13",
+  "theme_color": "#c8a247",
+  "lang": "uz",
+  "icons": [
+    { "src": "/logo/tirik-tarix-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/logo/tirik-tarix-emblem-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/logo/tirik-tarix-icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Sinovlar", "url": "/testlar" },
+    { "name": "Ajdodlar", "url": "/qahramonlar" }
+  ]
+}

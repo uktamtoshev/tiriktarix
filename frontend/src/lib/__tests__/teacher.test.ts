@@ -3,6 +3,8 @@ import type { ClassPupil } from "@/lib/api";
 import { logout, saveSession } from "@/lib/api";
 import { adoptSiteSession, AWARD_SKILLS, AWARD_TEXT_MAX, classAverage, csvCell, errorText, getTeacherToken, isIdle, loginCardText, notTeacherMessage, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
 
+import { assignHref, erasForGrade as kitErasForGrade, eraPlacement, FALLBACK_CURRICULUM, filterErasByGrade, kitLinks, kitQuestionsText, parseAssignPrefill, type KitQuestion } from "@/lib/teacher";
+
 const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
 
 /**
@@ -332,5 +334,86 @@ describe("errorText", () => {
     expect(errorText(err, "Не удалось", "ru")).toBe("Не удалось");
     expect(errorText(new Error(""), "Xato", "uz")).toBe("Xato");
     expect(errorText("nimadir", "Xato", "uz")).toBe("Xato");
+  });
+});
+
+describe("«Bugungi dars» (B64): sinf bo'yicha davrlar", () => {
+  it("erasForGrade sinfni filtrlaydi, takrorsiz va choraklar tartibida", () => {
+    expect(kitErasForGrade(FALLBACK_CURRICULUM, 7)).toEqual(["qadimgi", "antik", "arab", "xorazmshohlar", "temuriylar"]);
+    expect(kitErasForGrade(FALLBACK_CURRICULUM, 8)).toEqual(["xonliklar", "jadidlar"]);
+    expect(kitErasForGrade(FALLBACK_CURRICULUM, 9)).toEqual(["jadidlar", "xx-asr", "mustaqillik"]);
+    expect(kitErasForGrade(FALLBACK_CURRICULUM, 5)).toEqual([]);
+  });
+
+  it("choraklar aralash kelsa ham tartib chorak bo'yicha", () => {
+    const rows = [
+      { grade: 7, quarter: 3, eras: ["c"] },
+      { grade: 7, quarter: 1, eras: ["a", "b"] },
+      { grade: 7, quarter: 2, eras: ["b"] },
+    ];
+    expect(kitErasForGrade(rows, 7)).toEqual(["a", "b", "c"]);
+  });
+
+  it("filterErasByGrade: null — hammasi; sinf — faqat shu sinfning davrlari shu tartibda", () => {
+    const eras = [{ code: "temuriylar" }, { code: "arab" }, { code: "jadidlar" }];
+    expect(filterErasByGrade(eras, FALLBACK_CURRICULUM, null)).toHaveLength(3);
+    expect(filterErasByGrade(eras, FALLBACK_CURRICULUM, 7).map((e) => e.code)).toEqual(["arab", "temuriylar"]);
+  });
+
+  it("eraPlacement: birinchi sinf/chorak", () => {
+    expect(eraPlacement(FALLBACK_CURRICULUM, "temuriylar")).toEqual({ grade: 7, quarter: 4 });
+    expect(eraPlacement(FALLBACK_CURRICULUM, "jadidlar", 9)).toEqual({ grade: 9, quarter: 1 });
+    expect(eraPlacement(FALLBACK_CURRICULUM, "yoq")).toBeNull();
+  });
+});
+
+describe("«Bugungi dars» (B64): havolalar", () => {
+  it("o'yin havolasi kind, era va projector=1 ni o'z ichiga oladi", () => {
+    const href = kitLinks("temuriylar").games("juftlash");
+    expect(href).toContain("kind=juftlash");
+    expect(href).toContain("era=temuriylar");
+    expect(href).toContain("projector=1");
+  });
+
+  it("topshiriq havolasi mavzu va due=7 ni olib yuradi", () => {
+    const href = kitLinks("temuriylar").assign(5);
+    expect(href).toContain("/oqituvchi/sinf/5");
+    expect(href).toContain("scope=era%3Atemuriylar");
+    expect(href).toContain("due=7");
+    expect(kitLinks("temuriylar").assign()).toBe("/oqituvchi");
+  });
+
+  it("hisobotdagi mavzu uchun havola", () => {
+    expect(assignHref(3, "hero:amir-temur")).toContain("scope=hero%3Aamir-temur&due=7");
+  });
+
+  it("parseAssignPrefill: faqat era/hero/film va to'g'ri muddat", () => {
+    expect(parseAssignPrefill("?scope=era%3Atemuriylar&due=7")).toEqual({ scope: "era:temuriylar", days: 7 });
+    expect(parseAssignPrefill("?scope=film:3&due=900")).toEqual({ scope: "film:3", days: 7 });
+    expect(parseAssignPrefill("?scope=lesson:x:1")).toBeNull();
+    expect(parseAssignPrefill("")).toBeNull();
+  });
+
+  it("chop, film, ajdod va jang havolalari", () => {
+    const l = kitLinks("temuriylar");
+    expect(l.print).toContain("/oqituvchi/chop/");
+    expect(l.film(9)).toBe("/filmlar?film=9");
+    expect(l.hero("amir-temur")).toBe("/qahramonlar/amir-temur");
+    expect(l.sinfJangi).toContain("/oqituvchi/jang");
+  });
+});
+
+describe("«Bugungi dars» (B64): savollar matni", () => {
+  const q: KitQuestion = {
+    id: 1, questionUz: "Savol?", questionRu: "Вопрос?", options: ["a", "b", "c"], optionsRu: ["а", "б", "в"],
+    correctIndex: 1, explanationUz: null, explanationRu: null, heroSlug: null, heroNameUz: null, heroNameRu: null,
+  };
+  it("to'g'ri javob ✓ bilan belgilanadi, til almashadi", () => {
+    const uz = kitQuestionsText([q], "uz", "Sarlavha");
+    expect(uz).toContain("Sarlavha");
+    expect(uz).toContain("1. Savol?");
+    expect(uz).toContain("B) b ✓");
+    expect(uz).not.toContain("A) a ✓");
+    expect(kitQuestionsText([q], "ru")).toContain("B) б ✓");
   });
 });

@@ -279,6 +279,29 @@ summary:focus-visible,
   filter: drop-shadow(0 0 40px rgba(200, 162, 71, 0.35));
 }
 
+/* Qisqa variant — o'rtacha Android (lib/lite.tsx, resolveMotion = "short"): 320 ms */
+@keyframes tt-page-spin-veil-short-kf {
+  0% { background: rgba(5, 7, 11, 0); }
+  35% { background: rgba(5, 7, 11, 0.96); }
+  65% { background: rgba(5, 7, 11, 0.96); }
+  100% { background: rgba(5, 7, 11, 0); }
+}
+.tt-page-spin-short {
+  animation: tt-page-spin-veil-short-kf 320ms var(--tt-ease) both;
+}
+
+@keyframes tt-page-spin-glyph-short-kf {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0deg) scale(0.7); }
+  35% { opacity: 0.9; transform: translate(-50%, -50%) rotate(90deg) scale(1); }
+  65% { opacity: 0.9; transform: translate(-50%, -50%) rotate(150deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(220deg) scale(0.8); }
+}
+.tt-page-spin-short .tt-page-spin-glyph {
+  animation: tt-page-spin-glyph-short-kf 320ms var(--tt-ease) both;
+  /* soya qimmat — qisqa variantda yengilroq */
+  filter: none;
+}
+
 @keyframes tt-spin-slow {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -365,6 +388,31 @@ summary:focus-visible,
   100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 .tt-seal-stamp { animation: tt-seal-stamp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both; }
+
+/* «Birinchi sandiq» (B34, components/onboarding/FirstChest.tsx): qopqoq 600 ms da ochiladi.
+   Engil rejimda va harakat qisqartirilganda animatsiyasiz — qopqoq darhol ochiq turadi. */
+@keyframes tt-chest-open {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-58deg); }
+}
+@keyframes tt-chest-glow {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+.tt-chest-lid {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: tt-chest-open 600ms cubic-bezier(0.34, 1.3, 0.64, 1) 250ms both;
+}
+.tt-chest-glow { animation: tt-chest-glow 600ms ease-out 450ms both; }
+html[data-lite] .tt-chest-lid,
+html[data-lite] .tt-chest-glow { animation: none !important; }
+html[data-lite] .tt-chest-lid { transform: rotate(-58deg); }
+@media (prefers-reduced-motion: reduce) {
+  .tt-chest-lid,
+  .tt-chest-glow { animation: none; }
+  .tt-chest-lid { transform: rotate(-58deg); }
+}
 
 .mascot-pop {
   animation: mascot-pop 0.65s cubic-bezier(0.34, 1.2, 0.64, 1) both;
@@ -545,6 +593,12 @@ summary:focus-visible,
 
 .tt-vault-spin {
   animation: tt-vault-spin-kf 0.9s cubic-bezier(0.32, 0.05, 0.18, 1) both;
+  will-change: transform;
+}
+
+/* O'rtacha Android: o'sha harakat, lekin yarim vaqtda (Header.tsx, VAULT_SPIN_SHORT_MS) */
+.tt-vault-spin-short {
+  animation: tt-vault-spin-kf 0.45s cubic-bezier(0.32, 0.05, 0.18, 1) both;
   will-change: transform;
 }
 
@@ -828,6 +882,7 @@ html[data-lite] .mascot-tear,
 html[data-lite] .mascot-spark,
 html[data-lite] .tt-seal-stamp,
 html[data-lite] .typing-dot,
+html[data-lite] .tt-install-banner,
 html[data-lite] .animate-pulse {
   animation: none !important;
 }
@@ -1005,3 +1060,11 @@ html[data-lite] .tt-ember {
     display: none;
   }
 }
+
+/* ============================ O'yinlar: proyektor rejimi (B73) ============================
+   /oyinlar?projector=1 — sinf doskasi uchun: shrift 35% kattaroq, o'yin plitkalari baland.
+   rem ildiz (html) o'lchamiga bog'liq, shu sababli ildizni kattalashtiramiz: Tailwind text-*,
+   sarlavha va tugmalar birgalikda o'sadi (faqat .tt-projector ichidagi em emas). */
+html:has(.tt-projector) { font-size: 135%; }
+.tt-projector { font-size: 1rem; }
+.tt-projector .tt-game-tile { min-height: 5.5rem; }

@@ -88,7 +88,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-3 sm:gap-x-4 text-[11px] font-semibold uppercase tracking-[0.2em]">
-            <Link href="/oqituvchi" className={`${NAV_LINK} ${pathname === "/oqituvchi" ? "text-zar-bright" : "text-dust hover:text-marble"}`}>
+            <Link href="/oqituvchi" className={`${NAV_LINK} ${pathname === "/oqituvchi" || pathname.startsWith("/oqituvchi/dars") ? "text-zar-bright" : "text-dust hover:text-marble"}`}>
               {t.classes}
             </Link>
             <Link

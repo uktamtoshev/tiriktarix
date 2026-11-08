@@ -15,6 +15,7 @@ import {
 } from "@/lib/archetypes";
 import { fetchRegions, OTHER_DISTRICT, Region, districtsOf } from "@/lib/regions";
 import { isPersonName, suggestUsername, usernameProblem } from "@/lib/username";
+import { GRADE_OPTIONS, getGrade, setGrade } from "@/lib/grade";
 import { randomMascot } from "@/lib/mascots";
 import { afterSignInPath } from "@/lib/classInvite";
 import MascotPicker from "@/components/mascots/MascotPicker";
@@ -47,7 +48,7 @@ const TXT = {
         overline: "Второй шаг",
         title: "О себе",
         subtitle:
-          "Имя, фамилия, дата рождения и школа — чтобы учитель видел свой класс. Другие ученики этих данных не видят.",
+          "Заполни, если хочешь — чтобы учитель узнал тебя в классе. Можно и позже.",
         label: "Данные",
       },
       3: {
@@ -121,6 +122,9 @@ const TXT = {
     } as Record<string, string>,
     busy: "Подождите…",
     start: "Начинаем!",
+    skip: "Пропустить →",
+    gradeLabel: "Класс",
+    gradeUnit: (n: number) => `${n} класс`,
   },
   uz: {
     genders: { MALE: "O'g'il bola", FEMALE: "Qiz bola" } as Record<Gender, string>,
@@ -135,7 +139,7 @@ const TXT = {
         overline: "Ikkinchi qadam",
         title: "O'zing haqingda",
         subtitle:
-          "Ism, familiya, tug'ilgan sana va maktab — o'qituvching sinfini ko'rishi uchun. Bu ma'lumotlarni boshqa o'quvchilar ko'rmaydi.",
+          "Istasang to'ldir — o'qituvching sinfda seni tanishi uchun. Keyin ham mumkin.",
         label: "Ma'lumotlar",
       },
       3: {
@@ -209,6 +213,9 @@ const TXT = {
     } as Record<string, string>,
     busy: "Kutib turing…",
     start: "Boshlaymiz!",
+    skip: "O'tkazib yuborish →",
+    gradeLabel: "Sinf",
+    gradeUnit: (n: number) => `${n}-sinf`,
   },
   uk: {
     genders: { MALE: "Хлопчик", FEMALE: "Дівчинка" } as Record<Gender, string>,
@@ -223,7 +230,7 @@ const TXT = {
         overline: "Другий крок",
         title: "Про себе",
         subtitle:
-          "Ім'я, прізвище, дата народження і школа — щоб учитель бачив свій клас. Інші учні цих даних не бачать.",
+          "Заповни, якщо хочеш — щоб учитель впізнав тебе в класі. Можна й пізніше.",
         label: "Дані",
       },
       3: {
@@ -297,6 +304,9 @@ const TXT = {
     } as Record<string, string>,
     busy: "Зачекайте…",
     start: "Починаємо!",
+    skip: "Пропустити →",
+    gradeLabel: "Клас",
+    gradeUnit: (n: number) => `${n} клас`,
   },
 };
 
@@ -422,6 +432,13 @@ export default function RegisterPage() {
   const [teacher, setTeacher] = useState(false);
   const role: RegisterRole = teacher ? "teacher" : "pupil";
   const tt = useT(TEACHER_TXT);
+  // /boshlash dagi «Men o'qituvchiman» havolasi (?teacher=1) o'qituvchi yo'lini tayyor ochadi
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("teacher") === "1") setTeacher(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<Gender>("MALE");
@@ -457,6 +474,13 @@ export default function RegisterPage() {
     fetchArchetypes().then(setArchetypes);
   }, []);
   const [school, setSchool] = useState("");
+  /* Sinf (B34) — ixtiyoriy chip; «Boshlash» oqimida tanlangan bo'lsa shu yerda tayyor turadi.
+     Brauzer qiymati faqat effektda o'qiladi (serverda localStorage yo'q). */
+  const [grade, setGradeChoice] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setGradeChoice((g) => g ?? getGrade()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   /*
     Taxallus bandligi BIRINCHI qadamda tekshiriladi. Ilgari bandlik faqat
@@ -506,8 +530,11 @@ export default function RegisterPage() {
     qadamdan o'tib, beshinchi qadamda «Ism faqat harflardan iborat bo'lsin»
     xatosi bilan qaytardi — bola maskot tanlayotganda ism haqida eshitardi.
   */
-  const firstNameBad = firstName.trim().length >= 2 && !isPersonName(firstName);
-  const lastNameBad = lastName.trim().length >= 2 && !isPersonName(lastName);
+  /* O'quvchida (B34) ism ixtiyoriy, lekin yozilgan bo'lsa format serverdagi bilan bir xil
+     (bir belgi ham xato); o'qituvchida avvalgidek ikki belgidan tekshiriladi. */
+  const nameMin = teacher ? 2 : 1;
+  const firstNameBad = firstName.trim().length >= nameMin && !isPersonName(firstName);
+  const lastNameBad = lastName.trim().length >= nameMin && !isPersonName(lastName);
   const missing = [
     firstName.trim().length < 2 && "firstName",
     lastName.trim().length < 2 && "lastName",
@@ -520,13 +547,27 @@ export default function RegisterPage() {
     .map((key) => t.missingFields[key]);
   // Yosh chegarasi serverda ham tekshiriladi — bu yerda oldindan aytiladi
   const tooYoung = !teacher && age !== null && age < 5;
-  const canContinueDetails = missing.length === 0 && !tooYoung && !firstNameBad && !lastNameBad;
+  /* O'quvchida to'ldirilmagan maydon «Davom etish» ni to'smaydi (B34): faqat noto'g'ri format
+     va 5 yoshdan kichiklik. O'qituvchi arizasida hammasi avvalgidek majburiy. */
+  const canContinueDetails = (!teacher || missing.length === 0) && !tooYoung && !firstNameBad && !lastNameBad;
   const options = archetypesOf(archetypes, gender);
 
   /** Jins almashsa, tip ham yangi jinsning oddiy tipiga qaytadi. */
   function chooseGender(next: Gender) {
     setGender(next);
     setArchetype(defaultArchetype(next));
+  }
+
+  /** «O'tkazib yuborish» (B34): 2-qadam maydonlari tozalanadi (yarim yozilgani xato bermasin), sinf qoladi. */
+  function skipDetails() {
+    setFirstName("");
+    setLastName("");
+    setBirthDate("");
+    setRegion("");
+    setDistrict("");
+    setOtherDistrict("");
+    setSchool("");
+    setStep(3);
   }
 
   async function submit() {
@@ -553,12 +594,14 @@ export default function RegisterPage() {
                 gender,
                 archetype,
                 mascot,
-                firstName: firstName.trim(),
-                lastName: lastName.trim(),
-                birthDate,
-                region,
-                district: districtValue,
-                school: school.trim(),
+                // Bo'sh maydonlar yuborilmaydi (B34): server ularni keyin, sinfga qo'shilganda so'raydi
+                ...(firstName.trim() ? { firstName: firstName.trim() } : {}),
+                ...(lastName.trim() ? { lastName: lastName.trim() } : {}),
+                ...(birthDate ? { birthDate } : {}),
+                ...(region ? { region } : {}),
+                ...(districtValue ? { district: districtValue } : {}),
+                ...(school.trim() ? { school: school.trim() } : {}),
+                ...(grade ? { grade } : {}),
                 // Mehmon sifatida to'plagan XP yo'qolmasligi uchun
                 anonymousClientId: getClientId(),
               }
@@ -570,6 +613,8 @@ export default function RegisterPage() {
       }
       const auth = body as AuthResponse;
       saveSession(auth.token!, auth.clientId, auth.role, auth.teacherStatus);
+      // Sinf qurilmada ham eslab qolinadi: bosh sahifa va sinovlar shu sinf davrini birinchi qo'yadi
+      if (!teacher && grade) setGrade(grade);
       if (teacher) {
         // Ariza yuborildi: kinematik kirish bolalar uchun — o'qituvchi to'g'ri profilga
         // (u yerda ariza holati ko'rinadi), sinf taklifi esa unga taalluqli emas
@@ -754,6 +799,33 @@ export default function RegisterPage() {
                 />
               </Field>
             )}
+
+            {/* Sinf (B34): ixtiyoriy chip — bosh sahifada shu sinf davri birinchi bo'ladi */}
+            {!teacher && (
+              <div className="sm:col-span-2">
+                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+                  {t.gradeLabel}
+                </p>
+                <div role="group" aria-label={t.gradeLabel} className="mt-2 flex flex-wrap gap-2">
+                  {GRADE_OPTIONS.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={grade === g}
+                      aria-label={t.gradeUnit(g)}
+                      onClick={() => setGradeChoice(grade === g ? null : g)}
+                      className={`min-h-11 min-w-11 rounded-md border px-4 font-display text-base font-bold transition-colors ${
+                        grade === g
+                          ? "border-zar/80 bg-zar/15 text-zar-bright"
+                          : "border-zar/25 bg-steel/60 text-marble hover:border-zar/60"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <GroupTitle>{teacher ? tt.whereWork : t.whereStudy}</GroupTitle>
@@ -840,10 +912,15 @@ export default function RegisterPage() {
               {t.back}
             </button>
             <div className="flex flex-wrap items-center gap-4">
-              {missing.length > 0 && (
+              {teacher && missing.length > 0 && (
                 <p className="text-xs text-dust/80">
                   {t.missing} <span className="text-zar/90">{missing.join(", ")}</span>
                 </p>
+              )}
+              {!teacher && (
+                <Button variant="ghost" size="md" className="min-h-11" onClick={skipDetails}>
+                  {t.skip}
+                </Button>
               )}
               {isLastStep(role, 2) ? (
                 <Button

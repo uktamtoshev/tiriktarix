@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
-import { api, Era, fetchProgressSummary, Hero, HeroProgress, ProgressSummary } from "@/lib/api";
+import { fetchProgressSummary, Hero, HeroProgress, ProgressSummary } from "@/lib/api";
+import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
@@ -15,7 +16,7 @@ import { CornerFrame } from "@/components/ui/Ornament";
 import { Lang, useLang, useT } from "@/lib/lang";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
-import { COUNTRY_EMPTY, countryQuery, useCountry } from "@/lib/country";
+import { COUNTRY_EMPTY, useCountry } from "@/lib/country";
 import { heroCard, portraitCaption } from "@/lib/heroes.ru";
 import { eraName } from "@/lib/content.ru";
 
@@ -149,15 +150,13 @@ export default function HeroesPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
-  const [heroes, setHeroes] = useState<Hero[]>([]);
+  // Ajdodlar va davrlar umumiy keshdan (lib/catalog.tsx)
+  const { data: heroesData, error: heroesError, refresh: refreshHeroes } = useHeroes(country);
+  const heroes = heroesData ?? NO_HEROES;
   /* Yuklash holati: natija qaysi (mamlakat, urinish) uchun kelganini eslaydi —
      kalit o'zgarsa status o'zi «loading»ga qaytadi. Shu sabab «Hech kim topilmadi»
      javobdan oldin ko'rinmaydi. */
-  const [reloadKey, setReloadKey] = useState(0);
-  const loadKey = `${country}|${reloadKey}`;
-  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
-  const status: "loading" | "ready" | "error" =
-    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
+  const status: "loading" | "ready" | "error" = heroesData ? "ready" : heroesError ? "error" : "loading";
   /* Ajdod medalyonlaridagi nuqtalar. null — javob hali kelmagan yoki xato:
      u holda nuqtalar chizilmaydi, zal oldingidek ishlayveradi. */
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
@@ -167,7 +166,8 @@ export default function HeroesPage() {
   /* undefined — bola chipga hali tegmagan: filtr manzildagi davrdan olinadi.
      Chipni bosgach (null yoki id) uning tanlovi manzildan ustun turadi. */
   const [pickedEra, setPickedEra] = useState<number | null | undefined>(undefined);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Davrlar paneli yiqilsa ham zal ishlayveradi — filtrlar shunchaki chiqmaydi
+  const eras = useEras(country).data ?? NO_ERAS;
   const eraFilter: number | null =
     pickedEra !== undefined
       ? pickedEra
@@ -203,33 +203,6 @@ export default function HeroesPage() {
       live = false;
     };
   }, []);
-
-  useEffect(() => {
-    /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
-       kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
-       Shuning uchun javob faqat effekt hali tirik bo'lsa qo'llanadi. */
-    let live = true;
-    const keep =
-      <T,>(apply: (v: T) => void) =>
-      (v: T) => {
-        if (live) apply(v);
-      };
-    api<Hero[]>(`/api/heroes${countryQuery(country)}`)
-      .then(
-        keep((v: Hero[]) => {
-          setHeroes(v);
-          setOutcome({ key: loadKey, ok: true });
-        }),
-      )
-      .catch(keep((err: unknown) => setOutcome({ key: loadKey, ok: false, err })));
-    // Davrlar paneli yiqilsa ham zal ishlayveradi — filtrlar shunchaki chiqmaydi
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(keep(() => setEras([])));
-    return () => {
-      live = false;
-    };
-  }, [country, loadKey]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -307,7 +280,7 @@ export default function HeroesPage() {
       </div>
 
       {status === "error" && (
-        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
+        <OfflineNotice error={heroesError} onRetry={() => void refreshHeroes()} />
       )}
 
       {status === "loading" && <SkeletonCards />}

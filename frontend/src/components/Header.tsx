@@ -4,8 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { api, authApi, AvatarState, fetchTodo, getClientId, getRole, getToken, isTeacherApplicant, logout, Profile, Role } from "@/lib/api";
-import Character from "@/components/art/Character";
+import { fetchTodo, getClientId, getRole, getToken, isTeacherApplicant, logout, Role } from "@/lib/api";
+import { useAvatar, useProfile } from "@/lib/catalog";
+import { useMotionLevel } from "@/lib/lite";
+import { useOnline } from "@/lib/online";
+import { invalidate } from "@/lib/cache";
+import CharacterLazy from "@/components/art/CharacterLazy";
 import Logo from "@/components/ui/Logo";
 import NavSunburst from "@/components/ui/NavSunburst";
 import { isMenuTransition, sectionOf } from "@/lib/nav";
@@ -67,6 +71,8 @@ const TXT = {
     signUp: "Регистрация",
     openMenu: "Открыть меню",
     closeMenu: "Закрыть меню",
+    offline: "Без интернета",
+    offlineShort: "Офлайн",
   },
   uz: {
     tagline: "Jonli tarix",
@@ -101,6 +107,8 @@ const TXT = {
     signUp: "Ro'yxatdan o'tish",
     openMenu: "Menyuni ochish",
     closeMenu: "Menyuni yopish",
+    offline: "Internetsiz rejim",
+    offlineShort: "Oflayn",
   },
   uk: {
     tagline: "Жива історія",
@@ -135,6 +143,8 @@ const TXT = {
     signUp: "Реєстрація",
     openMenu: "Відкрити меню",
     closeMenu: "Закрити меню",
+    offline: "Без інтернету",
+    offlineShort: "Офлайн",
   },
 };
 
@@ -144,6 +154,8 @@ function isActive(href: string, pathname: string): boolean {
 
 /** Medalyon aylanish vaqti — globals.css dagi tt-vault-spin bilan bir xil. */
 const VAULT_SPIN_MS = 900;
+/** O'rtacha Android uchun qisqartirilgan aylanish — globals.css dagi tt-vault-spin-short bilan bir xil. */
+const VAULT_SPIN_SHORT_MS = 450;
 
 /** O'tish pardasining uzunligi — globals.css dagi tt-nav-* bilan bir xil. */
 const SUN_BURST_MS = 1700;
@@ -161,13 +173,23 @@ export default function Header() {
   const { lang } = useLang();
   const pathname = usePathname();
   const router = useRouter();
-  const [profileData, setProfile] = useState<Profile | null>(null);
+  // Profil va avatar umumiy keshdan (lib/catalog.tsx): sahifa almashganda qayta so'ralmaydi
+  const profileData = useProfile().data ?? null;
+  const avatar = useAvatar().data ?? null;
+  const motionLevel = useMotionLevel();
+  /** Internet bormi (B38): yo'q bo'lsa XP/seriya o'rniga «Internetsiz rejim» belgisi. */
+  const online = useOnline();
   /** O'qituvchilik arizasi bergan hisob (hali USER): bolalar mexanikasi yashiriladi. */
   const [applicant, setApplicant] = useState(false);
   const profile = applicant ? null : profileData;
+  /*
+    «Ro'yxatdan o'tish» (B34): XP si yo'q mehmon qisqa «Boshlash» oqimiga (birinchi g'alaba, keyin
+    taxallus va parol) boradi; XP to'plagan mehmon — odatiy to'liq shaklga. Profil hali kelmagan
+    bo'lsa ham odatiy shakl: noma'lum holatda bolani yo'ldan adashtirmaymiz.
+  */
+  const signUpHref = profile && profile.xp === 0 ? "/boshlash" : "/royxat";
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [avatar, setAvatar] = useState<AvatarState | null>(null);
   /** Hisobga kirganmi — «Chiqish» yoki «Ro'yxatdan o'tish» ko'rsatiladi. */
   const [signedIn, setSignedIn] = useState(false);
   /** Sessiya roli — TEACHER/ADMIN bo'lsa «O'qituvchi paneli» havolasi (B51). Faqat ko'rsatish uchun. */
@@ -182,6 +204,20 @@ export default function Header() {
   const [todoCount, setTodoCount] = useState(0);
   /** Qo'ng'iroqchadagi o'qilmaganlar: telefonda belgi bo'lmagani uchun burgerda nuqta ko'rsatiladi. */
   const [bellUnread, setBellUnread] = useState(0);
+
+  /*
+    Internet qaytganda profil qayta so'raladi (B38): oflayn paytda eskirgan XP/seriya
+    ekranda qolmasin. Birinchi chizilishda (hali oflayn bo'lmagan) kesh tegilmaydi.
+  */
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (!online) {
+      wasOffline.current = true;
+    } else if (wasOffline.current) {
+      wasOffline.current = false;
+      invalidate("profile:");
+    }
+  }, [online]);
 
   /** Ochilmagan o'qituvchi xatlari (B30): profil javobidan; kirmagan mehmonda yo'q. */
   const unseenAwards = signedIn ? (profile?.unseenAwards ?? 0) : 0;
@@ -200,12 +236,19 @@ export default function Header() {
   */
   const section = sectionOf(pathname);
   const prevSection = useRef<string | null>(null);
+  // Effekt faqat bo'lim o'zgarganda ishlaydi — daraja uchun ref (bog'liqlikka qo'shilmasin)
+  const motionLevelRef = useRef(motionLevel);
+  useEffect(() => {
+    motionLevelRef.current = motionLevel;
+  }, [motionLevel]);
 
   useEffect(() => {
     const from = prevSection.current;
     prevSection.current = section;
     if (!isMenuTransition(from, section)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // «Quyosh pardasi» faqat to'liq harakat darajasida (sust va o'rtacha qurilmada yo'q)
+    if (motionLevelRef.current !== "full") return;
     // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
     const start = window.setTimeout(() => setNavBurst(true), 0);
     burstTimer.current = window.setTimeout(() => setNavBurst(false), SUN_BURST_MS);
@@ -218,8 +261,8 @@ export default function Header() {
   /** Gerb — seyf eshigi: avval shturval aylanadi, keyin bosh sahifa «ochiladi». */
   const openVault = (e: React.MouseEvent) => {
     setMenuOpen(false);
-    // Harakat qisqartirilgan rejimda animatsiyasiz — Link o'zi o'tadi
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Harakat qisqartirilgan yoki engil rejimda animatsiyasiz — Link o'zi o'tadi
+    if (motionLevel === "none" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     e.preventDefault();
     if (vaultSpinning) return;
     setVaultSpinning(true);
@@ -230,46 +273,42 @@ export default function Header() {
       } else {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-    }, VAULT_SPIN_MS);
+    }, motionLevel === "short" ? VAULT_SPIN_SHORT_MS : VAULT_SPIN_MS);
   };
 
+  /*
+    Sessiya belgilari (kirdimi, roli, ariza berganmi) — localStorage'dan, so'rovsiz.
+    Sahifa almashganda va XP voqeasida qayta o'qiladi: kirish/chiqish shu orqali ko'rinadi.
+    Profil va avatar esa umumiy keshdan keladi (useProfile/useAvatar) — o'tishlarda tarmoq yo'q.
+  */
   useEffect(() => {
-    const refresh = () =>
-      api<Profile>(`/api/profile/${getClientId()}`)
-        .then((p) => {
-          if (p.xp > prevXp.current && prevXp.current > 0) {
-            setXpBumped(true);
-            setTimeout(() => setXpBumped(false), 1200);
-          }
-          prevXp.current = p.xp;
-          setProfile(p);
-        })
-        .catch(() => setProfile(null));
-    refresh();
-    // Sahifa ichida XP berilganda (film ko'rish, film testi) darhol yangilanadi
-    window.addEventListener("tirik-xp", refresh);
-    return () => window.removeEventListener("tirik-xp", refresh);
+    const sync = () => {
+      setSignedIn(Boolean(getToken()));
+      setRole(getRole());
+      setApplicant(isTeacherApplicant());
+    };
+    // setState mikrovazifada — effekt tanasida sinxron chaqirilmasin
+    let live = true;
+    void Promise.resolve().then(() => {
+      if (live) sync();
+    });
+    window.addEventListener("tirik-xp", sync);
+    return () => {
+      live = false;
+      window.removeEventListener("tirik-xp", sync);
+    };
   }, [pathname]);
 
+  /* XP oshganda belgi sakraydi (avval har so'rovdan keyin edi; endi kesh yangilanganda). */
+  const xpNow = profileData?.xp;
   useEffect(() => {
-    // Promise ichida — effekt tanasida sinxron setState chaqirilmasin
-    const request = getToken()
-      ? authApi<AvatarState>("/api/avatar")
-      : Promise.resolve(null);
-    request
-      .then((state) => {
-        setAvatar(state);
-        setSignedIn(Boolean(getToken()));
-        setRole(getRole());
-        setApplicant(isTeacherApplicant());
-      })
-      .catch(() => {
-        setAvatar(null);
-        setSignedIn(Boolean(getToken()));
-        setRole(getRole());
-        setApplicant(isTeacherApplicant());
-      });
-  }, [pathname]);
+    if (xpNow === undefined) return;
+    const bumped = xpNow > prevXp.current && prevXp.current > 0;
+    prevXp.current = xpNow;
+    if (!bumped) return;
+    window.setTimeout(() => setXpBumped(true), 0);
+    window.setTimeout(() => setXpBumped(false), 1200);
+  }, [xpNow]);
 
   /*
     «Vazifalar» belgisi (B28). Bola uchun: kesh (sessionStorage) darhol chizadi va 5 daqiqadan
@@ -341,7 +380,7 @@ export default function Header() {
       {/* O'tish pardasi — sarlavhaning TASHQARISIDA: sarlavha aylantirilganda
           backdrop-blur qo'yadi, u esa fixed elementni o'z ichiga qamab qo'yadi
           va parda butun ekranni egallamay qolardi. */}
-      {navBurst && <NavSunburst />}
+      {navBurst && motionLevel === "full" && <NavSunburst />}
 
       <header
       className={`sticky top-0 z-40 transition-all duration-500 ease-tt ${
@@ -368,7 +407,7 @@ export default function Header() {
             whileTap={{ scale: 0.92 }}
             transition={{ duration: 0.6 }}
           >
-            <Logo size="md" spinning={vaultSpinning} />
+            <Logo size="md" spinning={vaultSpinning ? (motionLevel === "short" ? "short" : true) : false} />
           </motion.span>
           <span className="leading-none whitespace-nowrap">
             <span className="block font-display text-base font-bold uppercase tracking-[0.14em] text-marble max-[359px]:text-sm max-[359px]:tracking-[0.1em] sm:text-lg sm:tracking-[0.22em]">
@@ -421,7 +460,21 @@ export default function Header() {
           {/* Mehmonda «0 XP» belgisi ko'rsatilmaydi: u hech narsa demaydi, joyni
               esa egallaydi — o'sha joy «Kirish» tugmasiga kerak. XP birinchi
               ochkolar bilan yoki hisobga kirgach paydo bo'ladi. */}
-          {profile && (signedIn || profile.xp > 0) && (
+          {!online && (
+            <span
+              role="status"
+              aria-label={t.offline}
+              title={t.offline}
+              data-testid="offline-pill"
+              className="flex min-h-11 items-center gap-1.5 rounded-sm border border-qon/45 bg-qon/12 px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#e8a99f] sm:px-3 sm:tracking-[0.12em]"
+            >
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-qon" />
+              <span className="sm:hidden">{t.offlineShort}</span>
+              <span className="hidden sm:inline">{t.offline}</span>
+            </span>
+          )}
+
+          {online && profile && (signedIn || profile.xp > 0) && (
             <>
               <motion.span animate={xpBumped ? { scale: [1, 1.28, 1] } : {}}>
                 <Link
@@ -532,7 +585,7 @@ export default function Header() {
                 {isMascot(avatar.mascot) ? (
                   <MascotImage code={avatar.mascot} size={34} />
                 ) : (
-                  <Character
+                  <CharacterLazy
                     gender={avatar.gender}
                     archetype={avatar.archetype}
                     equipped={avatar.equipped}
@@ -567,7 +620,7 @@ export default function Header() {
             <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden sm:block`}>
               {t.signOut}
             </button>
-          ) : (
+          ) : online ? (
             <>
               <Link
                 href="/kirish"
@@ -575,11 +628,11 @@ export default function Header() {
               >
                 {t.signIn}
               </Link>
-              <Link href="/royxat" className={`${HEADER_BTN} ${HEADER_BTN_GOLD} hidden sm:block`}>
+              <Link href={signUpHref} className={`${HEADER_BTN} ${HEADER_BTN_GOLD} hidden sm:block`}>
                 {t.signUp}
               </Link>
             </>
-          )}
+          ) : null}
 
           <button
             aria-label={menuOpen ? t.closeMenu : t.openMenu}
@@ -663,7 +716,7 @@ export default function Header() {
                 <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} flex-1 py-3`}>
                   {t.signOut}
                 </button>
-              ) : (
+              ) : online ? (
                 <>
                   <Link
                     href="/kirish"
@@ -673,14 +726,14 @@ export default function Header() {
                     {t.signIn}
                   </Link>
                   <Link
-                    href="/royxat"
+                    href={signUpHref}
                     onClick={() => setMenuOpen(false)}
                     className={`${HEADER_BTN} ${HEADER_BTN_GOLD} flex-1 py-3 text-center`}
                   >
                     {t.signUp}
                   </Link>
                 </>
-              )}
+              ) : null}
             </div>
           </div>
         </nav>

@@ -14,6 +14,9 @@ public interface FilmRepository extends JpaRepository<Film, Long> {
 
     List<Film> findByHeroIdOrderByOrdinalAscIdAsc(Long heroId);
 
+    /** «Bugungi dars» (B64): davrning nashr etilgan filmlari, eskisidan boshlab. */
+    List<Film> findByEraIdAndStatusOrderByIdAsc(Long eraId, String status);
+
     // ===== Boshqaruv paneli =====
 
     long countByStatus(String status);

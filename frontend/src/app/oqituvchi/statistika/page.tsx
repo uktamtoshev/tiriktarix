@@ -7,7 +7,7 @@ import { useLang, useT } from "@/lib/lang";
 import { AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, StatTile, Table } from "@/components/admin/ui";
 import WeekBars from "@/components/teacher/WeekBars";
 import MascotImage from "@/components/mascots/MascotImage";
-import Character from "@/components/art/Character";
+import Character from "@/components/art/CharacterLazy";
 import { isMascot } from "@/lib/mascots";
 
 const MEDALS = ["🥇", "🥈", "🥉"];

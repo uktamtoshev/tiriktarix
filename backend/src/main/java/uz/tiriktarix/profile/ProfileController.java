@@ -30,7 +30,9 @@ public class ProfileController {
                              boolean streakAtRisk, int streakShields, boolean shieldUsedToday,
                              int pendingMilestone, List<Boolean> weekDays,
                              /** Ochilmagan o'qituvchi xatlari (B30) — sarlavhadagi konvert; statik fabrika 0 beradi. */
-                             long unseenAwards) {
+                             long unseenAwards,
+                             /** Sinf raqami (V350, B34); begonaga ko'rsatilmaydi. */
+                             Integer grade) {
 
         private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
@@ -63,7 +65,8 @@ public class ProfileController {
             return new ProfileDto(p.getClientId(), p.getXp(), p.getStreakDays(), info.level(),
                     info.rankUz(), info.rankEmoji(), info.xpIntoLevel(), info.xpForNext(),
                     activeToday, info.rankRu(), p.getMascot(), streakAtRisk,
-                    p.getStreakShields(), p.shieldUsedToday(today), p.pendingMilestone(), weekDays, 0L);
+                    p.getStreakShields(), p.shieldUsedToday(today), p.pendingMilestone(), weekDays, 0L,
+                    p.getGrade());
         }
 
         /**
@@ -72,13 +75,13 @@ public class ProfileController {
          */
         ProfileDto publicView() {
             return new ProfileDto(clientId, xp, streakDays, level, rankUz, rankEmoji, xpIntoLevel, xpForNext,
-                    activeToday, rankRu, mascot, streakAtRisk, 0, false, 0, onlyToday(false), 0L);
+                    activeToday, rankRu, mascot, streakAtRisk, 0, false, 0, onlyToday(false), 0L, null);
         }
 
         ProfileDto withUnseenAwards(long unseen) {
             return new ProfileDto(clientId, xp, streakDays, level, rankUz, rankEmoji, xpIntoLevel, xpForNext,
                     activeToday, rankRu, mascot, streakAtRisk, streakShields, shieldUsedToday,
-                    pendingMilestone, weekDays, unseen);
+                    pendingMilestone, weekDays, unseen, grade);
         }
     }
 

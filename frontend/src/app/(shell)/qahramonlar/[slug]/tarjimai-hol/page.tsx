@@ -22,8 +22,7 @@ import Badge from "@/components/ui/Badge";
 import SectionTitle from "@/components/ui/SectionTitle";
 import HeroMedallion, { portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import { useLang, useT } from "@/lib/lang";
-import { heroCard, portraitCaption } from "@/lib/heroes.ru";
-import { heroBiography } from "@/lib/biographies.ru";
+import { heroBiography, heroCard, portraitCaption } from "@/lib/heroes.ru";
 
 const TXT = {
   ru: {

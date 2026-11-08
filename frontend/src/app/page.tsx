@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { api, Era, isTeacherApplicant, QuizQuestion } from "@/lib/api";
+import { api, getToken, isTeacherApplicant, QuizQuestion } from "@/lib/api";
+import { useEras, useProfile } from "@/lib/catalog";
+import { isGradeEra, orderErasForGrade, useCurriculum, useGrade } from "@/lib/grade";
 import QuizRunner from "@/components/QuizRunner";
 import ContinueCard from "@/components/ContinueCard";
 import DailyQuests from "@/components/DailyQuests";
@@ -15,10 +17,11 @@ import GateCard, { Gate } from "@/components/ui/GateCard";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button, { ButtonLink } from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import { Divider, Star } from "@/components/ui/Ornament";
 import { formatYear } from "@/lib/eras";
 import { useLang, useT } from "@/lib/lang";
-import { countryQuery, COUNTRY_NAME, useCountry } from "@/lib/country";
+import { COUNTRY_NAME, useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
 
 /**
@@ -89,6 +92,8 @@ const TXT = {
     lead:
       "Беседы с великими предками, карты эпох, документальные фильмы и испытания. Полностью бесплатно.",
     ctaPrimary: "Войти во врата →",
+    ctaStart: "Начать →",
+    yourGrade: "Твой класс",
     ctaSecondary: "Посмотреть врата",
     quote: "«История — это не мёртвые даты, а живые голоса.»",
     menuOverline: "Меню",
@@ -141,6 +146,8 @@ const TXT = {
     lead:
       "Buyuk ajdodlar bilan suhbat, zamon xaritalari, hujjatli filmlar va sinovlar. Butunlay o'zbek tilida, butunlay bepul.",
     ctaPrimary: "Darvozadan kir →",
+    ctaStart: "Boshlash →",
+    yourGrade: "Sening sinfing",
     ctaSecondary: "Darvozalarni ko'rish",
     quote: "«Tarix — o'lik sanalar emas, tirik ovozlar.»",
     menuOverline: "Menyu",
@@ -193,6 +200,8 @@ const TXT = {
     lead:
       "Бесіди з великими предками, карти епох, документальні фільми та випробування. Повністю безкоштовно.",
     ctaPrimary: "Увійти в браму →",
+    ctaStart: "Почати →",
+    yourGrade: "Твій клас",
     ctaSecondary: "Подивитися брами",
     quote: "«Історія — це не мертві дати, а живі голоси.»",
     menuOverline: "Меню",
@@ -219,7 +228,12 @@ export default function Home() {
   const { country } = useCountry();
   const [riddle, setRiddle] = useState<QuizQuestion | null>(null);
   const [showRiddle, setShowRiddle] = useState(false);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Davrlar umumiy keshdan (lib/catalog.tsx): sahifalar orasida qayta so'ralmaydi
+  const { data: eras = [] } = useEras(country);
+  // Sinf (B34): o'quvchi sinfining davrlari salnomada birinchi turadi va «Sening sinfing» belgisi oladi
+  const grade = useGrade();
+  const curriculum = useCurriculum();
+  const orderedEras = useMemo(() => orderErasForGrade(eras, curriculum, grade), [eras, curriculum, grade]);
   const [counts, setCounts] = useState<PublicStats | null>(null);
 
   // Boshqa sahifadan /#topishmoq bilan kelinsa: bo'lim topishmoq yuklangach paydo bo'ladi —
@@ -246,6 +260,12 @@ export default function Home() {
      ko'rsatilmaydi. Server tomonda bu bayroq yo'q, shuning uchun gidratsiyadan keyin o'qiladi. */
   const applicant = useSyncExternalStore(() => () => {}, isTeacherApplicant, () => false);
 
+  /* Yangi mehmon (kirmagan, XP si yo'q) asosiy tugma bilan «Boshlash» oqimiga boradi (B34): birinchi
+     g'alaba ro'yxatdan o'tishdan oldin. Profil kelmaguncha odatiy tugma — yo'ldan adashtirmaslik uchun. */
+  const signedIn = useSyncExternalStore(() => () => {}, () => Boolean(getToken()), () => false);
+  const profileData = useProfile().data;
+  const newGuest = !signedIn && profileData !== undefined && profileData.xp === 0;
+
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
        kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
@@ -257,7 +277,6 @@ export default function Home() {
         if (live) apply(v);
       };
     api<QuizQuestion>("/api/quiz/riddle").then(keep(setRiddle)).catch(keep(() => setRiddle(null)));
-    api<Era[]>(`/api/eras${countryQuery(country)}`).then(keep(setEras)).catch(keep(() => setEras([])));
     // Raqamlar chiqmasa sahifa baribir ishlaydi — o'rnida «—» turadi.
     api<PublicStats>("/api/stats").then(keep(setCounts)).catch(keep(() => setCounts(null)));
     return () => {
@@ -300,8 +319,8 @@ export default function Home() {
             className="tt-reveal mt-11 flex flex-col items-center justify-center gap-4 sm:flex-row"
             style={{ animationDelay: "380ms" }}
           >
-            <ButtonLink href="/qahramonlar" size="lg" sweep className="tt-ember">
-              {t.ctaPrimary}
+            <ButtonLink href={newGuest ? "/boshlash" : "/qahramonlar"} size="lg" sweep className="tt-ember">
+              {newGuest ? t.ctaStart : t.ctaPrimary}
             </ButtonLink>
             <ButtonLink href="#darvozalar" variant="ghost" size="lg">
               {t.ctaSecondary}
@@ -410,7 +429,7 @@ export default function Home() {
             <div className="relative mt-14">
               <span aria-hidden className="tt-timeline-axis absolute left-0 right-0 top-[42px] h-px" />
               <div className="tt-no-scrollbar flex gap-4 overflow-x-auto pb-4">
-                {eras.map((era, i) => (
+                {orderedEras.map((era, i) => (
                   <a
                     key={era.code}
                     href={`/voqealar?davr=${era.code}`}
@@ -428,6 +447,11 @@ export default function Home() {
                       </svg>
                     </span>
                     <Panel className="p-5 transition-all duration-500 ease-tt group-hover:-translate-y-1">
+                      {isGradeEra(curriculum, grade, era.code) && (
+                        <Badge tone="feruza" className="mb-3">
+                          {t.yourGrade}
+                        </Badge>
+                      )}
                       <p className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">
                         {era.yearFrom !== null ? formatYear(era.yearFrom, lang) : ""}
                         {era.yearTo !== null ? ` — ${era.yearTo}` : " —"}

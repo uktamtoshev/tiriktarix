@@ -4,7 +4,7 @@ import Link from "next/link";
 import GateEmblem, { EmblemName } from "./GateEmblem";
 import { CornerFrame } from "./Ornament";
 import { useT } from "@/lib/lang";
-import { sceneFor } from "@/components/eraScenes";
+import EraSceneLazy from "@/components/EraSceneLazy";
 
 const TXT = {
   ru: { soon: "Скоро", enter: "Войти во врата" },
@@ -40,7 +40,6 @@ const ACCENTS = {
 export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: number }) {
   const t = useT(TXT);
   const a = ACCENTS[gate.accent];
-  const Scene = gate.scene ? sceneFor(gate.scene).Scene : null;
 
   return (
     <Link
@@ -55,10 +54,10 @@ export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: numb
         {/* Davr manzarasi — plitaning eng ostida. Chap tomon qoraytiriladi:
             sarlavha va matn o'sha yerda, sahna esa o'ng va yuqorida ko'rinadi.
             Kursor tekkanda sahna sal yaqinlashadi. */}
-        {Scene && (
+        {gate.scene && (
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
             <div className="absolute inset-0 opacity-70 transition-transform duration-700 ease-tt group-hover:scale-[1.04]">
-              <Scene id={`gate-${gate.numeral}`} />
+              <EraSceneLazy code={gate.scene} id={`gate-${gate.numeral}`} />
             </div>
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(13,17,25,0.94)_0%,rgba(13,17,25,0.82)_45%,rgba(13,17,25,0.35)_100%),linear-gradient(180deg,rgba(13,17,25,0.25)_0%,rgba(13,17,25,0)_40%,rgba(13,17,25,0.75)_100%)]" />
           </div>

@@ -26,6 +26,10 @@ public class EraController {
         }
     }
 
+    /** «Sinf → chorak → davrlar» qatori (B34/B64): bosh sahifa o'quvchi sinfi davrini birinchi qo'yadi. */
+    public record CurriculumRowDto(int grade, int quarter, List<String> eras) {
+    }
+
     private final EraRepository eraRepository;
 
     public EraController(EraRepository eraRepository) {
@@ -40,5 +44,12 @@ public class EraController {
     public List<EraDto> list(@RequestParam(required = false) String country) {
         return eraRepository.findByCountryOrderByOrdinalAsc(Countries.normalize(country))
                 .stream().map(EraDto::from).toList();
+    }
+
+    /** Sinf bo'yicha davrlar jadvali (ochiq, o'zgarmas): mijoz davrlarni sinfga qarab tartiblaydi. */
+    @GetMapping("/curriculum")
+    public List<CurriculumRowDto> curriculum() {
+        return Curriculum.rows().stream()
+                .map(r -> new CurriculumRowDto(r.grade(), r.quarter(), r.eras())).toList();
     }
 }

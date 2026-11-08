@@ -200,6 +200,9 @@ export type AdminHero = {
   biographyUz: string | null;
   biographySources: string | null;
   biographyVerified: boolean;
+  /** Ruscha tarjimai hol va qisqacha ma'lumot (V348); null — o'zbekcha ko'rsatiladi. */
+  biographyRu: string | null;
+  summaryRu: string | null;
   onTopicKeywords: string[];
   /** Buyuklik darajasi (V311): zal ro'yxati shu bo'yicha tartiblanadi. */
   fameTier: "S" | "A" | "B" | "C";

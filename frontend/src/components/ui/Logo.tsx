@@ -26,15 +26,18 @@ export default function Logo({
   className = "",
 }: {
   size?: keyof typeof SIZES;
-  /** «Seyf shturvali» harakati — belgining o'zi bosilganda ikki marta aylanadi. */
-  spinning?: boolean;
+  /**
+   * «Seyf shturvali» harakati — belgining o'zi bosilganda ikki marta aylanadi.
+   * "short" — o'rtacha Android uchun yarim vaqtli variant (B44).
+   */
+  spinning?: boolean | "short";
   className?: string;
 }) {
   const s = SIZES[size];
   return (
     <span
       className={`relative block shrink-0 overflow-hidden rounded-full bg-[#faf8f3] ring-1 ring-zar/50 ${s.box} ${
-        spinning ? "tt-vault-spin" : ""
+        spinning === "short" ? "tt-vault-spin-short" : spinning ? "tt-vault-spin" : ""
       } ${className}`}
       style={{ boxShadow: "0 6px 18px -8px rgba(0,0,0,0.9)" }}
     >

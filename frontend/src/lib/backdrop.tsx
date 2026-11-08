@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api, Era } from "@/lib/api";
-import { Country, countryQuery, useCountry } from "@/lib/country";
+import { Era } from "@/lib/api";
+import { read } from "@/lib/cache";
+import { CATALOG_TTL_MS, erasKey, loadEras } from "@/lib/catalog";
+import { Country, useCountry } from "@/lib/country";
 
 /**
  * Sayt foni uchun «hozirgi davr».
@@ -53,20 +55,12 @@ export function useBackdropEra(code: string | null): void {
 }
 
 /* Davr id → kod. Ajdod sahifalari davrlar ro'yxatini yuklamaydi — ularda
-   faqat `hero.eraId` bor. Ro'yxat mamlakat bo'yicha bir marta olinadi va
-   modulda saqlanadi: o'nta ajdodni ketma-ket ochsa ham bitta so'rov. */
-const erasCache = new Map<Country, Promise<Era[]>>();
-
-function loadEras(country: Country): Promise<Era[]> {
-  let p = erasCache.get(country);
-  if (!p) {
-    p = api<Era[]>(`/api/eras${countryQuery(country)}`).catch(() => {
-      erasCache.delete(country);
-      return [] as Era[];
-    });
-    erasCache.set(country, p);
-  }
-  return p;
+   faqat `hero.eraId` bor. Ro'yxat umumiy keshdan olinadi (lib/cache.ts, kalit
+   «eras:{country}» — `useEras` bilan bir xil): o'nta ajdodni ketma-ket ochsa
+   ham, boshqa sahifalar ochilgan bo'lsa ham bitta so'rov. Xato bo'lsa — bo'sh
+   ro'yxat (fon umumiy «xazina» zalida qoladi). */
+function loadErasForBackdrop(country: Country): Promise<Era[]> {
+  return read(erasKey(country), () => loadEras(country), CATALOG_TTL_MS).catch(() => [] as Era[]);
 }
 
 /** Sahifa uchun, davr id bilan (ajdod, film): kodga aylantirib fonga beradi. */
@@ -77,7 +71,7 @@ export function useBackdropEraId(eraId: number | null): void {
   useEffect(() => {
     if (eraId === null) return;
     let live = true;
-    loadEras(country).then((list) => {
+    loadErasForBackdrop(country).then((list) => {
       if (live) setCode(list.find((e) => e.id === eraId)?.code ?? null);
     });
     return () => {

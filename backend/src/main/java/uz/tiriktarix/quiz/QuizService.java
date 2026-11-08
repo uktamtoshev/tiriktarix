@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.config.AppProperties;
+import uz.tiriktarix.era.Curriculum;
 import uz.tiriktarix.common.TextNormalizer;
 import uz.tiriktarix.era.EraRepository;
 import uz.tiriktarix.factcard.FactCard;
@@ -25,6 +26,7 @@ import uz.tiriktarix.film.Film;
 import uz.tiriktarix.film.FilmRepository;
 import uz.tiriktarix.film.FilmRules;
 import uz.tiriktarix.film.FilmWatchService;
+import uz.tiriktarix.hero.Hero;
 import uz.tiriktarix.hero.HeroRepository;
 import uz.tiriktarix.lesson.LessonService;
 import uz.tiriktarix.notification.NotificationService;
@@ -56,6 +58,16 @@ public class QuizService {
             return new QuestionDto(q.getId(), q.getQuestionUz(), q.getOptions(),
                     q.getQuestionRu(), q.getOptionsRu());
         }
+    }
+
+    /**
+     * Boshlang'ich sinov savoli (B34): savol + ajdod ma'lumoti (rasm uchun). To'g'ri javob yo'q.
+     * {@code eraCode} — fon uchun davr; {@code portraitEmoji} — rasm bo'lmasa zaxira.
+     */
+    public record StarterQuestionDto(Long id, String questionUz, List<String> options,
+                                     String questionRu, List<String> optionsRu,
+                                     String heroSlug, String heroNameUz, String heroNameRu,
+                                     String portraitUrl, String portraitEmoji, String eraCode) {
     }
 
     /**
@@ -95,6 +107,33 @@ public class QuizService {
             }
             return 0;
         }
+    }
+
+    /**
+     * O'yin shablonlari (B73) XP jadvali: 80% dan to'g'ri — 20 XP, 50% dan — 10 XP.
+     * Raund kichik bo'lsa ({@link #MIN_TOTAL} dan kam) XP yo'q — 2 ta savolli
+     * «o'yin» bilan XP yig'ib bo'lmasin.
+     */
+    public enum GameXp {
+        HIGH(20), MID(10);
+
+        /** XP beriladigan eng kam elementlar soni. */
+        public static final int MIN_TOTAL = 5;
+
+        private final int xp;
+
+        GameXp(int xp) {
+            this.xp = xp;
+        }
+
+        int xp() {
+            return xp;
+        }
+    }
+
+    /** O'yin natijasi yozuvi (B73): XP va profil holati; mijozga {@code GameService} uzatadi. */
+    public record GameResultXp(int xpEarned, int totalXp, int streakDays, boolean firstAttempt,
+                               List<AvatarService.UnlockedItem> newlyUnlocked) {
     }
 
     /**
@@ -190,6 +229,13 @@ public class QuizService {
          */
         record AssignmentScope(Long assignmentId, Set<Long> questionIds) implements Scope {
         }
+
+        /**
+         * «Birinchi sandiq» (B34): ro'yxatdan o'tmagan bola uchun 3 savollik kirish sinovi.
+         * Umrida bir marta XP beradi (har to'g'ri javobga {@code xpPerCorrect}, jami ≤ 30).
+         */
+        record Starter() implements Scope {
+        }
     }
 
     private final QuizQuestionRepository questionRepository;
@@ -271,6 +317,108 @@ public class QuizService {
         this.factCardRepository = factCardRepository;
     }
 
+    /** «Birinchi sandiq» sinovidagi savollar soni (B34). */
+    public static final int STARTER_QUESTIONS = 3;
+
+    /**
+     * Boshlang'ich sinov (B34): sinfning birinchi davri ({@link Curriculum#firstEraForGrade}) ajdodlari
+     * savollaridan {@value #STARTER_QUESTIONS} tasi; rasmi bor ajdodlar afzal. Sinf noma'lum yoki 7–9 dan
+     * tashqarida bo'lsa — «qadimgi». Davrda savol yetmasa, butun bankdan to'ldiriladi.
+     */
+    @Transactional(readOnly = true)
+    public List<StarterQuestionDto> starterQuiz(Integer grade) {
+        String eraCode = grade == null ? Curriculum.FALLBACK_ERA : Curriculum.firstEraForGrade(grade);
+        var era = eraRepository.findByCode(eraCode)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Davr topilmadi"));
+        // Faqat shu davr ajdodlari yuklanadi (butun ajdodlar jadvali emas): rasmi borlari afzal ko'riladi
+        List<Hero> eraHeroes = heroRepository.findByEraId(era.getId());
+        Set<Long> eraHeroIds = new HashSet<>();
+        Set<Long> withPortrait = new HashSet<>();
+        for (Hero h : eraHeroes) {
+            eraHeroIds.add(h.getId());
+            if (h.getPortraitUrl() != null && !h.getPortraitUrl().isBlank()) {
+                withPortrait.add(h.getId());
+            }
+        }
+        // Davr savollari: davrning o'ziga tegishli + shu davr ajdodlari savollari (takrorsiz)
+        java.util.Map<Long, QuizQuestion> pool = new java.util.LinkedHashMap<>();
+        for (QuizQuestion q : questionRepository.findByEraId(era.getId())) {
+            pool.put(q.getId(), q);
+        }
+        if (!eraHeroIds.isEmpty()) {
+            for (QuizQuestion q : questionRepository.findByHeroIdIn(eraHeroIds)) {
+                pool.put(q.getId(), q);
+            }
+        }
+        List<QuizQuestion> picked = pickStarter(new ArrayList<>(pool.values()), withPortrait, STARTER_QUESTIONS);
+        if (picked.size() < STARTER_QUESTIONS) {
+            List<QuizQuestion> rest = new ArrayList<>(questionRepository.findAllByOrderByIdAsc());
+            Set<Long> taken = new HashSet<>();
+            picked.forEach(q -> taken.add(q.getId()));
+            rest.removeIf(q -> taken.contains(q.getId()));
+            picked = new ArrayList<>(picked);
+            picked.addAll(pickStarter(rest, withPortrait, STARTER_QUESTIONS - picked.size()));
+        }
+        if (picked.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Savollar hali yo'q");
+        }
+        // Tanlangan savollarning ajdodlari (ko'pi bilan 3 ta) — nomi va rasmi uchun
+        Set<Long> pickedHeroIds = new HashSet<>();
+        picked.forEach(q -> {
+            if (q.getHeroId() != null) {
+                pickedHeroIds.add(q.getHeroId());
+            }
+        });
+        java.util.Map<Long, Hero> heroes = new java.util.HashMap<>();
+        if (!pickedHeroIds.isEmpty()) {
+            for (Hero h : heroRepository.findAllById(pickedHeroIds)) {
+                heroes.put(h.getId(), h);
+            }
+        }
+        return picked.stream().map(q -> starterDto(q, heroes.get(q.getHeroId()), eraCode)).toList();
+    }
+
+    private static StarterQuestionDto starterDto(QuizQuestion q, Hero hero, String eraCode) {
+        boolean hasHero = hero != null;
+        return new StarterQuestionDto(q.getId(), q.getQuestionUz(), q.getOptions(), q.getQuestionRu(),
+                q.getOptionsRu(), hasHero ? hero.getSlug() : null, hasHero ? hero.getNameUz() : null,
+                hasHero ? hero.getNameRu() : null, hasHero ? hero.getPortraitUrl() : null,
+                hasHero ? hero.getPortraitEmoji() : null, eraCode);
+    }
+
+    /**
+     * Boshlang'ich sinov savollarini tanlaydi: tasodifiy aralashtiriladi, so'ng rasmli ajdodlar
+     * savollari birinchi, har xil ajdodlar afzal (bola uch savolda bitta ajdodni ko'rmasin),
+     * keyin qolganlari bilan to'ldiriladi. Aralashtirish {@code Collections.shuffle} bilan —
+     * tartib har safar boshqacha, lekin ustuvorlik doim shu.
+     */
+    static List<QuizQuestion> pickStarter(List<QuizQuestion> candidates, Set<Long> heroIdsWithPortrait, int limit) {
+        List<QuizQuestion> shuffled = new ArrayList<>(candidates);
+        Collections.shuffle(shuffled);
+        List<QuizQuestion> ordered = new ArrayList<>(shuffled.size());
+        shuffled.stream().filter(q -> heroIdsWithPortrait.contains(q.getHeroId())).forEach(ordered::add);
+        shuffled.stream().filter(q -> !heroIdsWithPortrait.contains(q.getHeroId())).forEach(ordered::add);
+        List<QuizQuestion> picked = new ArrayList<>();
+        Set<Long> usedHeroes = new HashSet<>();
+        for (QuizQuestion q : ordered) {
+            if (picked.size() >= limit) {
+                break;
+            }
+            if (q.getHeroId() == null || usedHeroes.add(q.getHeroId())) {
+                picked.add(q);
+            }
+        }
+        for (QuizQuestion q : ordered) {
+            if (picked.size() >= limit) {
+                break;
+            }
+            if (!picked.contains(q)) {
+                picked.add(q);
+            }
+        }
+        return picked;
+    }
+
     /**
      * So'ralgan savollar sonini chegaralaydi: bo'sh (null) — odatiy son,
      * aks holda 1..{@link #MAX_QUIZ_SIZE} oralig'iga keltiriladi.
@@ -346,6 +494,28 @@ public class QuizService {
             }
         }
         return picked.stream().map(QuestionDto::from).toList();
+    }
+
+    /**
+     * Kirishsiz havola uchun (B77): topshiriq mavzusi ({@code era:}, {@code hero:}, {@code film:})
+     * bo'yicha odatiy hajmdagi savollar. Boshqa mavzu (suhbat, kartalar, o'yin, topishmoq) —
+     * 400: ular havola orqali yechilmaydi.
+     */
+    public List<QuestionDto> questionsFor(String scope) {
+        if (scope != null && scope.startsWith("era:")) {
+            return eraQuiz(scope.substring("era:".length()));
+        }
+        if (scope != null && scope.startsWith("hero:")) {
+            return heroQuiz(scope.substring("hero:".length()));
+        }
+        if (scope != null && scope.startsWith("film:")) {
+            try {
+                return filmQuiz(Long.valueOf(scope.substring("film:".length())));
+            } catch (NumberFormatException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri film raqami");
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu topshiriq havola orqali yechilmaydi");
     }
 
     /** M4. Davr testi: bankdan tasodifiy tanlab olingan savollar. */
@@ -434,6 +604,9 @@ public class QuizService {
         }
         if (target instanceof Scope.AssignmentScope a) {
             return questionRepository.findAllById(a.questionIds());
+        }
+        if (target instanceof Scope.Starter) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu mavzu bellashuvga mos emas");
         }
         // Scope.Riddle — butun bank
         return questionRepository.findAllByOrderByIdAsc();
@@ -577,6 +750,50 @@ public class QuizService {
         return topic == null || topic.isBlank() ? null : topic;
     }
 
+    // ============================ O'yin shablonlari (B73) ============================
+
+    /**
+     * O'yin XP si: {@code total} 5 dan kam — 0; 80% dan — 20; 50% dan — 10; aks holda 0.
+     * Chegara {@link Difficulty} bilan bir xil (yuqoriga yaxlitlab).
+     */
+    static int gameXp(int score, int total) {
+        if (total < GameXp.MIN_TOTAL || score <= 0) {
+            return 0;
+        }
+        if (score >= (int) Math.ceil(total * 0.8 - 1e-9)) {
+            return GameXp.HIGH.xp();
+        }
+        if (score >= (int) Math.ceil(total * 0.5 - 1e-9)) {
+            return GameXp.MID.xp();
+        }
+        return 0;
+    }
+
+    /**
+     * O'yin natijasini yozadi: XP faqat shu {@code scope} bo'yicha KUNIGA BIRINCHI urinishda
+     * (Toshkent kuni) beriladi — tez o'yinlar bilan XP yig'ib bo'lmaydi. Natija
+     * {@code quiz_results} ga har safar yoziladi (o'qituvchi hisoboti uchun).
+     * Raundni tekshirish {@code GameService} da: bu yerga tayyor ball keladi.
+     */
+    @Transactional
+    public GameResultXp recordGame(String clientId, String scope, int score, int total) {
+        LearnerProfile before = profileService.getOrCreate(clientId);
+        boolean doneToday = resultRepository.existsByProfileIdAndScopeAndCreatedAtAfter(before.getId(), scope,
+                LocalDate.now(TASHKENT).atStartOfDay(TASHKENT).toOffsetDateTime());
+        boolean firstAttempt = !doneToday;
+        int xpEarned = firstAttempt ? gameXp(score, total) : 0;
+        var statsBefore = avatarService.statsOf(before);
+        var achievementsBefore = notifications == null ? null : notifications.earnedAchievements(before);
+        var activity = profileService.recordActivityDetailed(clientId, xpEarned);
+        LearnerProfile profile = activity.profile();
+        resultRepository.saveAndFlush(new QuizResult(profile.getId(), scope, score, total, xpEarned));
+        var unlocked = avatarService.newlyUnlocked(statsBefore, avatarService.statsOf(profile));
+        if (notifications != null) {
+            notifications.notifyNewAchievements(profile, achievementsBefore);
+        }
+        return new GameResultXp(xpEarned, profile.getXp(), profile.getStreakDays(), firstAttempt, unlocked);
+    }
+
     @Transactional
     public SubmitResult submit(String clientId, String scope, Difficulty difficulty,
                                List<AnswerItem> answers) {
@@ -590,6 +807,11 @@ public class QuizService {
         if (target instanceof Scope.LessonScope && answers.size() > lessonQuestionLimit()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Darsda " + lessonQuestionLimit() + " tadan ko'p savol bo'lmaydi");
+        }
+        // Birinchi sandiq (B34): faqat 3 savol — aks holda belongs()=true bilan bank bo'ylab XP yig'ilardi
+        if (target instanceof Scope.Starter && answers.size() > STARTER_QUESTIONS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Birinchi sandiqda " + STARTER_QUESTIONS + " tadan ko'p savol bo'lmaydi");
         }
         return submitResolved(clientId, scope, target, difficulty, answers);
     }
@@ -680,7 +902,7 @@ public class QuizService {
         int band;
         // Seriya bonusi topishmoq va mikro-darsda yo'q (dars 3 savol — seriya baribir 0)
         boolean bonusAllowed = !(target instanceof Scope.Riddle) && !(target instanceof Scope.LessonScope)
-                && !(target instanceof Scope.AssignmentScope);
+                && !(target instanceof Scope.AssignmentScope) && !(target instanceof Scope.Starter);
         if (target instanceof Scope.FilmScope f) {
             // Film testi XP olish uchun film avval to'liq (halol) ko'rilgan bo'lishi kerak
             boolean watched = filmWatchService.hasCompletedWatch(before.getId(), f.film().getId());
@@ -692,7 +914,8 @@ public class QuizService {
                 band = hintAdjusted(band, score, hintedCorrect);
             }
         }
-        XpOutcome outcome = target instanceof Scope.LessonScope
+        // Mikro-dars va «Birinchi sandiq» (B34): XP faqat birinchi urinishda, rekord bilan to'ldirib bo'lmaydi
+        XpOutcome outcome = target instanceof Scope.LessonScope || target instanceof Scope.Starter
                 ? lessonOutcome(!previous.isEmpty(), band)
                 : xpOutcome(bestBefore, pct, band, earnedBefore);
         if (target instanceof Scope.AssignmentScope) {
@@ -715,7 +938,7 @@ public class QuizService {
         // Xatosiz test (kamida 3 savol, topishmoqsiz) — seriya qalqoni (V344); jihoz hisobidan oldin
         // Hiyla bo'lmasin: savollar takrorsiz (kamida 3 ta har xil) va shu mavzuda hali 100% bo'lmagan
         boolean shieldGranted = false;
-        if (score == answers.size() && !(target instanceof Scope.Riddle)
+        if (score == answers.size() && !(target instanceof Scope.Riddle) && !(target instanceof Scope.Starter)
                 && distinctQuestions(answers) >= MIN_SHIELD_QUESTIONS
                 && (bestBefore == null || bestBefore < 100)) {
             shieldGranted = profile.grantShield();
@@ -876,7 +1099,7 @@ public class QuizService {
             return List.of();
         }
         // Mikro-dars natijasi aynan «lesson:...:{index}» (qiyinlik qo'shimchasiz)
-        if (target instanceof Scope.LessonScope) {
+        if (target instanceof Scope.LessonScope || target instanceof Scope.Starter) {
             return resultRepository.findByProfileIdAndScope(profileId, scope);
         }
         // Film natijasi aynan «film:{id}», era:/hero: — qiyinlik qo'shimchasi bilan (barchasi birga)
@@ -919,7 +1142,7 @@ public class QuizService {
         java.util.Map<String, BestScore> byScope = new java.util.LinkedHashMap<>();
         for (QuizResult r : results) {
             // Topishmoq va mikro-darslar («lesson:...») mavzuning eng yaxshi natijasiga kirmaydi
-            if (r.getTotal() <= 0 || "riddle".equals(r.getScope())
+            if (r.getTotal() <= 0 || "riddle".equals(r.getScope()) || "starter".equals(r.getScope())
                     || (r.getScope() != null && r.getScope().startsWith("lesson:"))) {
                 continue;
             }
@@ -940,8 +1163,16 @@ public class QuizService {
     }
 
     private Scope resolveScope(String scope) {
+        // O'yin natijasi faqat /api/games orqali (B73): bu yo'ldan XP yig'ib bo'lmasin
+        if (scope != null && scope.startsWith("game:")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "O'yin natijasi /api/games orqali yuboriladi");
+        }
         if ("riddle".equals(scope)) {
             return new Scope.Riddle();
+        }
+        if ("starter".equals(scope)) {
+            return new Scope.Starter();
         }
         if (scope.startsWith("hero:")) {
             var hero = heroRepository.findBySlug(scope.substring("hero:".length()))
@@ -999,8 +1230,9 @@ public class QuizService {
         if (target instanceof Scope.AssignmentScope a) {
             return a.questionIds().contains(question.getId());
         }
-        // Kunlik topishmoq butun bankdan tanlanadi
-        if (target instanceof Scope.Riddle) {
+        // Kunlik topishmoq butun bankdan tanlanadi; «Birinchi sandiq» (B34) ham — sinf bo'yicha
+        // davr serverda tanlanadi, submit esa sinfni bilmaydi (soni va bir martaligi cheklangan)
+        if (target instanceof Scope.Riddle || target instanceof Scope.Starter) {
             return true;
         }
         if (target instanceof Scope.HeroScope h) {
@@ -1019,8 +1251,8 @@ public class QuizService {
         if (target instanceof Scope.AssignmentScope) {
             return 0;
         }
-        // Kunlik topishmoq (bitta savol) — eski qoida: har to'g'ri javob uchun XP
-        if (target instanceof Scope.Riddle) {
+        // Kunlik topishmoq (bitta savol) — eski qoida; «Birinchi sandiq» (B34, 3 savol → ≤ 30) ham shunday
+        if (target instanceof Scope.Riddle || target instanceof Scope.Starter) {
             return score * properties.quiz().xpPerCorrect();
         }
         // Mikro-dars: har to'g'ri javob uchun qat'iy XP (3 savol → eng ko'pi 15)
@@ -1052,7 +1284,7 @@ public class QuizService {
         }
         // Film testida qiyinlik yo'q — scope aynan «film:{id}» bo'lib saqlanadi
         if (target instanceof Scope.FilmScope || target instanceof Scope.LessonScope
-                || target instanceof Scope.AssignmentScope) {
+                || target instanceof Scope.AssignmentScope || target instanceof Scope.Starter) {
             return scope;
         }
         return scope + ":" + difficulty.name().toLowerCase();

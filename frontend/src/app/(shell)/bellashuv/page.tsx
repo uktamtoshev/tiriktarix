@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, BotLevel, duelApi, DuelState, Era, Hero, QueueState } from "@/lib/api";
+import { BotLevel, duelApi, DuelState, QueueState } from "@/lib/api";
+import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import { shuffled } from "@/lib/quiz";
@@ -12,11 +13,11 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
 import { useLang, useT } from "@/lib/lang";
-import { countryQuery, useCountry } from "@/lib/country";
+import { useCountry } from "@/lib/country";
 import { heroName } from "@/lib/heroes.ru";
 import { eraName, quizQuestion } from "@/lib/content.ru";
 import { matchesQuery } from "@/lib/search";
-import WarriorFigure from "@/components/art/WarriorFigure";
+import WarriorFigure from "@/components/art/WarriorFigureLazy";
 
 const TXT = {
   ru: {
@@ -258,8 +259,9 @@ export default function DuelPage() {
   const lite = useLite();
   const { country } = useCountry();
   const [step, setStep] = useState<Step>("mode");
-  const [heroes, setHeroes] = useState<Hero[]>([]);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Ajdodlar va davrlar umumiy keshdan (lib/catalog.tsx)
+  const heroes = useHeroes(country).data ?? NO_HEROES;
+  const eras = useEras(country).data ?? NO_ERAS;
   const [nickname, setNickname] = useState("");
   const [topic, setTopic] = useState<Topic | null>(null);
   // Mavzu chiplarini toraytiruvchi qidiruv (≈130 ta chip)
@@ -307,23 +309,6 @@ export default function DuelPage() {
     const id = setTimeout(() => setHitSide(null), 650);
     return () => clearTimeout(id);
   }, [hitSide]);
-
-  useEffect(() => {
-    /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
-       kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
-       Shuning uchun javob faqat effekt hali tirik bo'lsa qo'llanadi. */
-    let live = true;
-    const keep =
-      <T,>(apply: (v: T) => void) =>
-      (v: T) => {
-        if (live) apply(v);
-      };
-    api<Era[]>(`/api/eras${countryQuery(country)}`).then(keep(setEras)).catch(keep(() => undefined));
-    api<Hero[]>(`/api/heroes${countryQuery(country)}`).then(keep(setHeroes)).catch(keep(() => undefined));
-    return () => {
-      live = false;
-    };
-  }, [country]);
 
   const topics: Topic[] = useMemo(
     () => [

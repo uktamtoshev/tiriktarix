@@ -24,10 +24,16 @@ public class TeacherAssignmentController {
     public record ExtendRequest(OffsetDateTime dueAt) {
     }
 
-    private final AssignmentService service;
+    /** Mehmon natijasini ro'yxatdagi bolaga bog'lash (B77). */
+    public record AttachRequest(Long profileId) {
+    }
 
-    public TeacherAssignmentController(AssignmentService service) {
+    private final AssignmentService service;
+    private final GuestAssignmentService guests;
+
+    public TeacherAssignmentController(AssignmentService service, GuestAssignmentService guests) {
         this.service = service;
+        this.guests = guests;
     }
 
     @GetMapping("/classes/{id}/assignments")
@@ -66,5 +72,27 @@ public class TeacherAssignmentController {
     @DeleteMapping("/assignments/{aid}")
     public void delete(@AuthenticationPrincipal AuthPrincipal teacher, @PathVariable Long aid) {
         service.delete(teacher, aid);
+    }
+
+    /** Kirishsiz havola orqali yechganlar (B77): ism, natija, bog'langan bola. */
+    @GetMapping("/assignments/{aid}/guests")
+    public List<GuestAssignmentService.GuestRow> guests(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                        @PathVariable Long aid) {
+        return guests.list(teacher, aid);
+    }
+
+    /** Keraksiz mehmon qatorini o'chirish. Begona topshiriq yoki qator — 404. */
+    @DeleteMapping("/assignments/{aid}/guests/{guestId}")
+    public void removeGuest(@AuthenticationPrincipal AuthPrincipal teacher, @PathVariable Long aid,
+                            @PathVariable Long guestId) {
+        guests.remove(teacher, aid, guestId);
+    }
+
+    /** Begona sinf bolasi yoki topshirig'i — 404, allaqachon bog'langan — 409. */
+    @PostMapping("/assignments/{aid}/guests/{guestId}/attach")
+    public GuestAssignmentService.AttachResult attach(@AuthenticationPrincipal AuthPrincipal teacher,
+                                                      @PathVariable Long aid, @PathVariable Long guestId,
+                                                      @RequestBody(required = false) AttachRequest request) {
+        return guests.attach(teacher, aid, guestId, request == null ? null : request.profileId());
     }
 }

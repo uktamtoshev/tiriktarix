@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Cinzel, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
@@ -7,9 +7,12 @@ import Footer from "@/components/Footer";
 import SiteChrome from "@/components/SiteChrome";
 import WelcomeCinematic from "@/components/WelcomeCinematic";
 import PageTransition from "@/components/PageTransition";
+import PwaRegister from "@/components/PwaRegister";
+import InstallBanner from "@/components/InstallBanner";
 import { LangProvider } from "@/lib/lang";
 import { CountryProvider } from "@/lib/country";
 import { LiteProvider } from "@/lib/lite";
+import { LITE_BOOT_SCRIPT } from "@/lib/liteBoot";
 
 /** Interfeys va matn — Inter (oʻzbek lotini uchun latin-ext). */
 const inter = Inter({
@@ -46,9 +49,23 @@ const TITLE = "Tirik tarix — Ajdodlar bilan gaplash";
 const DESCRIPTION =
   "O'zbekiston tarixini jonli suhbatda o'rgan: ajdodlar bilan gaplash, tarixiy voqealar, davr xaritalari, hujjatli filmlar, sinovlar va xazina-kutubxona. Loyiha butunlay bepul.";
 
+/**
+ * Brauzer paneli rangi (zar) va qorong'i sxema — telefonda manzil satri sayt
+ * rangida bo'ladi (PWA, B38). `viewport` metadatadan alohida eksport qilinadi.
+ */
+export const viewport: Viewport = {
+  themeColor: "#c8a247",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
+  applicationName: "Tirik tarix",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Tirik tarix", statusBarStyle: "black-translucent" },
   icons: {
     icon: [{ url: "/logo/tirik-tarix-emblem-512.png", type: "image/png", sizes: "512x512" }],
     apple: "/logo/tirik-tarix-emblem-512.png",
@@ -84,11 +101,19 @@ export default function RootLayout({
     <html
       lang="uz"
       className={`${inter.variable} ${cinzel.variable} ${cormorant.variable} h-full antialiased`}
+      // data-lite atributini brauzer gidratatsiyadan oldin qo'yadi (liteBoot) — bu kutilgan farq
+      suppressHydrationWarning
     >
+      <head>
+        {/* Engil rejim birinchi kadrdan: LiteProvider keyin shu atributni idempotent qayta qo'yadi */}
+        <script dangerouslySetInnerHTML={{ __html: LITE_BOOT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col bg-obsidian font-sans text-parchment">
         <LangProvider>
           <LiteProvider>
           <CountryProvider>
+            {/* Service worker va «o'rnatish» voqealari (PWA, B38) — hech narsa chizmaydi */}
+            <PwaRegister />
             {/* Sahifalar orasida qisqa girdob pardasi — bolalar qobig'ida ham,
                 boshqaruv/o'qituvchi konturida ham (SiteChrome'dan tashqarida,
                 shuning uchun ularda ham ishlaydi) */}
@@ -101,6 +126,8 @@ export default function RootLayout({
             <SiteChrome milestones>
               <Mascot />
               <Footer />
+              {/* «Telefonga o'rnat» — faqat bolalar qobig'ida (/admin va /oqituvchi da yo'q) */}
+              <InstallBanner />
               {/* Kirish/ro'yxatdan keyin bir marta: fon-film va kattalashuvchi «TIRIK TARIX» */}
               <WelcomeCinematic />
             </SiteChrome>

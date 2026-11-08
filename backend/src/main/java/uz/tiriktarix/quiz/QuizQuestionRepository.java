@@ -13,6 +13,9 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
 
     List<QuizQuestion> findByEraId(Long eraId);
 
+    /** Boshlang'ich sinov (B34): bir necha ajdodning savollari bitta so'rovda. */
+    List<QuizQuestion> findByHeroIdIn(java.util.Collection<Long> heroIds);
+
     /** Mikro-dars (B71): dars kartochkalariga tayangan savollar. */
     List<QuizQuestion> findByFactCardIdIn(java.util.Collection<Long> factCardIds);
 

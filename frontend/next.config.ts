@@ -24,6 +24,29 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  /**
+   * PWA (B38). Service worker fayli HECH QACHON keshlanmasin: aks holda
+   * deploydan keyin telefonlar eski sw.js ni ushlab, yangi versiyani
+   * ko'rmay qoladi. Agar Next oldida nginx turgan bo'lsa — o'sha yerda ham
+   * `/sw.js` uchun no-cache qo'ying (nginx oldida bo'lsa — o'sha yerda ham
+   * sw.js keshlanmasin).
+   */
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      {
+        source: "/manifest.webmanifest",
+        headers: [{ key: "Content-Type", value: "application/manifest+json" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

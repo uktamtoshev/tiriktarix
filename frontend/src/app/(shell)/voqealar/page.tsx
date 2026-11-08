@@ -1,7 +1,8 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, Era, HistoricalEvent } from "@/lib/api";
+import { api, HistoricalEvent } from "@/lib/api";
+import { NO_ERAS, useEras } from "@/lib/catalog";
 import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
@@ -100,7 +101,9 @@ export default function EventsPage() {
   const { lang } = useLang();
   const { country } = useCountry();
   const urlEra = useSyncExternalStore(NO_SUBSCRIBE, readEraFromUrl, serverEra);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Davrlar umumiy keshdan (lib/catalog.tsx)
+  const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
+  const eras = erasData ?? NO_ERAS;
   const [events, setEvents] = useState<HistoricalEvent[]>([]);
   /* Manzil faqat BOSHLANG'ICH qiymatni beradi: bola filtrni bosgach, uning
      tanlovi ustun turadi va manzil uni qaytarib qo'ymaydi. */
@@ -119,8 +122,9 @@ export default function EventsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const loadKey = `${country}|${reloadKey}`;
   const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const eventsNow = outcome?.key === loadKey ? outcome : null;
   const status: "loading" | "ready" | "error" =
-    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
+    erasError || (eventsNow && !eventsNow.ok) ? "error" : eventsNow ? "ready" : "loading";
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -135,9 +139,6 @@ export default function EventsPage() {
     const fail = (err: unknown) => {
       if (live) setOutcome({ key: loadKey, ok: false, err });
     };
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(fail);
     api<HistoricalEvent[]>(`/api/events${countryQuery(country)}`)
       .then(
         keep((v: HistoricalEvent[]) => {
@@ -189,7 +190,13 @@ export default function EventsPage() {
       />
 
       {status === "error" && (
-        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
+        <OfflineNotice
+          error={erasError ?? eventsNow?.err}
+          onRetry={() => {
+            if (erasError) void refreshEras();
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
 
       <div className="space-y-2.5">

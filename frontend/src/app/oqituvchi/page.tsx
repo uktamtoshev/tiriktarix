@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AssignmentSummary, fetchOpenAssignments, teacherApi, TeacherClass, TeacherOverview } from "@/lib/teacher";
+import { AssignmentSummary, CurriculumRow, eraPlacement, FALLBACK_CURRICULUM, fetchOpenAssignments, filterErasByGrade, GRADES, isCurriculum, KitHeroHit, teacherApi, TeacherClass, TeacherOverview } from "@/lib/teacher";
+import { useEras } from "@/lib/catalog";
+import { eraName } from "@/lib/content.ru";
+import { eraEmoji, formatRange } from "@/lib/eras";
 import { readVisit, SinceVisit, sinceLastVisit, visitMarkFor, writeVisit } from "@/lib/insights";
-import { useT } from "@/lib/lang";
+import { useLang, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Empty, Notice, Pill, Spinner, StatTile } from "@/components/admin/ui";
 import FirstLessonChecklist from "@/components/teacher/FirstLessonChecklist";
 import ClassInvite from "@/components/teacher/ClassInvite";
@@ -54,6 +57,207 @@ const TXT = {
     report: "Отчёт →",
   },
 };
+
+const GRADE_KEY = "tirik-oqituvchi-sinf";
+const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_MIN = 2;
+
+const TODAY_TXT = {
+  uz: {
+    title: "Bugungi dars",
+    hint: "Davrni tanlang — dars to'plami bir tugmada tayyor",
+    all: "Hammasi",
+    grade: (g: number) => `${g}-sinf`,
+    gradeLabel: "Sinf bo'yicha",
+    search: "Ajdod nomi…",
+    searchLabel: "Ajdod nomi bo'yicha qidirish",
+    noHits: "Hech narsa topilmadi",
+    start: "Darsni boshlash →",
+    startLabel: (n: string) => `Darsni boshlash: ${n}`,
+    placement: (g: number, q: number) => `${g}-sinf · ${q}-chorak`,
+    noEras: "Bu sinf uchun davrlar topilmadi",
+    loading: "Davrlar yuklanmoqda…",
+  },
+  ru: {
+    title: "Сегодняшний урок",
+    hint: "Выберите эпоху — набор к уроку готов одной кнопкой",
+    all: "Все",
+    grade: (g: number) => `${g} класс`,
+    gradeLabel: "По классу",
+    search: "Имя предка…",
+    searchLabel: "Поиск по имени предка",
+    noHits: "Ничего не найдено",
+    start: "Начать урок →",
+    startLabel: (n: string) => `Начать урок: ${n}`,
+    placement: (g: number, q: number) => `${g} класс · ${q} четверть`,
+    noEras: "Для этого класса эпохи не найдены",
+    loading: "Загрузка эпох…",
+  },
+};
+
+/**
+ * «Bugungi dars» bloki (B64): sinf chiplari, ajdod qidiruvi va davrlar to'ri.
+ * Davr kartasi → /oqituvchi/dars/{kod}; qidiruv natijasi → shu sahifa ?hero=slug bilan.
+ */
+function TodayLesson() {
+  const t = useT(TODAY_TXT);
+  const { lang } = useLang();
+  const { data: eras } = useEras("UZ");
+  const [rows, setRows] = useState<CurriculumRow[]>(FALLBACK_CURRICULUM);
+  const [grade, setGrade] = useState<number | null>(null);
+  const [q, setQ] = useState("");
+  /** Natijalar qaysi matn uchun kelgan — matn o'zgarsa eski natija ko'rsatilmaydi. */
+  const [hits, setHits] = useState<{ text: string; list: KitHeroHit[] } | null>(null);
+  /** Ro'yxat ochiqmi: Escape, tashqariga bosish yoki tanlashdan keyin yopiladi. */
+  const [open, setOpen] = useState(false);
+  const searchSeq = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(GRADE_KEY));
+      if ((GRADES as readonly number[]).includes(saved)) queueMicrotask(() => setGrade(saved));
+    } catch {
+      /* xotira yopiq */
+    }
+    teacherApi<unknown>("/api/teacher/kit/curriculum")
+      .then((r) => {
+        if (isCurriculum(r)) setRows(r);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const pickGrade = (g: number | null) => {
+    setGrade(g);
+    try {
+      if (g === null) window.localStorage.removeItem(GRADE_KEY);
+      else window.localStorage.setItem(GRADE_KEY, String(g));
+    } catch {
+      /* xotira yopiq */
+    }
+  };
+
+  // Qidiruv: 300 ms to'xtashdan keyin
+  useEffect(() => {
+    const text = q.trim();
+    const my = ++searchSeq.current;
+    if (text.length < SEARCH_MIN) return;
+    const timer = window.setTimeout(() => {
+      teacherApi<KitHeroHit[]>(`/api/teacher/kit/search?q=${encodeURIComponent(text)}`)
+        .then((list) => {
+          if (my === searchSeq.current) setHits({ text, list: Array.isArray(list) ? list : [] });
+        })
+        .catch(() => {
+          if (my === searchSeq.current) setHits({ text, list: [] });
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+
+  const shownHits =
+    open && q.trim().length >= SEARCH_MIN && hits && hits.text === q.trim() ? hits.list : null;
+  const shown = eras ? filterErasByGrade(eras, rows, grade) : null;
+
+  return (
+    <section id="bugungi-dars" aria-label={t.title} className="scroll-mt-24">
+      <AdminCard title={t.title} action={<span className="text-[11px] text-dust">{t.hint}</span>}>
+        <div className="flex flex-wrap items-start gap-3">
+          <div role="group" aria-label={t.gradeLabel} className="flex flex-wrap gap-2">
+            {([null, ...GRADES] as (number | null)[]).map((g) => (
+              <AdminButton
+                key={g ?? "all"}
+                size="sm"
+                className="min-h-[44px]"
+                variant={grade === g ? "zar" : undefined}
+                aria-pressed={grade === g}
+                onClick={() => pickGrade(g)}
+              >
+                {g === null ? t.all : t.grade(g)}
+              </AdminButton>
+            ))}
+          </div>
+          <div
+            className="relative min-w-0 flex-1 basis-56"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
+          >
+            <input
+              type="search"
+              aria-label={t.searchLabel}
+              aria-controls="bugungi-dars-natijalar"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setOpen(true);
+              }}
+              onFocus={() => setOpen(true)}
+              placeholder={t.search}
+              maxLength={60}
+              className="min-h-[44px] w-full rounded-sm border border-zar/25 bg-steel/70 px-3 text-sm text-parchment outline-none focus:border-zar/70"
+            />
+            {shownHits !== null && (
+              <ul
+                id="bugungi-dars-natijalar"
+                aria-label={t.searchLabel}
+                className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-sm border border-zar/30 bg-basalt shadow-lg"
+              >
+                {shownHits.length === 0 ? (
+                  <li className="px-3 py-3 text-sm text-dust">{t.noHits}</li>
+                ) : (
+                  shownHits.map((h) => (
+                    <li key={h.slug}>
+                      <Link
+                        onClick={() => setOpen(false)}
+                        href={`/oqituvchi/dars/${h.eraCode}?hero=${encodeURIComponent(h.slug)}`}
+                        className="flex min-h-[44px] flex-col justify-center px-3 py-1 text-sm text-parchment hover:bg-steel/60"
+                      >
+                        <span className="font-semibold">{lang === "ru" && h.nameRu ? h.nameRu : h.nameUz}</span>
+                        <span className="text-[11px] text-dust">{lang === "ru" && h.titleRu ? h.titleRu : h.titleUz}</span>
+                      </Link>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {shown === null && <p className="mt-4 text-sm text-dust">{t.loading}</p>}
+        {shown && shown.length === 0 && <p className="mt-4 text-sm text-dust">{t.noEras}</p>}
+        {shown && shown.length > 0 && (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((e) => {
+              const place = eraPlacement(rows, e.code, grade);
+              const name = eraName(e, lang);
+              return (
+                <AdminCard key={e.code}>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span aria-hidden className="text-2xl">{eraEmoji(e.code)}</span>
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-sm font-semibold text-marble">{name}</p>
+                      <p className="text-[11px] text-dust">
+                        {e.yearFrom !== null ? formatRange(e.yearFrom, e.yearTo, lang) : ""}
+                        {place ? ` · ${t.placement(place.grade, place.quarter)}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3">
+                    <Link href={`/oqituvchi/dars/${e.code}`} aria-label={t.startLabel(name)}>
+                      <AdminButton variant="zar" size="sm" className="min-h-[44px]" tabIndex={-1}>{t.start}</AdminButton>
+                    </Link>
+                  </div>
+                </AdminCard>
+              );
+            })}
+          </div>
+        )}
+      </AdminCard>
+    </section>
+  );
+}
 
 /**
  * Bosh sahifa: sinflar va umumiy raqamlar. O'qituvchi haftada bir kiradi —
@@ -271,6 +475,9 @@ export default function OqituvchiBoshPage() {
           ))}
         </div>
       )}
+
+      {/* Asosiy ish (sinflar, «Diqqat talab») tepada; dars tayyorlash — pastda, #bugungi-dars havolasi shu yerga olib keladi */}
+      <TodayLesson />
     </div>
   );
 }

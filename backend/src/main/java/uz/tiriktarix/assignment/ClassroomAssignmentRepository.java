@@ -7,6 +7,11 @@ public interface ClassroomAssignmentRepository extends JpaRepository<ClassroomAs
 
     List<ClassroomAssignment> findByClassroomIdOrderByDueAtDesc(Long classroomId);
 
+    /** Kirishsiz havola kodi bo'yicha (V349); kod allaqachon to'g'rilangan (katta harf). */
+    java.util.Optional<ClassroomAssignment> findByGuestCode(String guestCode);
+
+    boolean existsByGuestCode(String guestCode);
+
     /** O'quvchi ko'radigan topshiriqlar: yopilmaganlari. */
     List<ClassroomAssignment> findByClassroomIdAndClosedAtIsNull(Long classroomId);
 

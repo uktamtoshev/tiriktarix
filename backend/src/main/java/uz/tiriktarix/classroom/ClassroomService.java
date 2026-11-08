@@ -61,7 +61,7 @@ import uz.tiriktarix.quiz.QuizResultRepository;
 public class ClassroomService {
 
     /** Kod alifbosi: adashtiradigan 0/O, 1/I/L yo'q — bola doskadan ko'chiradi. */
-    static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    public static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     static final int CODE_LENGTH = 6;
 
     /** Sinf hisobotidagi «eng ko'p suhbatlashilgan ajdodlar» ro'yxati uzunligi. */
@@ -602,12 +602,15 @@ public class ClassroomService {
     /**
      * Mavzu bo'yicha har bir o'quvchining eng yaxshi urinishi (foiz) — jurnal jadvali uchun.
      * Mikro-darslar (3 savol) kirmaydi: aks holda 3/3 dars butun davr uchun «5» baho bo'lib qolardi.
+     * O'yinlar (B73) ham kirmaydi: «game:...» alohida mavzu, baho emas — jurnalga tushmaydi.
+     * «Birinchi sandiq» (B34, kirish sinovi) ham baho emas.
      */
     static List<PupilTopicScore> perPupil(List<QuizResult> results) {
         Map<Long, int[]> best = new LinkedHashMap<>();
         for (QuizResult r : results) {
             if (r.getProfileId() == null || r.getTotal() <= 0) continue;
-            if (r.getScope() != null && r.getScope().startsWith("lesson:")) continue;
+            if (r.getScope() != null && (r.getScope().startsWith("lesson:") || r.getScope().startsWith("game:")
+                    || "starter".equals(r.getScope()))) continue;
             int pct = (int) Math.round(100.0 * r.getScore() / r.getTotal());
             int[] cur = best.computeIfAbsent(r.getProfileId(), k -> new int[] {0, 0});
             cur[0] = Math.max(cur[0], pct);
@@ -655,6 +658,7 @@ public class ClassroomService {
     public String labelFor(String scope, boolean ru) {
         if (scope == null) return "?";
         if ("riddle".equals(scope)) return ru ? "Ежедневная загадка" : "Kunlik topishmoq";
+        if ("starter".equals(scope)) return ru ? "Первый сундук" : "Birinchi sandiq";
         if (scope.startsWith("lesson:")) {
             // «lesson:era:temuriylar:3» → «Temuriylar davri · dars 4» (indeks 0 dan, ko'rsatish 1 dan)
             String[] parts = scope.split(":");
@@ -662,6 +666,9 @@ public class ClassroomService {
             int number = lessonNumber(parts);
             if (number <= 0 || topic.equals(scope)) return scope;
             return labelFor(topic, ru) + (ru ? " · урок " : " · dars ") + number;
+        }
+        if (scope.startsWith("game:")) {
+            return gameLabel(scope, ru);
         }
         if (scope.startsWith("hero:")) {
             return heroes.findBySlug(scope.substring(5))
@@ -687,6 +694,24 @@ public class ClassroomService {
             }
         }
         return scope;
+    }
+
+    /**
+     * O'yin natijasi (B73): «game:juftlash:temuriylar» → «O'yin · Juftlash · Temuriylar davri»
+     * (ru: «Игра · Пары · Эпоха Тимуридов»); davr «all» bo'lsa — «barcha davrlar» / «все эпохи».
+     * O'yin turi noma'lum bo'lsa scope o'zi qaytadi.
+     */
+    private String gameLabel(String scope, boolean ru) {
+        String[] parts = scope.split(":");
+        if (parts.length < 3) return scope;
+        return uz.tiriktarix.game.GameRound.GameKind.fromCode(parts[1]).map(kind -> {
+            String eraPart = "all".equals(parts[2])
+                    ? (ru ? "все эпохи" : "barcha davrlar")
+                    : eras.findByCode(parts[2])
+                            .map(e -> ru ? firstNonBlank(e.getNameRu(), e.getNameUz()) : e.getNameUz())
+                            .orElse(parts[2]);
+            return (ru ? "Игра · " + kind.labelRu() : "O'yin · " + kind.labelUz()) + " · " + eraPart;
+        }).orElse(scope);
     }
 
     /** «lesson:era:x:3» → 4 (1 dan boshlab); raqam noto'g'ri bo'lsa 0. */
@@ -890,7 +915,7 @@ public class ClassroomService {
     }
 
     /** Bola kichik harf, probel yoki 0/O ni adashtirib yozishi mumkin — to'g'rilab beramiz. */
-    static String normalizeCode(String code) {
+    public static String normalizeCode(String code) {
         String s = code == null ? "" : code.trim().toUpperCase().replace(" ", "").replace("-", "");
         return s.replace('0', 'O').replace('1', 'I').replace('I', 'J').replace('L', 'J');
     }

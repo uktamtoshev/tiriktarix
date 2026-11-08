@@ -6,6 +6,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Anonim o'quvchi profili. MVPda ro'yxatdan o'tish yo'q — brauzer
@@ -57,6 +59,10 @@ public class LearnerProfile {
     private String districtUz;
 
     private String schoolUz;
+
+    /** O'quvchining sinf raqami (V350, 1–11); ro'yxatdan o'tishda ixtiyoriy. null — noma'lum. */
+    @JdbcTypeCode(SqlTypes.SMALLINT) // ustun SMALLINT (V350): ddl-auto=validate turni tekshiradi
+    private Integer grade;
 
     /** Sinf (V320). null — sinfga qo'shilmagan; sinf o'chsa, baza null ga qaytaradi. */
     private Long classroomId;
@@ -353,6 +359,15 @@ public class LearnerProfile {
         this.regionUz = regionUz;
         this.districtUz = districtUz;
         this.schoolUz = schoolUz;
+    }
+
+    /** O'quvchining sinf raqami (V350); noma'lum bo'lsa null. */
+    public Integer getGrade() {
+        return grade;
+    }
+
+    public void setGrade(Integer grade) {
+        this.grade = grade;
     }
 
     public boolean isExcludedFromRanking() {

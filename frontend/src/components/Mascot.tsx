@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, getClientId, isTeacherApplicant, MascotMood, Profile } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isTeacherApplicant, MascotMood } from "@/lib/api";
+import { useProfile } from "@/lib/catalog";
 import { useT } from "@/lib/lang";
 
 /**
@@ -55,13 +56,14 @@ const TXT = {
   },
 };
 
+const NO_SUBSCRIBE = () => () => {};
+
 export default function Mascot() {
   const t = useT(TXT);
   const [mood, setMood] = useState<MascotMood>("happy");
   const [message, setMessage] = useState<string | null>(null);
   const [out, setOut] = useState(false);
   const [popKey, setPopKey] = useState(0);
-  const [ready, setReady] = useState(false);
   const duckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseMood = useRef<MascotMood>("happy");
   /*
@@ -88,35 +90,49 @@ export default function Mascot() {
     }, forSeconds * 1000);
   }, []);
 
-  useEffect(() => {
-    // Ariza bergan o'qituvchiga maskot ko'rsatilmaydi (bolalar mexanikasi emas)
-    if (isTeacherApplicant()) return;
-    let greetTimer: ReturnType<typeof setTimeout> | null = null;
-    api<Profile>(`/api/profile/${getClientId()}`)
-      .then((p) => {
-        baseMood.current = p.activeToday || p.shieldUsedToday ? "happy" : "sad";
-        setMood(baseMood.current);
-        setReady(true);
-        // Sahifa ochilgach biroz kutib, salomlashib chiqadi
-        greetTimer = setTimeout(() => {
-          const txt = tRef.current;
-          if (p.shieldUsedToday) {
-            // Qalqon seriyani saqladi — xafalik emas, quvonch (B05)
-            popOut("happy", txt.shieldSaved, 7);
-          } else if (p.activeToday) {
-            popOut("happy", txt.idle.happy, 5);
-          } else {
-            const shields = p.streakShields > 0 ? txt.withShields(p.streakShields) : "";
-            popOut(
-              "sad",
-              p.streakDays > 0 ? txt.streak(p.streakDays) + shields : txt.idle.sad,
-              7
-            );
-          }
-        }, 1200);
-      })
-      .catch(() => setReady(false));
+  /* Ariza bergan o'qituvchiga maskot ko'rsatilmaydi (bolalar mexanikasi emas) va profil ham
+     so'ralmaydi. Serverda va gidratatsiyada «yashirin» (true) — bayroq keyin localStorage'dan. */
+  const hidden = useSyncExternalStore(NO_SUBSCRIBE, isTeacherApplicant, () => true);
+  // Profil umumiy keshdan (lib/catalog.tsx): sahifa almashganda qayta so'ralmaydi
+  const profile = useProfile(!hidden).data;
+  const ready = Boolean(profile) && !hidden;
 
+  /*
+    Salomlashuv BIR MARTA — profil birinchi marta paydo bo'lganda. Keyingi yangilanishlar
+    (XP voqeasi, 30 soniyalik kesh) maskotni qayta sakratmaydi.
+  */
+  const greeted = useRef(false);
+  const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const greetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!profile || hidden || greeted.current) return;
+    greeted.current = true;
+    const p = profile;
+    baseMood.current = p.activeToday || p.shieldUsedToday ? "happy" : "sad";
+    // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
+    moodTimer.current = setTimeout(() => setMood(baseMood.current), 0);
+    // Sahifa ochilgach biroz kutib, salomlashib chiqadi
+    greetTimer.current = setTimeout(() => {
+      const txt = tRef.current;
+      if (p.shieldUsedToday) {
+        // Qalqon seriyani saqladi — xafalik emas, quvonch (B05)
+        popOut("happy", txt.shieldSaved, 7);
+      } else if (p.activeToday) {
+        popOut("happy", txt.idle.happy, 5);
+      } else {
+        const shields = p.streakShields > 0 ? txt.withShields(p.streakShields) : "";
+        popOut(
+          "sad",
+          p.streakDays > 0 ? txt.streak(p.streakDays) + shields : txt.idle.sad,
+          7
+        );
+      }
+    }, 1200);
+    // Taymerlar bu effektning tozalashida EMAS: profil yangilansa (yangi obyekt) salomlashuv
+    // bekor bo'lib qolmasin — ular komponent o'chganda tozalanadi (pastdagi effekt).
+  }, [profile, hidden, popOut]);
+
+  useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<{ mood: MascotMood; message: string }>).detail;
       if (!detail) return;
@@ -128,8 +144,9 @@ export default function Mascot() {
     window.addEventListener("tirik-mascot", handler);
     return () => {
       window.removeEventListener("tirik-mascot", handler);
-      if (greetTimer) clearTimeout(greetTimer);
       if (duckTimer.current) clearTimeout(duckTimer.current);
+      if (moodTimer.current) clearTimeout(moodTimer.current);
+      if (greetTimer.current) clearTimeout(greetTimer.current);
     };
   }, [popOut]);
 

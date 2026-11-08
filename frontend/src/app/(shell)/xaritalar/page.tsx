@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { api, Era, MapFeature } from "@/lib/api";
+import { api, MapFeature } from "@/lib/api";
+import { NO_ERAS, useEras } from "@/lib/catalog";
 import CentralAsiaBase from "@/components/art/CentralAsiaBase";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
@@ -12,7 +13,7 @@ import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
-import { countryQuery, useCountry } from "@/lib/country";
+import { useCountry } from "@/lib/country";
 import { eraName, mapFeature } from "@/lib/content.ru";
 
 const TXT = {
@@ -85,50 +86,33 @@ export default function XaritalarPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
-  const [eras, setEras] = useState<Era[]>([]);
-  const [eraCode, setEraCode] = useState<string | null>(null);
+  // Davrlar umumiy keshdan (lib/catalog.tsx); birinchi davr — boshlang'ich tanlov
+  const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
+  const eras = erasData ?? NO_ERAS;
+  const [pickedCode, setEraCode] = useState<string | null>(null);
+  const eraCode = pickedCode ?? erasData?.[0]?.code ?? null;
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // Fon: joriy davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(eraCode);
-  /* Yuklash holati: har bir so'rov natijasi qaysi kalit (mamlakat/davr, urinish)
-     uchun kelganini eslaydi — kalit o'zgarsa u o'zi «yuklanmoqda»ga qaytadi. */
+  /* Qatlamlar yuklash holati: natija qaysi (davr, urinish) uchun kelganini eslaydi —
+     kalit o'zgarsa u o'zi «yuklanmoqda»ga qaytadi. */
   const [reloadKey, setReloadKey] = useState(0);
-  const erasKey = `${country}|${reloadKey}`;
   const featKey = `${eraCode}|${reloadKey}`;
   type Outcome = { key: string; ok: boolean; err?: unknown };
-  const [erasOutcome, setErasOutcome] = useState<Outcome | null>(null);
   const [featOutcome, setFeatOutcome] = useState<Outcome | null>(null);
-  const erasNow = erasOutcome?.key === erasKey ? erasOutcome : null;
   const featNow = featOutcome?.key === featKey ? featOutcome : null;
-  const failed = [erasNow, featNow].find((o) => o && !o.ok);
-  const status: "loading" | "ready" | "error" = failed
+  const erasNow = erasData ? { ok: true } : null;
+  const failedErr: { err?: unknown } | undefined = erasError
+    ? { err: erasError }
+    : featNow && !featNow.ok
+      ? featNow
+      : undefined;
+  const status: "loading" | "ready" | "error" = failedErr
     ? "error"
     : erasNow && (eraCode === null || featNow)
       ? "ready"
       : "loading";
-
-  useEffect(() => {
-    /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
-       kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
-       Shuning uchun javob faqat effekt hali tirik bo'lsa qo'llanadi. */
-    let live = true;
-    const keep =
-      <T,>(apply: (v: T) => void) =>
-      (v: T) => {
-        if (live) apply(v);
-      };
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep((list: Era[]) => {
-        setEras(list);
-        setEraCode((code) => code ?? list[0]?.code ?? null);
-        setErasOutcome({ key: erasKey, ok: true });
-      }))
-      .catch(keep((err: unknown) => setErasOutcome({ key: erasKey, ok: false, err })));
-    return () => {
-      live = false;
-    };
-  }, [country, erasKey]);
 
   useEffect(() => {
     if (!eraCode) return;
@@ -163,7 +147,13 @@ export default function XaritalarPage() {
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
       {status === "error" && (
-        <OfflineNotice error={failed?.err} onRetry={() => setReloadKey((k) => k + 1)} />
+        <OfflineNotice
+          error={failedErr?.err}
+          onRetry={() => {
+            if (erasError) void refreshEras();
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
       {!erasNow && eras.length === 0 && <SkeletonCards count={2} />}
 

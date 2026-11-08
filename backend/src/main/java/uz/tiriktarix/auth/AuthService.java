@@ -5,11 +5,13 @@ import java.time.Period;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import uz.tiriktarix.assignment.GuestAssignmentService;
 import uz.tiriktarix.avatar.AvatarService;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.LearnerProfileRepository;
@@ -54,13 +56,28 @@ public class AuthService {
     private final AvatarService avatarService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    /** Kirishsiz havola natijalarini hisobga bog'lash (B77); eski sinovlarda null. */
+    private final GuestAssignmentService guestAssignments;
 
+    /** Mehmon natijalarisiz shakl: eski sinovlar shuni chaqiradi. */
     public AuthService(UserRepository userRepository,
                        LearnerProfileRepository profileRepository,
                        ProfileService profileService,
                        AvatarService avatarService,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService) {
+        this(userRepository, profileRepository, profileService, avatarService, passwordEncoder, jwtService, null);
+    }
+
+    @Autowired
+    public AuthService(UserRepository userRepository,
+                       LearnerProfileRepository profileRepository,
+                       ProfileService profileService,
+                       AvatarService avatarService,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       GuestAssignmentService guestAssignments) {
+        this.guestAssignments = guestAssignments;
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.profileService = profileService;
@@ -85,16 +102,21 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu taxallus band");
         }
 
-        // «Men o'qituvchiman» (B52): qisqa yo'l — tug'ilgan sana, qahramon va maskot yo'q
+        // «Men o'qituvchiman» (B52): qisqa yo'l — tug'ilgan sana, qahramon va maskot yo'q.
+        // O'quvchida (B34) ism, sana va maktab ixtiyoriy: to'ldirilgan bo'lsa, tekshiruv avvalgidek.
         boolean teacher = Boolean.TRUE.equals(request.teacher());
-        String firstName = person(request.firstName(), "Ism");
-        String lastName = person(request.lastName(), "Familiya");
-        LocalDate birthDate = teacher && (request.birthDate() == null || request.birthDate().isBlank())
-                ? null
-                : birthDate(request.birthDate());
-        String region = text(request.region(), "Viloyat", 60);
-        String district = text(request.district(), "Tuman", 80);
-        String school = text(request.school(), "Maktab", 120);
+        String firstName = teacher ? person(request.firstName(), "Ism")
+                : personOptional(request.firstName(), "Ism");
+        String lastName = teacher ? person(request.lastName(), "Familiya")
+                : personOptional(request.lastName(), "Familiya");
+        LocalDate birthDate = birthDateOptional(request.birthDate());
+        String region = teacher ? text(request.region(), "Viloyat", 60)
+                : textOptional(request.region(), "Viloyat", 60);
+        String district = teacher ? text(request.district(), "Tuman", 80)
+                : textOptional(request.district(), "Tuman", 80);
+        String school = teacher ? text(request.school(), "Maktab", 120)
+                : textOptional(request.school(), "Maktab", 120);
+        Integer grade = teacher ? null : gradeOptional(request.grade());
 
         User user = new User(username, passwordEncoder.encode(password));
         if (teacher) {
@@ -126,13 +148,45 @@ public class AuthService {
         // Haqiqiy ism DISPLAY NAME GA YOZILMAYDI: reytingda va suhbatda bola
         // taxallus bilan qoladi, ismini boshqa bolalar ko'rmaydi.
         profile.fillPersonalDetails(firstName, lastName, birthDate, region, district, school);
+        profile.setGrade(grade);
         profileRepository.save(profile);
+        // Kirishsiz havola (B77): shu brauzerdan yechilgan mehmon natijalari endi shu hisobniki
+        if (!teacher && guestAssignments != null) {
+            guestAssignments.claim(anonymousClientId, profile);
+        }
         if (!teacher) {
             avatarService.initialise(profile, request.gender() == null ? "MALE" : request.gender(),
                     request.archetype(), request.mascot());
         }
 
         return result(user, profile, true);
+    }
+
+    /**
+     * Ism, maktab va sinfni keyin to'ldirish (B34): ro'yxatdan o'tish qisqa, qolganini bola
+     * sinfga qo'shilganda kiritadi. Faqat berilgan (bo'sh bo'lmagan) maydonlar o'zgaradi —
+     * qolganlari saqlanadi; berilganlari ro'yxatdan o'tishdagi bilan bir xil qoidalar bo'yicha tekshiriladi.
+     */
+    @Transactional
+    public AuthResult updateDetails(AuthPrincipal principal, AuthController.DetailsRequest request) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring"));
+        LearnerProfile profile = profileOf(principal);
+        String firstName = orKeep(personOptional(request.firstName(), "Ism"), profile.getFirstName());
+        String lastName = orKeep(personOptional(request.lastName(), "Familiya"), profile.getLastName());
+        LocalDate birthDate = orKeep(birthDateOptional(request.birthDate()), profile.getBirthDate());
+        String region = orKeep(textOptional(request.region(), "Viloyat", 60), profile.getRegionUz());
+        String district = orKeep(textOptional(request.district(), "Tuman", 80), profile.getDistrictUz());
+        String school = orKeep(textOptional(request.school(), "Maktab", 120), profile.getSchoolUz());
+        Integer grade = orKeep(gradeOptional(request.grade()), profile.getGrade());
+        profile.fillPersonalDetails(firstName, lastName, birthDate, region, district, school);
+        profile.setGrade(grade);
+        profileRepository.save(profile);
+        return result(user, profile, false);
+    }
+
+    private static <T> T orKeep(T value, T current) {
+        return value != null ? value : current;
     }
 
     private AuthResult result(User user, LearnerProfile profile, boolean withToken) {
@@ -301,6 +355,36 @@ public class AuthService {
                     field + " faqat harflardan iborat bo'lsin");
         }
         return name;
+    }
+
+    /** Ixtiyoriy ism/familiya (B34): bo'sh — null; to'ldirilgan bo'lsa {@link #person} qoidalari. */
+    static String personOptional(String value, String field) {
+        return isBlank(value) ? null : person(value, field);
+    }
+
+    /** Ixtiyoriy matn (hudud, maktab): bo'sh — null; to'ldirilgan bo'lsa {@link #text} qoidalari. */
+    static String textOptional(String value, String field, int max) {
+        return isBlank(value) ? null : text(value, field, max);
+    }
+
+    /** Ixtiyoriy tug'ilgan sana: bo'sh — null; to'ldirilgan bo'lsa {@link #birthDate} qoidalari. */
+    static LocalDate birthDateOptional(String raw) {
+        return isBlank(raw) ? null : birthDate(raw);
+    }
+
+    /** Sinf raqami: 1..11 yoki null (ko'rsatilmagan). */
+    static Integer gradeOptional(Integer grade) {
+        if (grade == null) {
+            return null;
+        }
+        if (grade < 1 || grade > 11) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sinf 1–11 oralig'ida bo'lsin");
+        }
+        return grade;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static String text(String value, String field, int max) {

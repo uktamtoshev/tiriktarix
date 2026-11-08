@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWeakDevice, resolveLite } from "../lite";
+import { isMediumDevice, isWeakDevice, resolveLite, resolveMotion } from "../lite";
 
 /**
  * Engil rejim qoidasi. Sust telefonni qo'lda sinab bo'lmaydi — qaror shu
@@ -52,5 +52,52 @@ describe("resolveLite", () => {
   it("«auto» qurilmaga qaraydi", () => {
     expect(resolveLite("auto", true)).toBe(true);
     expect(resolveLite("auto", false)).toBe(false);
+  });
+});
+
+/**
+ * O'rtacha Android (B44): sust emas, lekin og'ir o'tish animatsiyalari unga qiyin.
+ */
+describe("isMediumDevice", () => {
+  it("Android, 6 yadro — o'rtacha", () => {
+    expect(isMediumDevice({ android: true, cores: 6 })).toBe(true);
+    expect(isMediumDevice({ android: true, cores: 8, memory: 6 })).toBe(true);
+  });
+
+  it("Android, 8 yadro va 8 GB — kuchli", () => {
+    expect(isMediumDevice({ android: true, cores: 8, memory: 8 })).toBe(false);
+  });
+
+  it("iPhone (Android emas) — hech qachon o'rtacha emas", () => {
+    expect(isMediumDevice({ cores: 6 })).toBe(false);
+    expect(isMediumDevice({ android: false, cores: 6, memory: 4 })).toBe(false);
+  });
+
+  it("sust qurilma — o'rtacha emas (u engil rejimga o'tadi)", () => {
+    expect(isMediumDevice({ android: true, cores: 4 })).toBe(false);
+    expect(isMediumDevice({ android: true, cores: 6, memory: 2 })).toBe(false);
+    expect(isMediumDevice({ android: true, cores: 6, saveData: true })).toBe(false);
+  });
+
+  it("ma'lumot yo'q — kuchli deb hisoblanadi", () => {
+    expect(isMediumDevice({ android: true })).toBe(false);
+  });
+});
+
+describe("resolveMotion", () => {
+  it("engil rejim — animatsiya yo'q", () => {
+    expect(resolveMotion("on", false, false)).toBe("none");
+    expect(resolveMotion("auto", true, false)).toBe("none");
+    expect(resolveMotion("auto", true, true)).toBe("none");
+  });
+
+  it("«off» — o'rtacha qurilmada ham to'liq", () => {
+    expect(resolveMotion("off", false, true)).toBe("full");
+    expect(resolveMotion("off", true, false)).toBe("full");
+  });
+
+  it("o'rtacha qurilma — qisqa, oddiy — to'liq", () => {
+    expect(resolveMotion("auto", false, true)).toBe("short");
+    expect(resolveMotion("auto", false, false)).toBe("full");
   });
 });

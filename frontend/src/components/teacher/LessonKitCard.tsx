@@ -1,0 +1,345 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useLang, useT } from "@/lib/lang";
+import { AdminButton, AdminCard, Empty, Pill } from "@/components/admin/ui";
+import {
+  inLang,
+  KIT_DUE_DAYS,
+  kitHeroName,
+  kitLinks,
+  kitQuestionsText,
+  kitQuestionView,
+  LessonKit,
+  KitQuestion,
+} from "@/lib/teacher";
+import { formatYear } from "@/lib/eras";
+import type { GameKind } from "@/lib/games";
+
+const TXT = {
+  uz: {
+    panel: "Darsni boshlash",
+    battle: "Sinf jangi",
+    battleHint: "Proyektorda butun sinf bilan",
+    battleOpen: "Ochish →",
+    games: "O'yinlar",
+    gamesHint: "Proyektor rejimida ochiladi",
+    print: "Chop etish",
+    printHint: "Test, kartochkalar va dars paketi",
+    printOpen: "Chop etish →",
+    assign: "Topshiriq berish",
+    assignHint: (d: number) => `Mavzu to'ldirilgan, muddat — ${d} kun`,
+    assignOpen: "Topshiriq yaratish →",
+    assignClass: "Sinf",
+    noClass: "Avval sinf yarating",
+    film: "Film + 3 savol",
+    noFilm: "Bu davr uchun film hali yo'q",
+    filmShow: "3 savolni ko'rsatish",
+    filmHide: "Yashirish",
+    filmOpen: "Filmni ochish →",
+    filmNoQuestions: "Film uchun savollar yo'q",
+    minutes: (n: number) => `${n} daq.`,
+    chat: "Ajdod bilan suhbat uchun 3 savol",
+    noChat: "Suhbat savollari hali yo'q",
+    chatOpen: "Suhbatni ochish →",
+    questions: "10 savol",
+    questionsHint: "Savolni bosing — to'g'ri javob va izoh ochiladi",
+    noQuestions: "Bu davr uchun savollar hali yo'q",
+    other: "Boshqa to'plam",
+    otherBusy: "Yuklanmoqda…",
+    copy: "Nusxa: savollar matni",
+    copied: "Savollar nusxalandi",
+    copyFail: "Nusxalab bo'lmadi",
+    events: "5 voqea",
+    noEvents: "Voqealar hali yo'q",
+    correct: "To'g'ri javob",
+    explanation: "Izoh",
+    expand: "Javobni ko'rsatish",
+    textTitle: "Bugungi dars",
+    questionLabel: (n: number, text: string) => `${n}-savol: ${text}`,
+    gameName: {
+      juftlash: "Juftlash",
+      tartibla: "Tartibla",
+      "qaysi-davr": "Qaysi davr?",
+      tezkor: "Tezkor takror",
+      xaritada: "Xaritada top",
+    } as Record<string, string>,
+  },
+  ru: {
+    panel: "Начать урок",
+    battle: "Битва класса",
+    battleHint: "На проекторе со всем классом",
+    battleOpen: "Открыть →",
+    games: "Игры",
+    gamesHint: "Откроются в режиме проектора",
+    print: "Распечатать",
+    printHint: "Тест, карточки и пакет к уроку",
+    printOpen: "Распечатать →",
+    assign: "Дать задание",
+    assignHint: (d: number) => `Тема заполнена, срок — ${d} дн.`,
+    assignOpen: "Создать задание →",
+    assignClass: "Класс",
+    noClass: "Сначала создайте класс",
+    film: "Фильм + 3 вопроса",
+    noFilm: "Для этой эпохи пока нет фильма",
+    filmShow: "Показать 3 вопроса",
+    filmHide: "Скрыть",
+    filmOpen: "Открыть фильм →",
+    filmNoQuestions: "Вопросов к фильму нет",
+    minutes: (n: number) => `${n} мин`,
+    chat: "3 вопроса для беседы с предком",
+    noChat: "Вопросов для беседы пока нет",
+    chatOpen: "Открыть беседу →",
+    questions: "10 вопросов",
+    questionsHint: "Нажмите на вопрос — откроются верный ответ и пояснение",
+    noQuestions: "Для этой эпохи пока нет вопросов",
+    other: "Другой набор",
+    otherBusy: "Загрузка…",
+    copy: "Копировать текст вопросов",
+    copied: "Вопросы скопированы",
+    copyFail: "Не удалось скопировать",
+    events: "5 событий",
+    noEvents: "Событий пока нет",
+    correct: "Верный ответ",
+    explanation: "Пояснение",
+    expand: "Показать ответ",
+    textTitle: "Сегодняшний урок",
+    questionLabel: (n: number, text: string) => `Вопрос ${n}: ${text}`,
+    gameName: {
+      juftlash: "Пары",
+      tartibla: "По порядку",
+      "qaysi-davr": "Какая эпоха?",
+      tezkor: "Быстрое повторение",
+      xaritada: "Найди на карте",
+    } as Record<string, string>,
+  },
+};
+
+const LINK = "inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline";
+const TILE = "min-h-[96px]";
+
+/** Savol qatori: bosilsa to'g'ri javob va izoh ochiladi. */
+function QuestionRow({ q, n }: { q: KitQuestion; n: number }) {
+  const t = useT(TXT);
+  const { lang } = useLang();
+  const [open, setOpen] = useState(false);
+  const v = kitQuestionView(q, lang);
+  const hero = kitHeroName(q, lang);
+  return (
+    <li className="min-w-0 rounded-sm border border-zar/15 bg-steel/40">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={t.questionLabel(n, v.text)}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-[44px] w-full items-start gap-3 px-3 py-2 text-left text-sm text-parchment"
+      >
+        <span className="font-display text-xs font-bold text-zar-bright">{n}.</span>
+        <span className="min-w-0 flex-1 break-words">{v.text}</span>
+        <span aria-hidden className="text-dust">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <div className="space-y-2 border-t border-zar/10 px-3 py-2">
+          {hero && <p className="text-[11px] text-dust">{hero}</p>}
+          <ul className="space-y-1">
+            {v.options.map((o, i) => (
+              <li
+                key={i}
+                data-testid={i === q.correctIndex ? "correct-option" : undefined}
+                className={`rounded-sm px-2 py-1 text-sm ${i === q.correctIndex ? "border border-feruza/50 bg-feruza/12 font-semibold text-feruza-bright" : "text-dust"}`}
+              >
+                {i === q.correctIndex && <span className="sr-only">{t.correct}: </span>}
+                {i === q.correctIndex ? "✓ " : ""}
+                {o}
+              </li>
+            ))}
+          </ul>
+          {v.explanation && (
+            <p className="text-xs text-dust">
+              <span className="font-semibold text-parchment">{t.explanation}: </span>
+              {v.explanation}
+            </p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * «Bugungi dars» to'plami (B64): 6 plitkali «Darsni boshlash» paneli, 10 savol, 5 voqea.
+ * Hamma havola `kitLinks` orqali; bo'sh holatlar (film yo'q, voqea yo'q) sahifani buzmaydi.
+ */
+export default function LessonKitCard({
+  kit,
+  classes = [],
+  classId = null,
+  onClassChange,
+  onShuffle,
+  shuffling = false,
+}: {
+  kit: LessonKit;
+  classes?: { id: number; nameUz: string }[];
+  classId?: number | null;
+  onClassChange?: (id: number) => void;
+  onShuffle?: () => void;
+  shuffling?: boolean;
+}) {
+  const t = useT(TXT);
+  const { lang } = useLang();
+  const links = kitLinks(kit.eraCode);
+  const [filmOpen, setFilmOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const eraTitle = inLang(kit.eraNameRu, kit.eraNameUz, lang);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(kitQuestionsText(kit.questions, lang, `${t.textTitle} · ${eraTitle}`));
+      setCopyState("ok");
+    } catch {
+      setCopyState("fail");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <AdminCard title={t.panel}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* 1. Sinf jangi */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">⚔️ {t.battle}</p>
+            <p className="mt-1 text-[11px] text-dust">{t.battleHint}</p>
+            <Link href={links.sinfJangi} className={LINK}>{t.battleOpen}</Link>
+          </div>
+
+          {/* 2. O'yinlar */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">🎲 {t.games}</p>
+            <p className="mt-1 text-[11px] text-dust">{t.gamesHint}</p>
+            <div className="mt-1 flex flex-wrap gap-x-3">
+              {kit.games.map((g) => (
+                <Link key={g} href={links.games(g as GameKind)} className={LINK}>
+                  {t.gameName[g] ?? g}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Chop etish */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">🖨 {t.print}</p>
+            <p className="mt-1 text-[11px] text-dust">{t.printHint}</p>
+            <Link href={links.print} target="_blank" rel="noopener" className={LINK}>{t.printOpen}</Link>
+          </div>
+
+          {/* 4. Topshiriq berish */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">📝 {t.assign}</p>
+            <p className="mt-1 text-[11px] text-dust">{classes.length === 0 ? t.noClass : t.assignHint(KIT_DUE_DAYS)}</p>
+            {classes.length > 1 && (
+              <label className="mt-1 flex items-center gap-2 text-[11px] text-dust">
+                {t.assignClass}
+                <select
+                  value={classId ?? ""}
+                  onChange={(e) => onClassChange?.(Number(e.target.value))}
+                  className="min-h-[44px] rounded-sm border border-zar/25 bg-steel/70 px-2 text-sm text-parchment"
+                >
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.nameUz}</option>)}
+                </select>
+              </label>
+            )}
+            <Link href={links.assign(classes.length ? classId ?? classes[0].id : null)} className={LINK}>{t.assignOpen}</Link>
+          </div>
+
+          {/* 5. Film + 3 savol */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">🎬 {t.film}</p>
+            {kit.film ? (
+              <>
+                <p className="mt-1 break-words text-sm text-parchment">
+                  {kit.film.posterEmoji ?? "🎞️"} {inLang(kit.film.titleRu, kit.film.titleUz, lang)}
+                  {kit.film.durationMinutes ? <span className="text-dust"> · {t.minutes(kit.film.durationMinutes)}</span> : null}
+                </p>
+                <div className="flex flex-wrap gap-x-3">
+                  <Link href={links.film(kit.film.id)} className={LINK}>{t.filmOpen}</Link>
+                  <button type="button" aria-expanded={filmOpen} onClick={() => setFilmOpen((o) => !o)} className={LINK}>
+                    {filmOpen ? t.filmHide : t.filmShow}
+                  </button>
+                </div>
+                {filmOpen && (
+                  kit.filmQuestions.length === 0
+                    ? <p className="text-[11px] text-dust">{t.filmNoQuestions}</p>
+                    : <ul className="mt-2 space-y-2">{kit.filmQuestions.map((q, i) => <QuestionRow key={q.id} q={q} n={i + 1} />)}</ul>
+                )}
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-dust">{t.noFilm}</p>
+            )}
+          </div>
+
+          {/* 6. Ajdod bilan suhbat */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">💬 {t.chat}</p>
+            {kit.chatPrompts.length === 0 ? (
+              <p className="mt-1 text-sm text-dust">{t.noChat}</p>
+            ) : (
+              <ul className="mt-1 space-y-2">
+                {kit.chatPrompts.map((c) => (
+                  <li key={c.heroSlug} className="min-w-0 text-sm text-parchment">
+                    <span className="font-semibold text-zar-bright">{inLang(c.heroNameRu, c.heroNameUz, lang)}: </span>
+                    <span className="break-words">{inLang(c.questionRu, c.questionUz, lang)}</span>
+                    <Link href={links.hero(c.heroSlug)} className={`${LINK} ml-2`}>{t.chatOpen}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </AdminCard>
+
+      <AdminCard
+        title={t.questions}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {onShuffle && (
+              <AdminButton size="sm" className="min-h-[44px]" onClick={onShuffle} disabled={shuffling}>
+                {shuffling ? t.otherBusy : t.other}
+              </AdminButton>
+            )}
+            <AdminButton size="sm" className="min-h-[44px]" onClick={copy} disabled={kit.questions.length === 0}>
+              {t.copy}
+            </AdminButton>
+          </div>
+        }
+      >
+        <p className="mb-3 text-[11px] text-dust">{t.questionsHint}</p>
+        {copyState !== "idle" && (
+          <p role="status" className={`mb-3 text-xs ${copyState === "ok" ? "text-feruza-bright" : "text-[#e8a99f]"}`}>
+            {copyState === "ok" ? t.copied : t.copyFail}
+          </p>
+        )}
+        {kit.questions.length === 0 ? (
+          <Empty>{t.noQuestions}</Empty>
+        ) : (
+          <ul className="space-y-2">{kit.questions.map((q, i) => <QuestionRow key={q.id} q={q} n={i + 1} />)}</ul>
+        )}
+      </AdminCard>
+
+      <AdminCard title={t.events}>
+        {kit.events.length === 0 ? (
+          <Empty>{t.noEvents}</Empty>
+        ) : (
+          <ul className="space-y-1">
+            {kit.events.map((e) => (
+              <li key={e.id} className="flex min-w-0 items-baseline gap-3 text-sm text-parchment">
+                <Pill tone="info">{formatYear(e.yearFrom, lang)}</Pill>
+                <span className="min-w-0 break-words">{inLang(e.titleRu, e.titleUz, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminCard>
+    </div>
+  );
+}

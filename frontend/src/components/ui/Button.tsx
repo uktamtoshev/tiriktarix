@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ComponentProps, ReactNode } from "react";
 
 type Variant = "zar" | "steel" | "ghost" | "qon";
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "lg" | "xl";
 
 const BASE =
   "relative inline-flex items-center justify-center gap-2 font-display font-semibold uppercase tracking-[0.12em] " +
@@ -34,6 +34,8 @@ const SIZES: Record<Size, string> = {
   sm: "px-4 py-2 text-[11px]",
   md: "px-6 py-3 text-xs sm:text-[13px]",
   lg: "px-9 py-4 text-sm sm:text-base",
+  // Onboarding (B34): bola barmog'i uchun — balandligi kamida 56 px
+  xl: "min-h-[56px] px-8 py-4 text-sm sm:text-base",
 };
 
 type CommonProps = {

@@ -10,7 +10,8 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { api, Era, FactCard, Hero } from "@/lib/api";
+import { api, FactCard, Hero } from "@/lib/api";
+import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
@@ -144,8 +145,11 @@ export default function LibraryPage() {
   const { lang } = useLang();
   const { country } = useCountry();
   const lite = useLite();
-  const [heroes, setHeroes] = useState<Hero[]>([]);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Ajdodlar va davrlar umumiy keshdan (lib/catalog.tsx)
+  const { data: heroesData, error: heroesError, refresh: refreshHeroes } = useHeroes(country);
+  const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
+  const heroes = heroesData ?? NO_HEROES;
+  const eras = erasData ?? NO_ERAS;
   const [cards, setCards] = useState<FactCard[]>([]);
   const urlFilter = useSyncExternalStore(NO_SUBSCRIBE, readFilterFromUrl, serverFilter);
   /* Manzil faqat BOSHLANG'ICH qiymatni beradi: bola chipni bosgach, uning
@@ -167,8 +171,10 @@ export default function LibraryPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const loadKey = `${country}|${reloadKey}`;
   const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const cardsNow = outcome?.key === loadKey ? outcome : null;
+  const catalogError = heroesError ?? erasError;
   const status: "loading" | "ready" | "error" =
-    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
+    catalogError || (cardsNow && !cardsNow.ok) ? "error" : cardsNow ? "ready" : "loading";
   // Flesh-kartalar — sahifa ustidagi qatlam. Oddiy Xazina ko'rinishi tegilmaydi.
   const [flashcards, setFlashcards] = useState(false);
   /* «+ Kartaga»: qo'shilgan kartochkalar (takroran bosilmasin) va tost matni */
@@ -205,12 +211,6 @@ export default function LibraryPage() {
     const fail = (err: unknown) => {
       if (live) setOutcome({ key: loadKey, ok: false, err });
     };
-    api<Hero[]>(`/api/heroes${countryQuery(country)}`)
-      .then(keep(setHeroes))
-      .catch(fail);
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(fail);
     // ~1800 kartochka — sust 2G uchun taymaut kattaroq (30 s).
     api<FactCard[]>(`/api/library/factcards${countryQuery(country)}`, undefined, { timeoutMs: 30_000 })
       .then(
@@ -367,8 +367,12 @@ export default function LibraryPage() {
 
       {status === "error" && (
         <OfflineNotice
-          error={outcome?.err}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          error={catalogError ?? cardsNow?.err}
+          onRetry={() => {
+            if (heroesError) void refreshHeroes();
+            if (erasError) void refreshEras();
+            setReloadKey((k) => k + 1);
+          }}
         />
       )}
 

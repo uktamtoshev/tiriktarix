@@ -70,6 +70,15 @@ public class QuizController {
         return size == null ? quizService.heroQuiz(slug) : quizService.heroQuiz(slug, QuizService.clampSize(size, 0));
     }
 
+    /**
+     * «Birinchi sandiq» (B34): ro'yxatdan o'tmagan bola uchun 3 savol (rasmli ajdodlar afzal).
+     * {@code grade} — sinf (7–9); noma'lum bo'lsa eng birinchi davr.
+     */
+    @GetMapping("/starter")
+    public List<QuizService.StarterQuestionDto> starterQuiz(@RequestParam(required = false) Integer grade) {
+        return quizService.starterQuiz(grade);
+    }
+
     @GetMapping("/era/{code}")
     public List<QuestionDto> eraQuiz(@PathVariable String code,
                                      @RequestParam(required = false) Integer size) {

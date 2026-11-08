@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   api,
-  Era,
   Film,
   FilmWatchState,
   QuizQuestion,
@@ -11,6 +10,7 @@ import {
   getClientId,
   tellMascot,
 } from "@/lib/api";
+import { NO_ERAS, useEras } from "@/lib/catalog";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
@@ -222,7 +222,9 @@ export default function FilmlarPage() {
   useEffect(() => {
     tRef.current = t;
   }, [t]);
-  const [eras, setEras] = useState<Era[]>([]);
+  // Davrlar umumiy keshdan (lib/catalog.tsx)
+  const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
+  const eras = erasData ?? NO_ERAS;
   const [films, setFilms] = useState<Film[]>([]);
   const [eraId, setEraId] = useState<number | null>(null);
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
@@ -238,8 +240,9 @@ export default function FilmlarPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const loadKey = `${country}|${reloadKey}`;
   const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
+  const filmsNow = outcome?.key === loadKey ? outcome : null;
   const status: "loading" | "ready" | "error" =
-    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
+    erasError || (filmsNow && !filmsNow.ok) ? "error" : filmsNow ? "ready" : "loading";
   /** Ko'rish hisobi: filmId → holat. Test tugmasi shu holatdan yonadi. */
   const [watches, setWatches] = useState<Record<number, FilmWatchState>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -262,9 +265,6 @@ export default function FilmlarPage() {
     const fail = (err: unknown) => {
       if (live) setOutcome({ key: loadKey, ok: false, err });
     };
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(fail);
     api<Film[]>(`/api/films${countryQuery(country)}`)
       .then(
         keep((v: Film[]) => {
@@ -366,7 +366,13 @@ export default function FilmlarPage() {
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
       {status === "error" && (
-        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
+        <OfflineNotice
+          error={erasError ?? filmsNow?.err}
+          onRetry={() => {
+            if (erasError) void refreshEras();
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
       {status === "loading" && <SkeletonCards count={4} />}
 

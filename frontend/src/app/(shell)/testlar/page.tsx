@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   api,
   ApiError,
@@ -27,7 +27,7 @@ import {
   subscribeQuizDecks,
 } from "@/lib/flashcards";
 import ReviewQuiz from "@/components/ReviewQuiz";
-import Button from "@/components/ui/Button";
+import Button, { ButtonLink } from "@/components/ui/Button";
 import { clearQuiz, listSavedQuizzes, loadQuiz, quizKey, SavedQuiz } from "@/lib/quizStorage";
 import { ruPlural } from "@/lib/teacher";
 import { goldHint } from "@/lib/quizHints";
@@ -40,8 +40,11 @@ import { CornerFrame } from "@/components/ui/Ornament";
 import { pick, useLang, useT } from "@/lib/lang";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
-import { countryQuery, useCountry } from "@/lib/country";
+import { useCountry } from "@/lib/country";
+import { NO_ERAS, useEras } from "@/lib/catalog";
+import { isGradeEra, orderErasForGrade, useCurriculum, useGrade } from "@/lib/grade";
 import { eraDescription, eraName } from "@/lib/content.ru";
+import { GAMES, GAME_TXT } from "@/lib/games";
 
 const TXT = {
   ru: {
@@ -81,6 +84,7 @@ const TXT = {
     subtitle:
       "Выбери эпоху и оружие, проверь свои знания и набери XP. К каждой ошибке даётся пояснение.",
     startTest: "Начать испытание",
+    yourGrade: "Твой класс",
     questionsN: (n: number) => `${n} ${ruPlural(n, "вопрос", "вопроса", "вопросов")}`,
     back: "Назад",
     resumeTitle: (era: string, level: string) => `Незаконченное испытание: ${era} · ${level}`,
@@ -95,6 +99,8 @@ const TXT = {
     reviewNotYet: "Пока рано повторять — ошибки вернутся в свой день",
     reviewBack: "Испытания",
     reviewHeading: "Тетрадь ошибок",
+    gamesTitle: "Одна тема — пять игр",
+    gamesAria: "Игры",
   },
   uz: {
     difficulty: {
@@ -132,6 +138,7 @@ const TXT = {
     subtitle:
       "Davrni va qurolingni tanla, bilimingni sinovdan o'tkaz va XP to'pla. Har bir xatoga izoh beriladi.",
     startTest: "Sinovni boshlash",
+    yourGrade: "Sening sinfing",
     questionsN: (n: number) => `${n} savol`,
     back: "Orqaga",
     resumeTitle: (era: string, level: string) => `Tugallanmagan sinov: ${era} · ${level}`,
@@ -146,6 +153,8 @@ const TXT = {
     reviewNotYet: "Hozircha takrorlash vaqti kelmadi — xatolar o'z kuniga qaytadi",
     reviewBack: "Sinovlar",
     reviewHeading: "Xatolar daftari",
+    gamesTitle: "Bir mavzu — beshta o'yin",
+    gamesAria: "O'yinlar",
   },
   uk: {
     difficulty: {
@@ -184,6 +193,7 @@ const TXT = {
     subtitle:
       "Обери епоху і зброю, перевір свої знання та набери XP. До кожної помилки дається пояснення.",
     startTest: "Почати випробування",
+    yourGrade: "Твій клас",
     questionsN: (n: number) => `${n} питань`,
     back: "Назад",
     resumeTitle: (era: string, level: string) => `Незавершене випробування: ${era} · ${level}`,
@@ -198,6 +208,8 @@ const TXT = {
     reviewNotYet: "Поки рано повторювати — помилки повернуться у свій день",
     reviewBack: "Випробування",
     reviewHeading: "Зошит помилок",
+    gamesTitle: "Одна тема — п'ять ігор",
+    gamesAria: "Ігри",
   },
 };
 
@@ -283,9 +295,9 @@ function Blade({ kind, className = "" }: { kind: DifficultyOption["blade"]; clas
 
 export default function TestsPage() {
   const t = useT(TXT);
+  const gameTxt = useT(GAME_TXT);
   const { lang } = useLang();
   const { country } = useCountry();
-  const [eras, setEras] = useState<Era[]>([]);
   const [selected, setSelected] = useState<Era | null>(null);
   const [difficulty, setDifficulty] = useState<DifficultyOption | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null);
@@ -307,13 +319,15 @@ export default function TestsPage() {
   }
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(selected?.code ?? null);
-  /* Davrlar ro'yxatining yuklash holati: natija qaysi (mamlakat, urinish) uchun
-     kelganini eslaydi — kalit o'zgarsa status o'zi «loading»ga qaytadi. */
-  const [reloadKey, setReloadKey] = useState(0);
-  const loadKey = `${country}|${reloadKey}`;
-  const [outcome, setOutcome] = useState<{ key: string; ok: boolean; err?: unknown } | null>(null);
-  const status: "loading" | "ready" | "error" =
-    outcome?.key !== loadKey ? "loading" : outcome.ok ? "ready" : "error";
+  /* Davrlar ro'yxati umumiy keshdan (lib/catalog.tsx): sahifalar orasida qayta so'ralmaydi.
+     Holat: ma'lumot bor — «ready», xato bo'lsa — «error», aks holda «loading». */
+  const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
+  const eras = erasData ?? NO_ERAS;
+  // Sinf (B34): o'quvchi sinfining davrlari ro'yxatda birinchi va «Sening sinfing» belgisi bilan
+  const grade = useGrade();
+  const curriculum = useCurriculum();
+  const orderedEras = useMemo(() => orderErasForGrade(eras, curriculum, grade), [eras, curriculum, grade]);
+  const status: "loading" | "ready" | "error" = erasData ? "ready" : erasError ? "error" : "loading";
   /* Davr kartalaridagi «Eng yaxshi» belgisi. null — javob hali kelmagan yoki
      xato: u holda belgi chizilmaydi («Hali yechilmagan» yolg'on bo'lib qolmasin). */
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
@@ -411,29 +425,6 @@ export default function TestsPage() {
       live = false;
     };
   }, [dataRefresh]);
-
-  useEffect(() => {
-    /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
-       kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
-       Shuning uchun javob faqat effekt hali tirik bo'lsa qo'llanadi. */
-    let live = true;
-    const keep =
-      <T,>(apply: (v: T) => void) =>
-      (v: T) => {
-        if (live) apply(v);
-      };
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(
-        keep((v: Era[]) => {
-          setEras(v);
-          setOutcome({ key: loadKey, ok: true });
-        }),
-      )
-      .catch(keep((err: unknown) => setOutcome({ key: loadKey, ok: false, err })));
-    return () => {
-      live = false;
-    };
-  }, [country, loadKey]);
 
   /* O'qituvchi topshirig'i (B27) «/testlar?era=temuriylar» (yoki tavsiya, B07, «?davr=temuriylar») ga olib keladi: davrlar
      yuklangach shu davr BIR MARTA tanlanadi va bola darrov qurol tanlashga
@@ -724,8 +715,30 @@ export default function TestsPage() {
     <div className="space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
+      {/* O'yin shablonlari (B73): bir mavzu — beshta o'yin */}
+      <Panel corners className="p-5">
+        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+          {t.gamesTitle}
+        </p>
+        <nav aria-label={t.gamesAria} className="mt-3 flex flex-wrap gap-2.5">
+          {GAMES.map((g) => (
+            <ButtonLink
+              key={g.kind}
+              href={`/oyinlar?kind=${g.kind}`}
+              variant="steel"
+              size="sm"
+              className="min-h-[44px]"
+              title={gameTxt[g.kind].desc}
+            >
+              <span aria-hidden>{g.emoji}</span>
+              {gameTxt[g.kind].title}
+            </ButtonLink>
+          ))}
+        </nav>
+      </Panel>
+
       {status === "error" && (
-        <OfflineNotice error={outcome?.err} onRetry={() => setReloadKey((k) => k + 1)} />
+        <OfflineNotice error={erasError} onRetry={() => void refreshEras()} />
       )}
 
       {resumable && resumableEra && resumableLevel && (
@@ -785,7 +798,7 @@ export default function TestsPage() {
       {status === "loading" && <SkeletonCards />}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        {eras.map((era, i) => (
+        {orderedEras.map((era, i) => (
           <div key={era.code} className="flex flex-col gap-2">
           <button
             onClick={() => setSelected(era)}
@@ -799,6 +812,11 @@ export default function TestsPage() {
                   {eraEmoji(era.code)}
                 </span>
                 <div className="flex-1">
+                  {isGradeEra(curriculum, grade, era.code) && (
+                    <Badge tone="feruza" className="mb-2">
+                      {t.yourGrade}
+                    </Badge>
+                  )}
                   <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/90">
                     {formatYear(era.yearFrom, lang)} — {formatYear(era.yearTo, lang)}
                   </p>

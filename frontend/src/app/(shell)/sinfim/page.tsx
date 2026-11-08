@@ -1,9 +1,11 @@
 "use client";
 
 import { FormEvent, useDeferredValue, useEffect, useState, useSyncExternalStore } from "react";
-import { authApi, ClassPreview, getToken, MyClass } from "@/lib/api";
+import { AuthResponse, authApi, ClassPreview, DetailsRequest, getClientId, getToken, MyClass } from "@/lib/api";
 import { readInviteCodeFromUrl, rememberInviteCode } from "@/lib/classInvite";
-import { useT } from "@/lib/lang";
+import { GRADE_OPTIONS, getGrade, setGrade } from "@/lib/grade";
+import { isPersonName } from "@/lib/username";
+import { type Texts, useT } from "@/lib/lang";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -130,6 +132,216 @@ function tidyCode(raw: string): string {
   return raw.toUpperCase().replace(/[\s-]/g, "").slice(0, 8);
 }
 
+/*
+  Ism so'rovi (B34). Ro'yxatdan o'tish qisqa — ism, familiya va maktab sinfga qo'shilganda
+  so'raladi, shunda o'qituvchi hisobotda bolani taniydi. Istagan o'tkazib yuboradi.
+*/
+const DETAILS_TXT: Texts<{
+  title: string;
+  hint: string;
+  firstName: string;
+  lastName: string;
+  school: string;
+  schoolOptional: string;
+  grade: string;
+  gradeUnit: (n: number) => string;
+  nameLetters: string;
+  save: string;
+  saving: string;
+  skip: string;
+  saved: string;
+}> = {
+  uz: {
+    title: "O'qituvching seni tanishi uchun ismingni yoz",
+    hint: "Ismingni faqat o'qituvching va loyiha xodimlari ko'radi. Sinfdoshlar taxallusingni ko'radi.",
+    firstName: "Ism",
+    lastName: "Familiya",
+    school: "Maktab",
+    schoolOptional: "ixtiyoriy",
+    grade: "Sinf",
+    gradeUnit: (n) => `${n}-sinf`,
+    nameLetters: "Faqat harflar, chiziqcha va apostrof — raqamsiz.",
+    save: "Saqlash",
+    saving: "Saqlanmoqda…",
+    skip: "O'tkazib yuborish",
+    saved: "Rahmat! Endi o'qituvching seni taniydi.",
+  },
+  ru: {
+    title: "Напиши имя, чтобы учитель тебя узнал",
+    hint: "Имя видят только учитель и сотрудники проекта. Одноклассники видят твой псевдоним.",
+    firstName: "Имя",
+    lastName: "Фамилия",
+    school: "Школа",
+    schoolOptional: "по желанию",
+    grade: "Класс",
+    gradeUnit: (n) => `${n} класс`,
+    nameLetters: "Только буквы, дефис и апостроф — без цифр.",
+    save: "Сохранить",
+    saving: "Сохраняем…",
+    skip: "Пропустить",
+    saved: "Спасибо! Теперь учитель тебя узнает.",
+  },
+};
+
+const SKIP_KEY = "tirik-details-skip";
+
+function wasSkipped(): boolean {
+  try {
+    return sessionStorage.getItem(SKIP_KEY) === getClientId();
+  } catch {
+    return false;
+  }
+}
+
+function DetailsAsk({ onDone }: { onDone: (saved: boolean) => void }) {
+  const t = useT(DETAILS_TXT);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [school, setSchool] = useState("");
+  const [grade, setGradeChoice] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Brauzerdagi sinf faqat effektda o'qiladi (serverda localStorage yo'q)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setGradeChoice(getGrade()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const firstBad = firstName.trim().length > 0 && !isPersonName(firstName);
+  const lastBad = lastName.trim().length > 0 && !isPersonName(lastName);
+  const canSave =
+    !busy && isPersonName(firstName) && isPersonName(lastName) && school.trim().length <= 120;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!canSave) return;
+    setBusy(true);
+    setError(null);
+    const body: DetailsRequest = {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      ...(school.trim() ? { school: school.trim() } : {}),
+      ...(grade ? { grade } : {}),
+    };
+    try {
+      await authApi<AuthResponse>("/api/auth/me/details", { method: "PATCH", body: JSON.stringify(body) });
+      if (grade) setGrade(grade);
+      onDone(true);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  function skip() {
+    try {
+      sessionStorage.setItem(SKIP_KEY, getClientId());
+    } catch {
+      // saqlash yopiq — shu ochilishda yopiladi, keyingisida yana so'raladi
+    }
+    onDone(false);
+  }
+
+  const field =
+    "mt-2 min-h-[56px] w-full rounded-md border bg-steel/70 px-4 py-3 text-base text-parchment outline-none transition-colors placeholder:text-dust/60";
+  const label = "block font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90";
+
+  return (
+    <Panel corners className="mt-6 p-6 sm:p-8">
+      <form onSubmit={save} className="space-y-5" aria-label={t.title}>
+        <h2 className="font-display text-base font-bold uppercase leading-snug tracking-[0.06em] text-marble sm:text-lg">
+          {t.title}
+        </h2>
+        <p className="text-xs leading-relaxed text-dust">{t.hint}</p>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor="det-first" className={label}>
+              {t.firstName}
+            </label>
+            <input
+              id="det-first"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              maxLength={60}
+              autoComplete="given-name"
+              aria-invalid={firstBad}
+              className={`${field} ${firstBad ? "border-qon/70" : "border-zar/25 focus:border-zar/70"}`}
+            />
+            {firstBad && <p className="mt-2 text-xs text-[#e8a99f]">{t.nameLetters}</p>}
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="det-last" className={label}>
+              {t.lastName}
+            </label>
+            <input
+              id="det-last"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              maxLength={60}
+              autoComplete="family-name"
+              aria-invalid={lastBad}
+              className={`${field} ${lastBad ? "border-qon/70" : "border-zar/25 focus:border-zar/70"}`}
+            />
+            {lastBad && <p className="mt-2 text-xs text-[#e8a99f]">{t.nameLetters}</p>}
+          </div>
+          <div className="min-w-0 sm:col-span-2">
+            <label htmlFor="det-school" className={label}>
+              {t.school} <span className="normal-case tracking-normal text-dust">({t.schoolOptional})</span>
+            </label>
+            <input
+              id="det-school"
+              value={school}
+              onChange={(e) => setSchool(e.target.value)}
+              maxLength={120}
+              autoComplete="off"
+              className={`${field} border-zar/25 focus:border-zar/70`}
+            />
+          </div>
+        </div>
+
+        <div>
+          <p className={label}>{t.grade}</p>
+          <div role="group" aria-label={t.grade} className="mt-2 flex flex-wrap gap-2">
+            {GRADE_OPTIONS.map((g) => (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={grade === g}
+                aria-label={t.gradeUnit(g)}
+                onClick={() => setGradeChoice(grade === g ? null : g)}
+                className={`min-h-11 min-w-11 rounded-md border px-4 font-display text-base font-bold transition-colors ${
+                  grade === g
+                    ? "border-zar/80 bg-zar/15 text-zar-bright"
+                    : "border-zar/25 bg-steel/60 text-marble hover:border-zar/60"
+                }`}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-[#e0a094]">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3 sm:flex-row-reverse">
+          <Button type="submit" variant="zar" size="xl" disabled={!canSave} className="w-full sm:flex-1">
+            {busy ? t.saving : t.save}
+          </Button>
+          <Button type="button" variant="ghost" size="xl" disabled={busy} onClick={skip} className="w-full sm:flex-1">
+            {t.skip}
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
 /** Manzil qatori tashqi do'kon sifatida o'qiladi (voqealar sahifasidagi kabi): useSearchParams Suspense talab qiladi. */
 const NO_SUBSCRIBE = () => () => {};
 const serverCode = () => "";
@@ -161,6 +373,24 @@ export default function SinfimPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [justLeft, setJustLeft] = useState(false);
+  /** Ism so'rovi (B34): "ask" — forma ko'rinadi, "saved" — rahmat, null — kerak emas. */
+  const [details, setDetails] = useState<"ask" | "saved" | null>(null);
+  const detailsT = useT(DETAILS_TXT);
+
+  // Sinfdagi bola ismini yozmagan bo'lsa (qisqa ro'yxatdan o'tgan) — bir marta so'raymiz (B34)
+  const inClass = Boolean(mine);
+  useEffect(() => {
+    if (!signedIn || !inClass || wasSkipped()) return;
+    let alive = true;
+    authApi<AuthResponse>("/api/auth/me")
+      .then((me) => {
+        if (alive && me.profile.detailsComplete === false) setDetails("ask");
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [signedIn, inClass]);
 
   useEffect(() => {
     // Token faqat brauzerda bor (localStorage) — holat effektda, lekin
@@ -309,6 +539,13 @@ export default function SinfimPage() {
             </div>
             {error && <p className="mt-3 text-xs text-[#e0a094]">{error}</p>}
           </Panel>
+          {/* Ism so'rovi (B34): o'qituvchi hisobotda bolani taniydi; o'tkazib yuborish mumkin */}
+          {details === "ask" && <DetailsAsk onDone={(saved) => setDetails(saved ? "saved" : null)} />}
+          {details === "saved" && (
+            <p role="status" className="mt-6 rounded-sm border border-zar/40 bg-zar/10 px-4 py-3 text-sm text-zar-bright">
+              {detailsT.saved}
+            </p>
+          )}
           {/* Ustoz topshirig'i (B27): sinfdagi bolaga muddatli topshiriq, bo'lmasa karta chizilmaydi */}
           <AssignmentCard />
           {/* Sinf reytingi (B25): o'rin, haftalik podium va sinf ro'yxati */}

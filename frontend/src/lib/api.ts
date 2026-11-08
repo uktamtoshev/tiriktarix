@@ -6,6 +6,7 @@ import { clearAllDecks } from "@/lib/flashcards";
 import { clearInviteCode } from "@/lib/classInvite";
 import { clearTodoBadge } from "@/lib/todo";
 import { currentLang, type Lang } from "@/lib/lang";
+import { invalidate, revalidate } from "@/lib/cache";
 
 // Docker sborkasida NEXT_PUBLIC_API_URL berilmaydi, shuning uchun standart
 // qiymat — ishlab chiqarish manzili: aks holda brauzer har bir foydalanuvchi
@@ -76,6 +77,12 @@ export type Hero = {
   titleRu?: string | null;
   bioRu?: string | null;
   portraitCaptionRu?: string | null;
+  /**
+   * Ruscha tarjimai hol va qisqacha ma'lumot (V348, avval biographies.ru.ts faylida edi).
+   * Ro'yxatda yo'q — faqat bitta ajdod so'rovida. null — o'zbekcha asl ko'rsatiladi.
+   */
+  biographyRu?: string | null;
+  summaryRu?: string | null;
   /** Buyuklik darajasi (V311): S — timsollar, A — yirik siymolar, B — tanish, C — qolganlar. */
   fameTier: "S" | "A" | "B" | "C";
   /** Daraja ichidagi tartib (0–100), kattasi yuqorida. */
@@ -355,6 +362,8 @@ export type Profile = {
   weekDays: boolean[];
   /** Ochilmagan o'qituvchi xatlari (B30) — sarlavhadagi konvert; eski serverda yo'q. */
   unseenAwards?: number;
+  /** Sinf raqami (V350, B34); begonaga va eski serverda null/yo'q. */
+  grade?: number | null;
 };
 
 /** Bola seriya bosqichi bayramini ko'rdi: ekran shu bosqich uchun qayta chiqmaydi. */
@@ -976,6 +985,36 @@ async function timedFetch<R>(
   }
 }
 
+/**
+ * So'rov sarlavhalari. `Content-Type: application/json` FAQAT tana bo'lganda qo'yiladi:
+ * tanasiz GET brauzer uchun «oddiy so'rov» bo'lib qoladi — oldindan OPTIONS (preflight)
+ * yuborilmaydi, sust tarmoqda har sahifada bitta aylanma kamroq (B44).
+ * `extra` (masalan, Authorization) keyin, chaqiruvchining o'z sarlavhalari oxirida qo'shiladi.
+ */
+export function jsonHeaders(
+  init?: RequestInit,
+  extra?: Record<string, string>,
+): Record<string, string> {
+  const hasBody = init?.body !== undefined && init.body !== null;
+  return {
+    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+    ...extra,
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+}
+
+/**
+ * Yozuvchi so'rovdan keyin umumiy keshni yangilash: avatar o'zgarsa sarlavhadagi
+ * rasm, profil o'zgarsa (bosqich ko'rildi, xat ochildi) sarlavhadagi belgilar.
+ * Qiymat o'chirilmaydi — yangi javob kelguncha eskisi turadi.
+ */
+function afterWrite(path: string, init?: RequestInit): void {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD") return;
+  if (path.startsWith("/api/avatar")) revalidate("avatar");
+  else if (path.startsWith("/api/profile/")) revalidate("profile:");
+}
+
 /** Egasini token bilan tekshiradigan yo'llar (public `api()` ham token yuboradi). */
 const OWNER_PATHS = /^\/api\/(profile|chat|quiz\/hero)\//;
 
@@ -992,16 +1031,14 @@ export async function api<T>(
     `${API_URL}${path}`,
     {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...init?.headers,
-      },
+      headers: jsonHeaders(init, token ? { Authorization: `Bearer ${token}` } : undefined),
     },
     timeoutFor(init, opts),
     async (res) => {
       if (!res.ok) throw new ApiError("http", res.status);
-      return (await res.json()) as T;
+      const data = (await res.json()) as T;
+      afterWrite(path, init);
+      return data;
     },
   );
 }
@@ -1016,7 +1053,7 @@ export async function api<T>(
 async function duelCall<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}/api/duel${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: jsonHeaders(init),
   });
   if (!res.ok) {
     let message = `API xatosi: ${res.status}`;
@@ -1031,7 +1068,12 @@ async function duelCall<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 200 && res.headers.get("content-length") === "0") {
     return undefined as T;
   }
-  return res.json();
+  const data = await res.json();
+  // Yozuvchi so'rov o'yinni tugatdi — XP/reyting o'zgargan, sarlavhadagi profil yangilansin
+  // (GET-so'rov har soniyada keladi — uni hisobga olmaymiz)
+  const writes = init?.method !== undefined && init.method.toUpperCase() !== "GET";
+  if (writes && (data as { phase?: string } | null)?.phase === "FINISHED") revalidate("profile:");
+  return data;
 }
 
 export const duelApi = {
@@ -1151,6 +1193,24 @@ export type AuthProfile = {
   mascot: string | null;
   /** Ruscha unvon (V107). */
   rankRu: string;
+  /** Ism va familiya to'ldirilganmi (B34): yo'q bo'lsa sinfga qo'shilganda so'raladi. Eski serverda yo'q. */
+  detailsComplete?: boolean;
+  /** Sinf raqami (1–11), noma'lum bo'lsa null (V350). */
+  grade?: number | null;
+};
+
+/**
+ * Ma'lumotlarni keyin to'ldirish (B34): PATCH /api/auth/me/details. Hamma maydon ixtiyoriy;
+ * yuborilmagan yoki bo'sh maydon o'zgarmaydi.
+ */
+export type DetailsRequest = {
+  firstName?: string;
+  lastName?: string;
+  birthDate?: string;
+  region?: string;
+  district?: string;
+  school?: string;
+  grade?: number;
 };
 
 /** Hisob roli: o'quvchi, o'qituvchi (V320) yoki boshqaruv paneli egasi. */
@@ -1341,6 +1401,9 @@ export function saveSession(
   localStorage.setItem("tirik-tarix-client-id", clientId);
   localStorage.setItem(ROLE_KEY, role);
   setTeacherStatus(teacherStatus);
+  // Boshqa hisob/clientId: oldingi profil va avatar keshda qolmasin
+  invalidate("profile:");
+  invalidate("avatar");
 }
 
 const ROLE_KEY = "tirik-tarix-role";
@@ -1410,6 +1473,17 @@ export function logout() {
   clearInviteCode();
   clearTodoBadge();
   resetTodoCache();
+  // Umumiy kompyuterda keyingi bola oldingisining sinfi, maskoti va mehmon ismini ko'rmasin
+  // (lib/grade, lib/starter va /v/[code] kalitlari; ularni import qilsak aylanma bog'liqlik bo'ladi)
+  for (const key of ["tirik-sinf", "tirik-boshlash-mascot", "tirik-boshlash-done", "tirik-guest-name"]) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // saqlash yopiq — o'chirish kerak ham emas
+    }
+  }
+  invalidate("profile:");
+  invalidate("avatar");
 }
 
 /**
@@ -1431,11 +1505,7 @@ export async function authApi<T>(
     `${API_URL}${path}`,
     {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...init?.headers,
-      },
+      headers: jsonHeaders(init, token ? { Authorization: `Bearer ${token}` } : undefined),
     },
     timeoutFor(init, opts),
     async (res) => {
@@ -1455,6 +1525,7 @@ export async function authApi<T>(
       // tana qaytaradi — bo'shni JSON deb o'qish «Unexpected end of JSON input»
       // beradi va muvaffaqiyatli amal xato bo'lib ko'rinadi.
       const text = await res.text();
+      afterWrite(path, init);
       return (text ? JSON.parse(text) : undefined) as T;
     },
   );

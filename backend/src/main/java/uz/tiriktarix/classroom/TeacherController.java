@@ -17,6 +17,7 @@ import uz.tiriktarix.assignment.AssignmentService;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.auth.AuthService;
 import uz.tiriktarix.auth.LoginThrottle;
+import uz.tiriktarix.era.Curriculum;
 import org.springframework.web.server.ResponseStatusException;
 
 /** O'qituvchi kabineti (V320). Ruxsat SecurityConfig da: TEACHER yoki ADMIN. */
@@ -42,11 +43,13 @@ public class TeacherController {
     private final AssignmentService assignments;
     private final PrintPackService printPacks;
     private final TeacherAwardService teacherAwards;
+    private final LessonKitService lessonKits;
 
     public TeacherController(ClassroomService service, PupilProvisioningService provisioning,
                              AssignmentService assignments, PrintPackService printPacks,
-                             TeacherAwardService teacherAwards, AuthService authService,
-                             LoginThrottle throttle) {
+                             TeacherAwardService teacherAwards, LessonKitService lessonKits,
+                             AuthService authService, LoginThrottle throttle) {
+        this.lessonKits = lessonKits;
         this.authService = authService;
         this.throttle = throttle;
         this.teacherAwards = teacherAwards;
@@ -195,5 +198,30 @@ public class TeacherController {
                                             @RequestParam(defaultValue = "10") int n,
                                             @RequestParam(defaultValue = "1") long seed) {
         return printPacks.build(scope, n, seed);
+    }
+
+    /** «Sinf → chorak → davrlar» ma'lumotnomasi (B64); metodist tekshiradi. */
+    @GetMapping("/kit/curriculum")
+    public List<Curriculum.Row> kitCurriculum() {
+        return Curriculum.rows();
+    }
+
+    /** Ajdod nomi bo'yicha qidiruv (≤10): «Bugungi dars»ga yo'l. */
+    @GetMapping("/kit/search")
+    public List<LessonKitService.KitHeroHit> kitSearch(@RequestParam(defaultValue = "") String q) {
+        return lessonKits.search(q);
+    }
+
+    /**
+     * «Bugungi dars» to'plami (B64): 10 savol (kalit bilan), 3 ajdod, film + 3 savol, suhbat savollari,
+     * 5 voqea, o'yinlar. {@code hero} — ajdod slug'i (uning savollari birinchi); {@code shuffle=1} —
+     * boshqa to'plam. Noma'lum davr — 404. Bolalar ma'lumoti yo'q, shuning uchun sinf egaligi shart emas.
+     */
+    @GetMapping("/kit/{eraCode}")
+    public LessonKitService.LessonKit kit(@PathVariable String eraCode,
+                                          @RequestParam(required = false) String hero,
+                                          @RequestParam(defaultValue = "0") String shuffle) {
+        boolean again = "1".equals(shuffle) || "true".equalsIgnoreCase(shuffle);
+        return lessonKits.kit(eraCode, hero, again);
     }
 }

@@ -1,0 +1,232 @@
+"use client";
+
+import { MouseEvent, useRef, useState } from "react";
+import CentralAsiaBase from "@/components/art/CentralAsiaBase";
+import Button from "@/components/ui/Button";
+import {
+  GameAnswer,
+  gameApi,
+  GAME_UI,
+  isRoundExpired,
+  itemLabel,
+  parsePoint,
+  RoundDto,
+  toViewBox,
+} from "@/lib/games";
+import { useLang, useT } from "@/lib/lang";
+import { useLite } from "@/lib/lite";
+import GameResultPanel, { GameSubmitStatus, useGameFinish } from "@/components/games/GameResult";
+
+/** Har shahar uchun urinishlar. */
+const ATTEMPTS = 2;
+
+const TXT = {
+  ru: {
+    find: "Найди на карте:",
+    attemptsLeft: (n: number) => (n === 1 ? "Осталась 1 попытка" : `Осталось попыток: ${n}`),
+    hit: "Верно!",
+    miss: "Мимо — попробуй ещё раз.",
+    shown: "Вот где этот город.",
+    mapAria: "Карта Средней Азии. Нажми на место, где находится город.",
+    progress: (i: number, n: number) => `${i} из ${n}`,
+  },
+  uz: {
+    find: "Xaritada top:",
+    attemptsLeft: (n: number) => (n === 1 ? "1 ta urinish qoldi" : `Urinishlar: ${n}`),
+    hit: "To'g'ri!",
+    miss: "O'tkazib yubording — yana urinib ko'r.",
+    shown: "Shahar mana shu yerda.",
+    mapAria: "O'rta Osiyo xaritasi. Shahar turgan joyga bos.",
+    progress: (i: number, n: number) => `${i} / ${n}`,
+  },
+};
+
+type Phase = "aim" | "checking" | "miss" | "hit" | "shown";
+
+/**
+ * Xaritada top: SVG xarita (viewBox 1000×700, CentralAsiaBase). Tap koordinatasi
+ * getScreenCTM().inverse() orqali viewBox birligiga o'tkaziladi, server masofani tekshiradi
+ * (≤ 45 birlik). Har shaharga 2 urinish; javobdan so'ng haqiqiy nuqta chiziladi.
+ */
+export default function XaritadaTop({
+  round,
+  onAgain,
+  onOther,
+  onExpired,
+}: {
+  round: RoundDto;
+  onAgain: () => void;
+  onOther: () => void;
+  onExpired: () => void;
+}) {
+  const ui = useT(GAME_UI);
+  const t = useT(TXT);
+  const { lang } = useLang();
+  const lite = useLite();
+  const { result, submitting, error, finish, retry } = useGameFinish("xaritada", round, onExpired);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const [index, setIndex] = useState(0);
+  const [attempt, setAttempt] = useState(1);
+  const [phase, setPhase] = useState<Phase>("aim");
+  const [tap, setTap] = useState<{ x: number; y: number } | null>(null);
+  const [truth, setTruth] = useState<[number, number] | null>(null);
+  const [answers, setAnswers] = useState<GameAnswer[]>([]);
+  const [shownPoints, setShownPoints] = useState<{ id: string; at: [number, number]; ok: boolean }[]>([]);
+
+  const city = index < round.items.length ? round.items[index] : null;
+  const total = round.items.length;
+  const settled = phase === "hit" || phase === "shown";
+
+  async function onTap(event: MouseEvent<SVGSVGElement>) {
+    if (!city || phase === "checking" || settled || submitting || result) return;
+    const svg = svgRef.current;
+    const point = svg ? toViewBox(event.clientX, event.clientY, svg.getScreenCTM()) : null;
+    if (!point) return;
+    const x = Math.round(point.x);
+    const y = Math.round(point.y);
+    setTap({ x, y });
+    setPhase("checking");
+    const lastTry = attempt >= ATTEMPTS;
+    try {
+      const res = await gameApi.check("xaritada", round.roundId, city.id, `${x},${y}`, lastTry);
+      const real = parsePoint(res.expected);
+      setAnswers((prev) => [...prev.filter((a) => a.itemId !== city.id), { itemId: city.id, value: `${x},${y}` }]);
+      if (res.ok) {
+        setTruth(real ?? [x, y]);
+        setShownPoints((prev) => [...prev, { id: city.id, at: real ?? [x, y], ok: true }]);
+        setPhase("hit");
+      } else if (lastTry) {
+        setTruth(real);
+        if (real) setShownPoints((prev) => [...prev, { id: city.id, at: real, ok: false }]);
+        setPhase("shown");
+      } else {
+        setAttempt((a) => a + 1);
+        setPhase("miss");
+      }
+    } catch (err) {
+      setPhase("aim");
+      setTap(null);
+      if (isRoundExpired(err)) onExpired();
+    }
+  }
+
+  function next() {
+    if (!city) return;
+    if (index + 1 >= total) {
+      setIndex(total);
+      void finish(answers);
+      return;
+    }
+    setIndex((i) => i + 1);
+    setAttempt(1);
+    setPhase("aim");
+    setTap(null);
+    setTruth(null);
+  }
+
+  const doneAll = index >= total;
+
+  return (
+    <div className="space-y-4">
+      {!doneAll && city && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="tt-game-tile font-semibold text-marble">
+            <span className="text-dust">{t.find} </span>
+            <span className="text-zar-bright">{itemLabel(city, lang)}</span>
+          </p>
+          <p className="text-xs text-dust">
+            {t.progress(index + 1, total)}
+            {!settled && <span className="ms-3">{t.attemptsLeft(ATTEMPTS - attempt + 1)}</span>}
+          </p>
+        </div>
+      )}
+
+      <div className="relative overflow-hidden rounded-lg border border-zar/25 bg-basalt/60 p-1 sm:p-2">
+        <svg
+          ref={svgRef}
+          viewBox="0 0 1000 700"
+          preserveAspectRatio="xMidYMid meet"
+          className="h-[min(64vh,700px)] w-full touch-manipulation rounded-sm"
+          role="img"
+          aria-label={t.mapAria}
+          onClick={(e) => void onTap(e)}
+        >
+          <CentralAsiaBase />
+          {/* Topilgan va ko'rsatilgan shaharlar */}
+          {shownPoints.map((p) => {
+            const item = round.items.find((i) => i.id === p.id);
+            return (
+              <g key={p.id} pointerEvents="none">
+                <circle
+                  cx={p.at[0]}
+                  cy={p.at[1]}
+                  r="6"
+                  fill={p.ok ? "#f3d98b" : "#9b2e22"}
+                  stroke="#0a0d13"
+                  strokeWidth="1.5"
+                />
+                {item && (
+                  <text
+                    x={p.at[0] + 11}
+                    y={p.at[1] + 5}
+                    fill="#ede2c8"
+                    fontSize="15"
+                    fontWeight="600"
+                    style={{ paintOrder: "stroke", stroke: "#0a0d13", strokeWidth: 3.5 }}
+                  >
+                    {itemLabel(item, lang)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {/* Oxirgi tap: noto'g'ri bo'lsa haqiqiy nuqtagacha chiziq */}
+          {tap && !doneAll && (
+            <g pointerEvents="none">
+              {phase === "shown" && truth && (
+                <line
+                  x1={tap.x}
+                  y1={tap.y}
+                  x2={truth[0]}
+                  y2={truth[1]}
+                  stroke="#9b2e22"
+                  strokeWidth="2"
+                  strokeDasharray="6 5"
+                />
+              )}
+              <circle
+                cx={tap.x}
+                cy={tap.y}
+                r="9"
+                fill="none"
+                stroke={phase === "hit" ? "#2e8a87" : phase === "miss" || phase === "shown" ? "#9b2e22" : "#f3d98b"}
+                strokeWidth="3"
+                className={lite ? undefined : "transition-colors duration-200"}
+              />
+            </g>
+          )}
+        </svg>
+      </div>
+
+      {!doneAll && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="text-sm text-parchment">
+            {phase === "hit" && t.hit}
+            {phase === "miss" && t.miss}
+            {phase === "shown" && t.shown}
+          </p>
+          {settled && (
+            <Button variant="zar" size="sm" className="min-h-[44px]" onClick={next}>
+              {ui.next}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <GameSubmitStatus submitting={submitting} error={error} onRetry={retry} />
+
+      {result && <GameResultPanel result={result} onAgain={onAgain} onOther={onOther} />}
+    </div>
+  );
+}

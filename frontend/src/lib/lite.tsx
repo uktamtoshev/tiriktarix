@@ -48,6 +48,8 @@ export type DeviceHints = {
   effectiveType?: string;
   /** prefers-reduced-motion: reduce. */
   reducedMotion?: boolean;
+  /** navigator.userAgent da «Android» bormi — o'rtacha qurilmani aniqlash uchun (B44). */
+  android?: boolean;
 };
 
 /**
@@ -79,6 +81,32 @@ export function isWeakDevice(h: DeviceHints): boolean {
   return false;
 }
 
+/**
+ * O'rtacha Android: sust emas (engil rejim yoqilmaydi), lekin og'ir o'tish
+ * animatsiyalarini ko'tarishi qiyin — 6 va undan kam yadro YOKI 6 GB va undan kam
+ * xotira. Ma'lumot yo'q belgi «kuchli» hisoblanadi. Faqat Android: iPhone va
+ * noutbuklarda yadro soni bu ma'noda hech narsa demaydi.
+ */
+export function isMediumDevice(h: DeviceHints): boolean {
+  if (isWeakDevice(h)) return false;
+  if (!h.android) return false;
+  return (h.cores ?? 8) <= 6 || (h.memory ?? 8) <= 6;
+}
+
+/** Harakat darajasi: to'liq, qisqartirilgan (o'rtacha Android) yoki umuman yo'q (engil rejim). */
+export type MotionLevel = "full" | "short" | "none";
+
+/**
+ * Sahifa o'tishi va gerb animatsiyasi darajasi. Engil rejim — hech narsa; foydalanuvchi
+ * rejimni «off» qilgan bo'lsa (Footer) — o'rtacha Androidda ham to'liq; aks holda o'rtacha
+ * qurilmada qisqa variant.
+ */
+export function resolveMotion(setting: LiteSetting, weak: boolean, medium: boolean): MotionLevel {
+  if (resolveLite(setting, weak)) return "none";
+  if (setting === "off") return "full";
+  return medium ? "short" : "full";
+}
+
 /** Brauzerdan belgilarni yig'ish. Serverda chaqirilmaydi. */
 function readHints(): DeviceHints {
   const nav = navigator as Navigator & {
@@ -92,6 +120,7 @@ function readHints(): DeviceHints {
     effectiveType: nav.connection?.effectiveType,
     reducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")
       .matches,
+    android: /Android/.test(navigator.userAgent),
   };
 }
 
@@ -106,6 +135,7 @@ export function resolveLite(setting: LiteSetting, weak: boolean): boolean {
 
 let settingCache: LiteSetting | null = null;
 let weakCache: boolean | null = null;
+let mediumCache: boolean | null = null;
 const listeners = new Set<() => void>();
 
 function readSetting(): LiteSetting {
@@ -128,6 +158,19 @@ function getWeak(): boolean {
     weakCache =
       typeof window === "undefined" ? false : isWeakDevice(readHints());
   return weakCache;
+}
+
+function getMedium(): boolean {
+  if (mediumCache === null)
+    mediumCache =
+      typeof window === "undefined" ? false : isMediumDevice(readHints());
+  return mediumCache;
+}
+
+/** Hook'siz o'qish: hozirgi harakat darajasi. Serverda — "full". */
+export function currentMotionLevel(): MotionLevel {
+  if (typeof window === "undefined") return "full";
+  return resolveMotion(getSetting(), getWeak(), getMedium());
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -166,16 +209,33 @@ export function useLiteSetting(): {
   return { setting, setSetting: setLiteSetting };
 }
 
+/** Harakat darajasi (B44). Serverda va gidratatsiyada — "full", keyin haqiqiy qiymat. */
+export function useMotionLevel(): MotionLevel {
+  return useSyncExternalStore(
+    subscribe,
+    currentMotionLevel,
+    () => "full" as MotionLevel,
+  );
+}
+
 /** Engil rejim hozir amaldami. Serverda va gidratatsiyada — false. */
 export function useLite(): boolean {
   return useSyncExternalStore(subscribe, isLiteMode, () => false);
 }
 
-/** `<html data-lite>` atributini boshqaradi — CSS shunga qaraydi. */
+/**
+ * `<html data-lite>` atributini boshqaradi — CSS shunga qaraydi.
+ *
+ * Atribut sahifa chizilishidan OLDIN <head> dagi inline-skript bilan qo'yiladi
+ * (lib/liteBoot.ts); bu yerda u shu qiymat bilan idempotent qayta qo'yiladi va
+ * keyin sozlama o'zgarganda yangilanadi. `lite` (gidratatsiyada doim false) emas,
+ * `isLiteMode()` o'qiladi — aks holda birinchi effekt atributni olib tashlab,
+ * keyin qayta qo'yardi (bir kadrlik «yonib-o'chish»).
+ */
 export function LiteProvider({ children }: { children: ReactNode }) {
   const lite = useLite();
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-lite", lite);
+    document.documentElement.toggleAttribute("data-lite", isLiteMode());
   }, [lite]);
   return <>{children}</>;
 }

@@ -11,8 +11,9 @@
  */
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
-import { api, Era, rememberLastEra } from "@/lib/api";
+import { use, useEffect } from "react";
+import { rememberLastEra } from "@/lib/api";
+import { NO_ERAS, useEras } from "@/lib/catalog";
 import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import Panel from "@/components/ui/Panel";
@@ -20,7 +21,7 @@ import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import { useLang, useT } from "@/lib/lang";
-import { countryQuery, useCountry } from "@/lib/country";
+import { useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
 
 const TXT = {
@@ -86,7 +87,9 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   const { lang } = useLang();
   const { country } = useCountry();
   const { code } = use(params);
-  const [eras, setEras] = useState<Era[] | null>(null);
+  // Davrlar umumiy keshdan (lib/catalog.tsx). Xato bo'lsa — bo'sh ro'yxat («topilmadi» matni)
+  const { data: erasData, error: erasError } = useEras(country);
+  const eras = erasData ?? (erasError ? NO_ERAS : null);
   // Fon: shu davrning manzarasi (lib/backdrop.tsx)
   useBackdropEra(code);
 
@@ -94,24 +97,6 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   useEffect(() => {
     rememberLastEra(code);
   }, [code]);
-
-  useEffect(() => {
-    /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
-       kelgani yutadi — eski katalog yangisining ustiga yozilib qolardi.
-       Shuning uchun javob faqat effekt hali tirik bo'lsa qo'llanadi. */
-    let live = true;
-    const keep =
-      <T,>(apply: (v: T) => void) =>
-      (v: T) => {
-        if (live) apply(v);
-      };
-    api<Era[]>(`/api/eras${countryQuery(country)}`)
-      .then(keep(setEras))
-      .catch(keep(() => setEras([])));
-    return () => {
-      live = false;
-    };
-  }, [country]);
 
   if (!eras) {
     return (

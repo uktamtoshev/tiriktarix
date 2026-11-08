@@ -75,6 +75,16 @@ public class Hero {
     private String portraitCaptionRu;
 
     /**
+     * Tarjimai hol va qisqacha ma'lumotning ruscha matni (V348). Ilgari frontend faylida
+     * edi (biographies.ru.ts) — endi bazada, paneldan tahrirlanadi. Tuzilishi o'zbekchasi
+     * bilan bir xil: «## sarlavha» bloklari, [1][2] manba belgilari; qisqacha ma'lumot —
+     * {"rows":[{"label","value"}],"source"} JSON qatori. NULL — o'zbekcha asl ko'rsatiladi.
+     */
+    private String biographyRu;
+
+    private String summaryRu;
+
+    /**
      * Portret ostidagi qisqacha ma'lumot (V90): kim bo'lgan, nima qilgan.
      * Shakli — {"rows": [{"label", "value"}], "source"}. NULL bo'lsa suhbat
      * sahifasida karta chizilmaydi.
@@ -239,6 +249,14 @@ public class Hero {
         return portraitCaptionRu;
     }
 
+    public String getBiographyRu() {
+        return biographyRu;
+    }
+
+    public String getSummaryRu() {
+        return summaryRu;
+    }
+
     // ===== Boshqaruv paneli uchun (V37). Ochiq API faqat o'qiydi. =====
 
     public void setSlug(String slug) {
@@ -335,6 +353,14 @@ public class Hero {
 
     public void setPortraitCaptionRu(String portraitCaptionRu) {
         this.portraitCaptionRu = portraitCaptionRu;
+    }
+
+    public void setBiographyRu(String biographyRu) {
+        this.biographyRu = biographyRu;
+    }
+
+    public void setSummaryRu(String summaryRu) {
+        this.summaryRu = summaryRu;
     }
 
     public String getCountry() {
