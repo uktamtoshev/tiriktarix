@@ -1494,6 +1494,14 @@ export function refreshSession(): Promise<AuthResponse> {
   return authApi<AuthResponse>("/api/auth/refresh", { method: "POST" });
 }
 
+/**
+ * Rad etilgan o'qituvchi arizasini qayta yuborish (B52): yangi hisob ochmasdan, shu hisob
+ * yana navbatga tushadi. Faqat REJECTED holatda; boshqasida server 409 qaytaradi.
+ */
+export function reapplyTeacher(): Promise<AuthResponse> {
+  return authApi<AuthResponse>("/api/auth/me/teacher-request", { method: "POST" });
+}
+
 /** Himoyalangan endpointlar uchun — Authorization sarlavhasi bilan. */
 export async function authApi<T>(
   path: string,

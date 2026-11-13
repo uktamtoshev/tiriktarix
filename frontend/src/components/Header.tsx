@@ -474,7 +474,9 @@ export default function Header() {
             </span>
           )}
 
-          {online && profile && (signedIn || profile.xp > 0) && (
+          {/* O'qituvchi va administratorda qahramon, XP va reyting yo'q: «0 XP» ularda hech narsa
+              demaydi — faqat o'quvchi hisobida ko'rsatiladi (ariza berganda profil allaqachon null). */}
+          {online && profile && role === "USER" && (signedIn || profile.xp > 0) && (
             <>
               <motion.span animate={xpBumped ? { scale: [1, 1.28, 1] } : {}}>
                 <Link

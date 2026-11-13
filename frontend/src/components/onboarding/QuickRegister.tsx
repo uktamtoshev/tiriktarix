@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { API_URL, AuthResponse, api, getClientId, saveSession } from "@/lib/api";
+import { API_URL, AuthResponse, Gender, api, getClientId, saveSession } from "@/lib/api";
 import { defaultArchetype } from "@/lib/archetypes";
 import { afterSignInPath } from "@/lib/classInvite";
 import { clearDone } from "@/lib/starter";
@@ -25,6 +25,8 @@ const TXT = {
   ru: {
     title: "Сохраним результат?",
     note: "Псевдоним и пароль — и всё. Имя и школу спросим позже, когда вступишь в класс.",
+    who: "Кто ты?",
+    genders: { MALE: "Мальчик", FEMALE: "Девочка" } as Record<Gender, string>,
     username: "Псевдоним",
     usernamePlaceholder: "например: qaldirgoch_21",
     usernameTaken: "Этот псевдоним занят — придумай другой.",
@@ -42,6 +44,8 @@ const TXT = {
   uz: {
     title: "Natijani saqlab qo'yamizmi?",
     note: "Taxallus va parol — bo'ldi. Ism va maktabni keyin, sinfga qo'shilganda so'raymiz.",
+    who: "Sen kimsan?",
+    genders: { MALE: "O'g'il bola", FEMALE: "Qiz bola" } as Record<Gender, string>,
     username: "Taxallus",
     usernamePlaceholder: "masalan: qaldirgoch_21",
     usernameTaken: "Bu taxallus band — boshqasini o'ylab top.",
@@ -75,6 +79,8 @@ export default function QuickRegister({
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  /** Qahramon rasmi shunga qarab boshlanadi; avval hamma bola «MALE» bo'lib qolardi. Keyin /profil da o'zgaradi. */
+  const [gender, setGender] = useState<Gender>("MALE");
   const [taken, setTaken] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,8 +120,8 @@ export default function QuickRegister({
           password,
           mascot,
           ...(grade ? { grade } : {}),
-          gender: "MALE",
-          archetype: defaultArchetype("MALE"),
+          gender,
+          archetype: defaultArchetype(gender),
           // Sandiqdagi XP yo'qolmasligi uchun: mehmon profili hisobga biriktiriladi
           anonymousClientId: getClientId(),
         }),
@@ -150,6 +156,30 @@ export default function QuickRegister({
           void save();
         }}
       >
+        <div role="radiogroup" aria-labelledby="qr-who">
+          <p id="qr-who" className={LABEL}>
+            {t.who}
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            {(["MALE", "FEMALE"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                role="radio"
+                aria-checked={gender === g}
+                onClick={() => setGender(g)}
+                className={`min-h-[56px] rounded-md border px-3 py-3 text-base font-semibold transition-colors ${
+                  gender === g
+                    ? "border-zar/70 bg-zar/15 text-marble"
+                    : "border-zar/25 bg-steel/70 text-parchment hover:border-zar/50"
+                }`}
+              >
+                {t.genders[g]}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div>
           <label htmlFor="qr-username" className={LABEL}>
             {t.username}

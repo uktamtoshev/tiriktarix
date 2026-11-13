@@ -11,6 +11,7 @@ import {
   GuestResult,
   isGuestSolvable,
   pupilName,
+  removeGuestResult,
   TeacherApiError,
 } from "@/lib/teacher";
 import { copyText } from "@/lib/classInvite";
@@ -49,6 +50,14 @@ const TXT: Texts<{
   alreadyAttached: string;
   notFound: string;
   failed: string;
+  remove: string;
+  removeAria: (name: string) => string;
+  removeSure: string;
+  removeYes: string;
+  removeNo: string;
+  removing: string;
+  removed: string;
+  removeFailed: string;
   xp: (n: number) => string;
 }> = {
   uz: {
@@ -78,6 +87,14 @@ const TXT: Texts<{
     alreadyAttached: "Bu natija allaqachon bog'langan",
     notFound: "O'quvchi yoki natija topilmadi — sahifani yangilang",
     failed: "Bog'lab bo'lmadi: ",
+    remove: "O'chirish",
+    removeAria: (name) => `${name} mehmon natijasini o'chirish`,
+    removeSure: "Natija butunlay o'chiriladi. Davom etasizmi?",
+    removeYes: "Ha, o'chirish",
+    removeNo: "Bekor qilish",
+    removing: "O'chirilmoqda…",
+    removed: "Mehmon natijasi o'chirildi",
+    removeFailed: "O'chirib bo'lmadi: ",
     xp: (n) => `+${n} XP`,
   },
   ru: {
@@ -107,6 +124,14 @@ const TXT: Texts<{
     alreadyAttached: "Этот результат уже привязан",
     notFound: "Ученик или результат не найден — обновите страницу",
     failed: "Не удалось привязать: ",
+    remove: "Удалить",
+    removeAria: (name) => `Удалить гостевой результат: ${name}`,
+    removeSure: "Результат будет удалён навсегда. Продолжить?",
+    removeYes: "Да, удалить",
+    removeNo: "Отмена",
+    removing: "Удаляем…",
+    removed: "Гостевой результат удалён",
+    removeFailed: "Не удалось удалить: ",
     xp: (n) => `+${n} XP`,
   },
 };
@@ -133,6 +158,8 @@ export default function GuestResults({
   const [toast, setToast] = useState<string | null>(null);
   const [choice, setChoice] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  /** «O'chirish» ikki bosqichli: avval tasdiq so'raladi, tasodifiy bosish natijani yo'qotmasin. */
+  const [confirmId, setConfirmId] = useState<number | null>(null);
   const dropToast = useCallback(() => setToast(null), []);
 
   const solvable = isGuestSolvable(assignment.kind);
@@ -198,6 +225,30 @@ export default function GuestResults({
         setError(t.notFound);
       } else {
         setError(t.failed + (e instanceof Error ? e.message : ""));
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** Keraksiz (masalan, haqoratli ismli) mehmon qatorini o'chirish. */
+  const remove = async (g: GuestResult) => {
+    setBusyId(g.id);
+    setInfo(null);
+    setError(null);
+    try {
+      await removeGuestResult(assignmentId, g.id);
+      setConfirmId(null);
+      setInfo(t.removed);
+      load(true);
+    } catch (e) {
+      setConfirmId(null);
+      if (e instanceof TeacherApiError && e.status === 404) {
+        // Qator allaqachon yo'q (boshqa oynada o'chirilgan) — ro'yxat yangilanadi
+        setError(t.notFound);
+        load(true);
+      } else {
+        setError(t.removeFailed + (e instanceof Error ? e.message : ""));
       }
     } finally {
       setBusyId(null);
@@ -296,6 +347,38 @@ export default function GuestResults({
                           {busyId === g.id ? t.attaching : t.attach}
                         </AdminButton>
                       </>
+                    )}
+                  </div>
+                )}
+                {g.attachedProfileId === null && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {confirmId === g.id ? (
+                      <>
+                        <p role="alert" className="min-w-0 text-[11px] text-dust">
+                          {t.removeSure}
+                        </p>
+                        <AdminButton
+                          className={TOUCH}
+                          variant="qon"
+                          disabled={busyId === g.id}
+                          onClick={() => remove(g)}
+                        >
+                          {busyId === g.id ? t.removing : t.removeYes}
+                        </AdminButton>
+                        <AdminButton className={TOUCH} disabled={busyId === g.id} onClick={() => setConfirmId(null)}>
+                          {t.removeNo}
+                        </AdminButton>
+                      </>
+                    ) : (
+                      <AdminButton
+                        size="sm"
+                        className={TOUCH}
+                        aria-label={t.removeAria(g.displayName)}
+                        disabled={busyId !== null}
+                        onClick={() => setConfirmId(g.id)}
+                      >
+                        {t.remove}
+                      </AdminButton>
                     )}
                   </div>
                 )}

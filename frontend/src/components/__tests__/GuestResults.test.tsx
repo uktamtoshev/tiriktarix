@@ -6,18 +6,19 @@ import type { ClassPupil } from "@/lib/api";
 import type { AssignmentView, GuestResult } from "@/lib/teacher";
 
 /** «Kirishsiz havola» bloki va «Mehmonlar» (B77): kod, havola, bog'lash, 409/404 xabarlari. */
-const { fetchMock, attachMock, ErrorClass } = vi.hoisted(() => {
+const { fetchMock, attachMock, removeMock, ErrorClass } = vi.hoisted(() => {
   class TeacherApiErrorFake extends Error {
     constructor(message: string, readonly status: number) {
       super(message);
     }
   }
-  return { fetchMock: vi.fn(), attachMock: vi.fn(), ErrorClass: TeacherApiErrorFake };
+  return { fetchMock: vi.fn(), attachMock: vi.fn(), removeMock: vi.fn(), ErrorClass: TeacherApiErrorFake };
 });
 vi.mock("@/lib/teacher", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/teacher")>()),
   fetchGuestResults: (...a: unknown[]) => fetchMock(...a),
   attachGuestResult: (...a: unknown[]) => attachMock(...a),
+  removeGuestResult: (...a: unknown[]) => removeMock(...a),
   TeacherApiError: ErrorClass,
 }));
 vi.mock("@/lib/classInvite", () => ({ copyText: vi.fn(() => Promise.resolve(true)), inviteUrl: vi.fn() }));
@@ -48,6 +49,7 @@ describe("GuestResults", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     attachMock.mockReset();
+    removeMock.mockReset();
     const { result } = renderHook(() => useLang());
     act(() => result.current.setLang("uz"));
   });
@@ -100,6 +102,44 @@ describe("GuestResults", () => {
     fetchMock.mockResolvedValue([]);
     render(<GuestResults assignment={ASSIGNMENT} pupils={PUPILS} />);
     expect(await screen.findByText("Hali mehmon natijasi yo'q")).toBeInTheDocument();
+  });
+
+  it("o'chirish ikki bosqichli: avval tasdiq, keyin so'rov; ro'yxat yangilanadi", async () => {
+    fetchMock.mockResolvedValueOnce([GUEST]).mockResolvedValue([]);
+    removeMock.mockResolvedValue(undefined);
+    render(<GuestResults assignment={ASSIGNMENT} pupils={PUPILS} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sanjar mehmon natijasini o'chirish" }));
+    // Tasdiqsiz so'rov ketmaydi; «Bekor qilish» qatorni joyida qoldiradi
+    expect(removeMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Bekor qilish" }));
+    expect(removeMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sanjar mehmon natijasini o'chirish" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Ha, o'chirish" }));
+    expect(await screen.findByText("Mehmon natijasi o'chirildi")).toBeInTheDocument();
+    expect(removeMock).toHaveBeenCalledWith(1, 3);
+    expect(await screen.findByText("Hali mehmon natijasi yo'q")).toBeInTheDocument();
+  });
+
+  it("o'chirish: qator allaqachon yo'q (404) — xabar va ro'yxat yangilanadi", async () => {
+    fetchMock.mockResolvedValue([GUEST]);
+    removeMock.mockRejectedValue(new ErrorClass("yo'q", 404));
+    render(<GuestResults assignment={ASSIGNMENT} pupils={PUPILS} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sanjar mehmon natijasini o'chirish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ha, o'chirish" }));
+
+    expect(await screen.findByText("O'quvchi yoki natija topilmadi — sahifani yangilang")).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("bog'langan qatorda «O'chirish» tugmasi yo'q (natija allaqachon bolaga o'tgan)", async () => {
+    fetchMock.mockResolvedValue([{ ...GUEST, attachedProfileId: 7, attachedName: "Sanjar Karimov" }]);
+    render(<GuestResults assignment={ASSIGNMENT} pupils={PUPILS} />);
+
+    await screen.findByText("bog'langan: Sanjar Karimov");
+    expect(screen.queryByRole("button", { name: /o'chirish/i })).not.toBeInTheDocument();
   });
 
   it("suhbat topshirig'ida havola yo'q, so'rov ketmaydi", () => {

@@ -590,6 +590,24 @@ class ClassroomServiceTest {
         assertEquals(60, topic.perPupil().stream().filter(x -> x.profileId() == 8L).findFirst().orElseThrow().bestPct());
     }
 
+    /** O'yin va kirish sinovi «mavzu» ro'yxatiga kirmaydi: o'yindagi past ball davrni «zaif» qilib ko'rsatmasin. */
+    @Test
+    void gamesAndStarterAreNotTopics() {
+        List<QuizResult> results = List.of(
+                new QuizResult(7L, "era:temuriylar:medium", 4, 5, 40),
+                new QuizResult(7L, "game:juftlash:temuriylar", 0, 6, 0),
+                new QuizResult(8L, "game:tezkor:all", 1, 10, 0),
+                new QuizResult(7L, "starter", 1, 5, 0));
+
+        List<ClassroomService.TopicStat> topics = service.topics(results);
+
+        assertEquals(1, topics.size());
+        assertEquals("era:temuriylar", topics.get(0).scope());
+        assertEquals(80, topics.get(0).avgScorePct());
+        // Faqat o'yin/sinov bo'lsa — ro'yxat bo'sh, «0%» mavzu paydo bo'lmaydi
+        assertTrue(service.topics(results.subList(1, 4)).isEmpty());
+    }
+
     /** Begona sinf topshirig'ining savollar jadvali — 404, sinf bilan bir xil siyosat. */
     @Test
     void questionGridOfForeignClassIs404() {

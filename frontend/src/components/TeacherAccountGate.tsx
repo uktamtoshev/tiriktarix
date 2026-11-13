@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { authApi, AuthResponse, getRole, getToken, logout, refreshSession, saveSession, setTeacherStatus, tellMascot } from "@/lib/api";
+import { authApi, AuthResponse, getRole, getToken, logout, reapplyTeacher, refreshSession, saveSession, setTeacherStatus, tellMascot } from "@/lib/api";
 import { supportLink } from "@/lib/support";
 import { adoptSiteSession } from "@/lib/teacher";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -18,7 +18,10 @@ const TXT = {
     pending:
       "Заявка рассматривается. Мы не пишем на почту и не звоним: загляните сюда позже — после подтверждения методистом здесь появится ссылка на панель учителя.",
     rejected:
-      "Заявка отклонена. Если это ошибка, напишите методисту и назовите свой логин — он сможет проверить заявку ещё раз.",
+      "Заявка отклонена. Если это ошибка, подайте её ещё раз — или напишите методисту и назовите свой логин.",
+    reapply: "Подать заявку ещё раз",
+    reapplying: "Отправляем…",
+    reapplyFailed: "Не получилось отправить заявку. Попробуйте ещё раз чуть позже.",
     contactLead: "Вопросы по заявке:",
     contactNone: "Вопросы по заявке — к методисту вашей школы или администратору проекта.",
     approved: "Аккаунт подтверждён. Классы, задания и отчёты — в панели учителя.",
@@ -35,7 +38,10 @@ const TXT = {
     pending:
       "Arizangiz ko'rib chiqilmoqda. Xat yoki qo'ng'iroq bo'lmaydi: keyinroq shu sahifaga qaytib kiring — metodist tasdiqlagach, bu yerda o'qituvchi paneli havolasi paydo bo'ladi.",
     rejected:
-      "Ariza rad etildi. Agar xato bo'lsa, metodistga yozing va taxallusingizni ayting — u arizani qayta ko'rib chiqa oladi.",
+      "Ariza rad etildi. Agar xato bo'lsa, uni qayta yuboring — yoki metodistga yozing va taxallusingizni ayting.",
+    reapply: "Arizani qayta yuborish",
+    reapplying: "Yuborilmoqda…",
+    reapplyFailed: "Arizani yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
     contactLead: "Ariza bo'yicha savollar:",
     contactNone: "Ariza bo'yicha savollar uchun maktabingiz metodistiga yoki loyiha administratoriga murojaat qiling.",
     approved: "Hisob tasdiqlandi. Sinflar, topshiriqlar va hisobotlar — o'qituvchi panelida.",
@@ -64,7 +70,24 @@ export default function TeacherAccountGate({ children }: { children: ReactNode }
   const t = useT(TXT);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<AuthResponse | null>(null);
+  const [resubmitting, setResubmitting] = useState(false);
+  const [resubmitFailed, setResubmitFailed] = useState(false);
   const refreshed = useRef(false);
+
+  /** Rad etilgan arizani qayta yuborish: shu hisob yana PENDING bo'ladi, yangi hisob kerak emas. */
+  async function resubmit() {
+    setResubmitting(true);
+    setResubmitFailed(false);
+    try {
+      const next = await reapplyTeacher();
+      setTeacherStatus(next.teacherStatus);
+      setMe((prev) => (prev ? { ...prev, role: next.role, teacherStatus: next.teacherStatus } : prev));
+    } catch {
+      setResubmitFailed(true);
+    } finally {
+      setResubmitting(false);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -148,11 +171,21 @@ export default function TeacherAccountGate({ children }: { children: ReactNode }
             )}
           </p>
         )}
+        {resubmitFailed && (
+          <p role="alert" className="text-sm leading-relaxed text-red-300">
+            {t.reapplyFailed}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           {status === "APPROVED" && (
             <ButtonLink href="/oqituvchi" variant="zar" size="md">
               {t.open}
             </ButtonLink>
+          )}
+          {status === "REJECTED" && (
+            <Button variant="zar" size="md" className="min-h-11" disabled={resubmitting} onClick={resubmit}>
+              {resubmitting ? t.reapplying : t.reapply}
+            </Button>
           )}
           <Button
             variant="steel"

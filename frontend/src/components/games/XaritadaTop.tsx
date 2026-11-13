@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, useRef, useState } from "react";
+import { KeyboardEvent, MouseEvent, useRef, useState } from "react";
 import CentralAsiaBase from "@/components/art/CentralAsiaBase";
 import Button from "@/components/ui/Button";
 import {
@@ -20,6 +20,13 @@ import GameResultPanel, { GameSubmitStatus, useGameFinish } from "@/components/g
 /** Har shahar uchun urinishlar. */
 const ATTEMPTS = 2;
 
+/** Klaviatura: belgi qadami (viewBox birligida; server 45 gacha masofani qabul qiladi) va Shift bilan tez qadam. */
+const KEY_STEP = 20;
+const KEY_STEP_FAST = 60;
+const MAP_W = 1000;
+const MAP_H = 700;
+const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+
 const TXT = {
   ru: {
     find: "Найди на карте:",
@@ -28,6 +35,8 @@ const TXT = {
     miss: "Мимо — попробуй ещё раз.",
     shown: "Вот где этот город.",
     mapAria: "Карта Средней Азии. Нажми на место, где находится город.",
+    keyboardHint:
+      "С клавиатуры: Tab — перейти к карте, стрелки — двигать метку (Shift — быстрее), Enter или пробел — выбрать место.",
     progress: (i: number, n: number) => `${i} из ${n}`,
   },
   uz: {
@@ -37,6 +46,8 @@ const TXT = {
     miss: "O'tkazib yubording — yana urinib ko'r.",
     shown: "Shahar mana shu yerda.",
     mapAria: "O'rta Osiyo xaritasi. Shahar turgan joyga bos.",
+    keyboardHint:
+      "Klaviatura: Tab — xaritaga o'tish, strelkalar — belgini siljitish (Shift — tezroq), Enter yoki Probel — joyni tanlash.",
     progress: (i: number, n: number) => `${i} / ${n}`,
   },
 };
@@ -70,6 +81,9 @@ export default function XaritadaTop({
   const [attempt, setAttempt] = useState(1);
   const [phase, setPhase] = useState<Phase>("aim");
   const [tap, setTap] = useState<{ x: number; y: number } | null>(null);
+  /** Klaviatura belgisi (viewBox birligida): xarita markazidan boshlanadi, sichqoncha bosilsa yashirinadi. */
+  const [cursor, setCursor] = useState({ x: MAP_W / 2, y: MAP_H / 2 });
+  const [keyboardOn, setKeyboardOn] = useState(false);
   const [truth, setTruth] = useState<[number, number] | null>(null);
   const [answers, setAnswers] = useState<GameAnswer[]>([]);
   const [shownPoints, setShownPoints] = useState<{ id: string; at: [number, number]; ok: boolean }[]>([]);
@@ -78,13 +92,36 @@ export default function XaritadaTop({
   const total = round.items.length;
   const settled = phase === "hit" || phase === "shown";
 
-  async function onTap(event: MouseEvent<SVGSVGElement>) {
-    if (!city || phase === "checking" || settled || submitting || result) return;
+  function onPointerTap(event: MouseEvent<SVGSVGElement>) {
     const svg = svgRef.current;
     const point = svg ? toViewBox(event.clientX, event.clientY, svg.getScreenCTM()) : null;
     if (!point) return;
-    const x = Math.round(point.x);
-    const y = Math.round(point.y);
+    setKeyboardOn(false);
+    void submitPoint(Math.round(point.x), Math.round(point.y));
+  }
+
+  /** Strelkalar belgini siljitadi, Enter/Probel — belgi turgan joyni javob sifatida yuboradi. */
+  function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
+    const step = event.shiftKey ? KEY_STEP_FAST : KEY_STEP;
+    const move: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    if (move[event.key]) {
+      event.preventDefault();
+      setKeyboardOn(true);
+      setCursor((c) => ({ x: clamp(c.x + move[event.key][0], MAP_W), y: clamp(c.y + move[event.key][1], MAP_H) }));
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setKeyboardOn(true);
+      void submitPoint(cursor.x, cursor.y);
+    }
+  }
+
+  async function submitPoint(x: number, y: number) {
+    if (!city || phase === "checking" || settled || submitting || result) return;
     setTap({ x, y });
     setPhase("checking");
     const lastTry = attempt >= ATTEMPTS;
@@ -123,6 +160,8 @@ export default function XaritadaTop({
     setPhase("aim");
     setTap(null);
     setTruth(null);
+    // Klaviatura bilan o'ynayotgan bola «Keyingi» dan keyin xaritaga qayta Tab bosmasin
+    if (keyboardOn) svgRef.current?.focus();
   }
 
   const doneAll = index >= total;
@@ -147,10 +186,13 @@ export default function XaritadaTop({
           ref={svgRef}
           viewBox="0 0 1000 700"
           preserveAspectRatio="xMidYMid meet"
-          className="h-[min(64vh,700px)] w-full touch-manipulation rounded-sm"
-          role="img"
+          className="h-[min(64vh,700px)] w-full touch-manipulation rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-zar-bright"
+          role="application"
           aria-label={t.mapAria}
-          onClick={(e) => void onTap(e)}
+          aria-describedby="xaritada-keyboard-hint"
+          tabIndex={0}
+          onClick={onPointerTap}
+          onKeyDown={onKeyDown}
         >
           <CentralAsiaBase />
           {/* Topilgan va ko'rsatilgan shaharlar */}
@@ -181,6 +223,13 @@ export default function XaritadaTop({
               </g>
             );
           })}
+          {/* Klaviatura belgisi: faqat strelkalar bilan boshqarilganda va javob kutilayotganda */}
+          {keyboardOn && !settled && !doneAll && (
+            <g pointerEvents="none" data-testid="map-cursor" stroke="#f3d98b" strokeWidth="3" fill="none">
+              <circle cx={cursor.x} cy={cursor.y} r="14" />
+              <path d={`M${cursor.x - 22} ${cursor.y}H${cursor.x - 6}M${cursor.x + 6} ${cursor.y}H${cursor.x + 22}M${cursor.x} ${cursor.y - 22}V${cursor.y - 6}M${cursor.x} ${cursor.y + 6}V${cursor.y + 22}`} />
+            </g>
+          )}
           {/* Oxirgi tap: noto'g'ri bo'lsa haqiqiy nuqtagacha chiziq */}
           {tap && !doneAll && (
             <g pointerEvents="none">
@@ -208,6 +257,10 @@ export default function XaritadaTop({
           )}
         </svg>
       </div>
+
+      <p id="xaritada-keyboard-hint" className="text-[11px] leading-relaxed text-dust">
+        {t.keyboardHint}
+      </p>
 
       {!doneAll && (
         <div className="flex flex-wrap items-center justify-between gap-3">

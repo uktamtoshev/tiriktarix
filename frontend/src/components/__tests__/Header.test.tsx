@@ -83,6 +83,19 @@ describe("Header — o'qituvchi paneli havolasi", () => {
     expect(await screen.findByRole("link", { name: "O'qituvchi paneli" })).toHaveAttribute("href", "/oqituvchi");
   });
 
+  /** O'qituvchida qahramon, XP va reyting yo'q: «0 XP» belgisi ko'rsatilmaydi (faqat o'quvchida). */
+  it("TEACHER va ADMIN da XP belgisi yo'q", async () => {
+    for (const role of ["TEACHER", "ADMIN"] as const) {
+      getRole.mockReturnValue(role);
+      const { unmount } = render(<Header />);
+      await screen.findByRole("link", { name: "O'qituvchi paneli" });
+      // Profil kelib bo'lsin (kesh bo'lishi mumkin): belgi shundan keyin ham chiqmasligi kerak
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.queryByText("120 XP")).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("USER rolida havola yo'q", async () => {
     getRole.mockReturnValue("USER");
     render(<Header />);

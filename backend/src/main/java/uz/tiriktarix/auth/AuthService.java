@@ -209,6 +209,24 @@ public class AuthService {
     }
 
     /**
+     * Rad etilgan «Men o'qituvchiman» arizasini qayta yuborish (B52): yangi hisob ochmasdan,
+     * o'sha hisob yana navbatga tushadi. Faqat REJECTED holatda: kutilayotgan yoki tasdiqlangan
+     * ariza va oddiy o'quvchi uchun — 409 (navbatda bitta qator, takrorlanmaydi).
+     */
+    @Transactional
+    public AuthResult reapplyTeacher(AuthPrincipal principal) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring"));
+        if (!User.TEACHER_REJECTED.equals(user.getTeacherStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Qayta ariza faqat rad etilgan ariza uchun yuboriladi");
+        }
+        user.requestTeacher();
+        userRepository.save(user);
+        return result(user, profileOf(principal), false);
+    }
+
+    /**
      * Tokenni chiqishsiz qayta chiqarish: faqat bazadagi rol tokendagidan farq qilsa
      * (metodist o'qituvchilikni tasdiqlaganda) yangi token beriladi. Aks holda token
      * {@code null} — aks holda eski yoki o'g'irlangan token cheksiz uzaytirilardi.

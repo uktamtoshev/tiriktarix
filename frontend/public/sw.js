@@ -19,6 +19,12 @@
 const VERSION = "tt-shell-v1";
 const ASSETS = "tt-assets-v1";
 const NAV_TIMEOUT_MS = 6000;
+/**
+ * Assets keshidagi yozuvlar chegarasi. Hashli /_next/static fayllari har deploydan keyin
+ * yangilanadi, eskilari esa o'zi ketmaydi: chegarasiz kesh telefon xotirasini yillar davomida
+ * to'ldirardi. Chegaradan oshganda eng eskilari (avval qo'yilganlari) o'chadi.
+ */
+const MAX_ASSET_ENTRIES = 500;
 
 /** Oflayn qobiq: install paytida oldindan keshlanadi. */
 const SHELL = [
@@ -70,6 +76,25 @@ function classify(url, mode, origin) {
   return "network";
 }
 self.__ttClassify = classify;
+
+/**
+ * Chegaradan oshgan eng eski yozuvlar. cache.keys() qo'shilish tartibida beradi (qayta
+ * qo'yilgani oxiriga o'tadi), shuning uchun boshidan kesiladi. Sof funksiya — sinovda tekshiriladi.
+ */
+function overflow(keys, max) {
+  return keys.length > max ? keys.slice(0, keys.length - max) : [];
+}
+self.__ttOverflow = overflow;
+
+/** Keshni chegaraga keltiradi; tozalanmasa ham sahifa ishlayveradi. */
+async function trimAssets(cache) {
+  try {
+    const keys = await cache.keys();
+    await Promise.all(overflow(keys, MAX_ASSET_ENTRIES).map((k) => cache.delete(k)));
+  } catch {
+    // keyingi yozuvda qayta uriniladi
+  }
+}
 
 /** /offline sahifasi va uning CSS'i havola qilgan hashli fayllarni oldindan keshlaydi (best-effort). */
 async function precacheOfflineAssets() {
@@ -123,11 +148,15 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      // Eski qobiq keshlari o'chadi; assets keshi (hashli fayllar) saqlanadi
+      // Eski qobiq va (nomi o'zgarsa) eski assets keshlari o'chadi; joriy assets keshi saqlanadi
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("tt-shell-") && k !== VERSION)
+            .filter(
+              (k) =>
+                (k.startsWith("tt-shell-") && k !== VERSION) ||
+                (k.startsWith("tt-assets-") && k !== ASSETS),
+            )
             .map((k) => caches.delete(k)),
         ),
       )
@@ -143,7 +172,10 @@ async function cacheFirst(request) {
   const res = await fetch(request);
   // Faqat to'liq muvaffaqiyatli o'z-domen javobi keshlanadi
   if (res && res.status === 200 && res.type === "basic") {
-    cache.put(request, res.clone());
+    cache
+      .put(request, res.clone())
+      .then(() => trimAssets(cache))
+      .catch(() => undefined);
   }
   return res;
 }

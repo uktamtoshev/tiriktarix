@@ -626,6 +626,10 @@ export function guestNameOk(raw: string): boolean {
 export const fetchGuestResults = (assignmentId: number) =>
   teacherApi<GuestResult[]>(`/api/teacher/assignments/${assignmentId}/guests`);
 
+/** Keraksiz mehmon qatorini o'chirish; begona topshiriq yoki qator — 404. */
+export const removeGuestResult = (assignmentId: number, guestId: number) =>
+  teacherApi<void>(`/api/teacher/assignments/${assignmentId}/guests/${guestId}`, { method: "DELETE" });
+
 /** Mehmon natijasini ro'yxatdagi bolaga bog'lash; boshqa sinf bolasi — 404, allaqachon bog'langan — 409. */
 export const attachGuestResult = (assignmentId: number, guestId: number, profileId: number) =>
   teacherApi<AttachResult>(`/api/teacher/assignments/${assignmentId}/guests/${guestId}/attach`, {

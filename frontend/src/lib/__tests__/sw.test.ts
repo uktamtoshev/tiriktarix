@@ -8,14 +8,16 @@ import { describe, expect, it } from "vitest";
  */
 type Classify = (url: string, mode?: string, origin?: string) => string;
 
-function load(): { classify: Classify; listeners: string[] } {
+type Overflow = (keys: string[], max: number) => string[];
+
+function load(): { classify: Classify; overflow: Overflow; listeners: string[] } {
   const src = readFileSync(path.resolve(__dirname, "../../../public/sw.js"), "utf8");
   const listeners: string[] = [];
   const self: Record<string, unknown> = {
     addEventListener: (type: string) => listeners.push(type),
   };
   new Function("self", "caches", "fetch", src)(self, {}, () => undefined);
-  return { classify: self.__ttClassify as Classify, listeners };
+  return { classify: self.__ttClassify as Classify, overflow: self.__ttOverflow as Overflow, listeners };
 }
 
 describe("sw.js classify", () => {
@@ -60,5 +62,19 @@ describe("sw.js classify", () => {
   it("origin berilganda o'z domen aniqlanadi", () => {
     expect(classify("https://tiriktarix.uz/_next/static/a.css", "no-cors", "https://tiriktarix.uz")).toBe("cache-first");
     expect(classify("https://api.tiriktarix.uz/_next/static/a.css", "no-cors", "https://tiriktarix.uz")).toBe("network");
+  });
+});
+
+describe("sw.js overflow (assets keshi chegarasi)", () => {
+  const { overflow } = load();
+
+  it("chegaradan oshmasa hech narsa o'chmaydi", () => {
+    expect(overflow([], 3)).toEqual([]);
+    expect(overflow(["a", "b", "c"], 3)).toEqual([]);
+  });
+
+  it("oshgan qismi — eng eski (boshidagi) yozuvlar, yangilari qoladi", () => {
+    expect(overflow(["a", "b", "c", "d", "e"], 3)).toEqual(["a", "b"]);
+    expect(overflow(["a", "b"], 0)).toEqual(["a", "b"]);
   });
 });

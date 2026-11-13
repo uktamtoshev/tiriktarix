@@ -165,6 +165,18 @@ public class AuthController {
         return response(authService.updateDetails(principal, request), authService.usernameOf(principal.userId()));
     }
 
+    /**
+     * Rad etilgan o'qituvchi arizasini qayta yuborish. Faqat o'z hisobi uchun — token shart
+     * (SecurityConfig: {@code /api/auth/me/**}); rad etilmagan ariza uchun 409.
+     */
+    @PostMapping("/me/teacher-request")
+    public AuthResponse reapplyTeacher(@AuthenticationPrincipal AuthPrincipal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Avval tizimga kiring");
+        }
+        return response(authService.reapplyTeacher(principal), authService.usernameOf(principal.userId()));
+    }
+
     /** Tokenni chiqmasdan qayta chiqarish: metodist rol bergach, yangi rol bilan token olinadi. */
     @PostMapping("/refresh")
     public AuthResponse refresh(@AuthenticationPrincipal AuthPrincipal principal) {

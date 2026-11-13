@@ -228,6 +228,46 @@ class AuthServiceTeacherTest {
         verify(encoder, never()).encode("x".repeat(73));
     }
 
+    /** Rad etilgan ariza o'sha hisobdan qayta yuboriladi: yana PENDING, ko'rib chiqilgan vaqt tozalanadi. */
+    @Test
+    void rejectedApplicationCanBeResubmitted() {
+        User user = new User("ustoz_1", "h");
+        user.requestTeacher();
+        user.rejectTeacher();
+        assertEquals("REJECTED", user.getTeacherStatus());
+        when(users.findById(5L)).thenReturn(Optional.of(user));
+        when(profiles.findByClientId("c-5")).thenReturn(Optional.of(new LearnerProfile("c-5")));
+
+        AuthService.AuthResult result = service.reapplyTeacher(new AuthPrincipal(5L, "c-5", "USER"));
+
+        assertEquals("PENDING", result.teacherStatus());
+        assertEquals("USER", result.role(), "rol faqat metodist tasdiqlagach beriladi");
+        assertNull(user.getTeacherReviewedAt());
+        verify(users).save(user);
+    }
+
+    /** Navbatda bitta qator: kutilayotgan, tasdiqlangan ariza va oddiy o'quvchi qayta yubora olmaydi (409). */
+    @Test
+    void onlyRejectedApplicationCanBeResubmitted() {
+        User pending = new User("a", "h");
+        pending.requestTeacher();
+        User approved = new User("b", "h");
+        approved.requestTeacher();
+        approved.approveTeacher();
+        User pupil = new User("c", "h");
+        when(users.findById(1L)).thenReturn(Optional.of(pending));
+        when(users.findById(2L)).thenReturn(Optional.of(approved));
+        when(users.findById(3L)).thenReturn(Optional.of(pupil));
+
+        for (long id = 1; id <= 3; id++) {
+            AuthPrincipal principal = new AuthPrincipal(id, "c-" + id, "USER");
+            ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                    () -> service.reapplyTeacher(principal));
+            assertEquals(409, e.getStatusCode().value());
+        }
+        verify(users, never()).save(any(User.class));
+    }
+
     @Test
     void teacherFirstNameIsNeverTheLoginName() {
         LearnerProfile p = new LearnerProfile("c-1");

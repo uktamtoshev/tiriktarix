@@ -577,10 +577,15 @@ public class ClassroomService {
                 .toList();
     }
 
-    /** Mavzular bo'yicha sinf natijasi — eng zaifi birinchi, teng bo'lsa ko'p yechilgani. */
+    /**
+     * Mavzular bo'yicha sinf natijasi — eng zaifi birinchi, teng bo'lsa ko'p yechilgani.
+     * O'yinlar (B73) va kirish sinovi (B34) mavzu emas: ular jurnalga tushmaganidek, «eng zaif
+     * mavzu» ro'yxatiga ham tushmaydi — o'yindagi past ball o'qituvchini davr bo'yicha adashtirmasin.
+     */
     List<TopicStat> topics(List<QuizResult> results) {
         Map<String, List<QuizResult>> byScope = new LinkedHashMap<>();
         for (QuizResult r : results) {
+            if (isGameOrStarter(r.getScope())) continue;
             byScope.computeIfAbsent(baseScope(r.getScope()), k -> new ArrayList<>()).add(r);
         }
         return byScope.entrySet().stream()
@@ -609,8 +614,7 @@ public class ClassroomService {
         Map<Long, int[]> best = new LinkedHashMap<>();
         for (QuizResult r : results) {
             if (r.getProfileId() == null || r.getTotal() <= 0) continue;
-            if (r.getScope() != null && (r.getScope().startsWith("lesson:") || r.getScope().startsWith("game:")
-                    || "starter".equals(r.getScope()))) continue;
+            if (r.getScope() != null && (r.getScope().startsWith("lesson:") || isGameOrStarter(r.getScope()))) continue;
             int pct = (int) Math.round(100.0 * r.getScore() / r.getTotal());
             int[] cur = best.computeIfAbsent(r.getProfileId(), k -> new int[] {0, 0});
             cur[0] = Math.max(cur[0], pct);
@@ -619,6 +623,11 @@ public class ClassroomService {
         return best.entrySet().stream()
                 .map(e -> new PupilTopicScore(e.getKey(), e.getValue()[0], e.getValue()[1]))
                 .toList();
+    }
+
+    /** «game:juftlash:qadimgi» va «starter» — baho ham, mavzu ham emas (o'yin va kirish sinovi). */
+    static boolean isGameOrStarter(String scope) {
+        return scope != null && (scope.startsWith("game:") || "starter".equals(scope));
     }
 
     /**
