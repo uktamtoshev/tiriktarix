@@ -14,9 +14,16 @@ describe("WelcomeCinematic", () => {
     vi.useFakeTimers();
     sessionStorage.clear();
     window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    // Qurilma kuchli deb qabul qilinsin. Aks holda natija sinov o'tkazilayotgan
+    // mashinaga bog'liq: jsdom xotirani bermaydi, yadro sonini esa mashinadan oladi —
+    // 4 yadroli CI da (lite.tsx: ≤4 yadro va xotira noma'lum = sust qurilma) engil rejim
+    // yoqilib, to'liq kirish filmi chizilmaydi. Qiymat modulda keshlanadi, shuning
+    // uchun birinchi renderdan oldin qo'yiladi.
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 8, configurable: true });
   });
   afterEach(() => {
     vi.useRealTimers();
+    delete (navigator as { hardwareConcurrency?: number }).hardwareConcurrency;
   });
 
   it("bayroq bo'lmasa hech narsa chizmaydi", () => {
