@@ -35,6 +35,29 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Xavfsizlik sarlavhalari. To'liq CSP (script-src) ataylab qo'yilmagan:
+        // sayt inline skript va 3D ishlatadi, qat'iy qoida uni buzardi.
+        // frame-ancestors — kliklash o'g'irligidan (iframe) himoya.
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=(self)",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+          },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
