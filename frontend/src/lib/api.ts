@@ -1533,7 +1533,9 @@ export const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
 export const TEACHER_NAME_KEY = "tirik-tarix-teacher-name";
 
 /**
- * Chiqish: token o'chadi, foydalanuvchi o'z clientId si bilan mehmon bo'lib qoladi.
+ * Chiqish: token o'chadi va YANGI mehmon clientId beriladi (eskisi hisobga bog'langan: uni qoldirsak
+ * umumiy kompyuterda mehmon oldingi o'quvchining XP va seriyasini ko'rardi, XP ham unga yozilardi).
+ * Qayta kirganda clientId serverdan tiklanadi (saveSession).
  * Panel sayt tokenini «qarz olgan» bo'lsa (B51, adoptSiteSession) uning nusxasi ham
  * o'chadi — aks holda o'qituvchi chiqqandan keyin ham shu kompyuterdan /oqituvchi
  * ochiq qolardi. Alohida kirilgan panel sessiyasiga (boshqa token) tegilmaydi.
@@ -1548,6 +1550,7 @@ export function logout() {
     localStorage.removeItem(TEACHER_NAME_KEY);
   }
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem("tirik-tarix-client-id");
   localStorage.removeItem(ROLE_KEY);
   localStorage.removeItem(TEACHER_STATUS_KEY);
   clearAllQuizzes();

@@ -150,14 +150,15 @@ describe("Qachon", () => {
     }
 
     await screen.findByTestId("game-result", {}, { timeout: 8000 });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/submit"))).toBe(true), { timeout: 8000 });
     const submit = fetchMock.mock.calls.find(([u]) => String(u).includes("/submit")) as [string, RequestInit];
     expect(submit).toBeTruthy();
     const body = JSON.parse(submit[1].body as string);
     expect(body.answers).toHaveLength(5);
     expect(body.answers[0]).toEqual({ itemId: "e1", value: "1440" });
 
-    expect(screen.getByTestId("game-result").textContent).toContain("312 / 500 ochko");
-    expect(localStorage.getItem("tirik-game-rec:qachon:temuriylar")).toBe("312");
+    await waitFor(() => expect(screen.getByTestId("game-result").textContent).toContain("312 / 500 ochko"), { timeout: 8000 });
+    await waitFor(() => expect(localStorage.getItem("tirik-game-rec:qachon:temuriylar")).toBe("312"), { timeout: 8000 });
     expect(await screen.findByText("Yangi rekord!", {}, { timeout: 8000 })).toBeInTheDocument();
     const summary = screen.getByTestId("qachon-summary");
     expect(summary.querySelectorAll("li")).toHaveLength(5);

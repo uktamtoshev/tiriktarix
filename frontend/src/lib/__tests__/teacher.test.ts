@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ClassPupil } from "@/lib/api";
-import { logout, saveSession } from "@/lib/api";
+import { getClientId, logout, saveSession } from "@/lib/api";
 import { adoptSiteSession, AWARD_SKILLS, AWARD_TEXT_MAX, classAverage, csvCell, errorText, getTeacherToken, isIdle, loginCardText, notTeacherMessage, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
 
 import { assignmentCsv, isGuestSolvable, type AssignmentView, type GridRow } from "@/lib/teacher";
@@ -92,6 +92,17 @@ describe("adoptSiteSession", () => {
     logout();
     expect(window.sessionStorage.getItem("tirik-suhbat:amir-temur")).toBeNull();
     expect(window.sessionStorage.getItem("tirik-tarix-sinf-taklif")).toBeNull();
+  });
+
+  it("saytdan chiqish: hisobning clientId si qolmaydi — mehmon yangi id oladi, kirganda eskisi tiklanadi", () => {
+    saveSession("site-jwt", "acct-client", "USER");
+    expect(getClientId()).toBe("acct-client");
+    logout();
+    const guest = getClientId();
+    expect(guest).not.toBe("acct-client");
+    expect(guest).toMatch(/^[0-9a-f-]{36}$/);
+    saveSession("site-jwt", "acct-client", "USER");
+    expect(getClientId()).toBe("acct-client");
   });
 
   it("saytdan chiqish: alohida panel sessiyasi (boshqa token) saqlanadi", () => {
