@@ -7,9 +7,9 @@ import { useT } from "@/lib/lang";
 import EraSceneLazy from "@/components/EraSceneLazy";
 
 const TXT = {
-  ru: { soon: "Скоро", enter: "Войти во врата" },
-  uz: { soon: "Tez orada", enter: "Darvozadan kir" },
-  uk: { soon: "Незабаром", enter: "Увійти в браму" },
+  ru: { enter: "Войти во врата" },
+  uz: { enter: "Darvozadan kir" },
+  uk: { enter: "Увійти в браму" },
 };
 
 export type Gate = {
@@ -22,7 +22,6 @@ export type Gate = {
   accent: "zar" | "feruza" | "qon" | "nil";
   /** Fon manzarasi — davr kodi (eraScenes.tsx). Bo'lmasa — oddiy po'lat plita. */
   scene?: string;
-  soon?: boolean;
 };
 
 const ACCENTS = {
@@ -106,20 +105,14 @@ export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: numb
           <p className="mt-2.5 text-sm leading-relaxed text-dust">{gate.text}</p>
 
           <div className="mt-auto flex items-center gap-2 pt-6">
-            {gate.soon ? (
-              <span className="rounded-sm border border-zar/30 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90">
-                {t.soon}
+            <span
+              className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100 ${a.text}`}
+            >
+              {t.enter}
+              <span aria-hidden className="text-base leading-none">
+                →
               </span>
-            ) : (
-              <span
-                className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100 ${a.text}`}
-              >
-                {t.enter}
-                <span aria-hidden className="text-base leading-none">
-                  →
-                </span>
-              </span>
-            )}
+            </span>
           </div>
         </div>
       </article>

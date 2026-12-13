@@ -99,7 +99,7 @@ const TXT = {
     reviewNotYet: "Пока рано повторять — ошибки вернутся в свой день",
     reviewBack: "Испытания",
     reviewHeading: "Тетрадь ошибок",
-    gamesTitle: "Одна тема — пять игр",
+    gamesTitle: "Одна тема — шесть игр",
     gamesAria: "Игры",
   },
   uz: {
@@ -153,7 +153,7 @@ const TXT = {
     reviewNotYet: "Hozircha takrorlash vaqti kelmadi — xatolar o'z kuniga qaytadi",
     reviewBack: "Sinovlar",
     reviewHeading: "Xatolar daftari",
-    gamesTitle: "Bir mavzu — beshta o'yin",
+    gamesTitle: "Bir mavzu — oltita o'yin",
     gamesAria: "O'yinlar",
   },
   uk: {
@@ -208,7 +208,7 @@ const TXT = {
     reviewNotYet: "Поки рано повторювати — помилки повернуться у свій день",
     reviewBack: "Випробування",
     reviewHeading: "Зошит помилок",
-    gamesTitle: "Одна тема — п'ять ігор",
+    gamesTitle: "Одна тема — шість ігор",
     gamesAria: "Ігри",
   },
 };
@@ -715,7 +715,7 @@ export default function TestsPage() {
     <div className="space-y-12">
       <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
 
-      {/* O'yin shablonlari (B73): bir mavzu — beshta o'yin */}
+      {/* O'yin shablonlari (B73, B86): bir mavzu — oltita o'yin */}
       <Panel corners className="p-5">
         <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
           {t.gamesTitle}

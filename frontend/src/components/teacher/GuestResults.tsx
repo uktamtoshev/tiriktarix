@@ -15,6 +15,7 @@ import {
   TeacherApiError,
 } from "@/lib/teacher";
 import { copyText } from "@/lib/classInvite";
+import { isHonest } from "@/lib/assignments";
 import { Texts, useT } from "@/lib/lang";
 import { AdminButton, AdminCard, Empty, Notice, Pill, Spinner } from "@/components/admin/ui";
 import Toast from "@/components/ui/Toast";
@@ -33,6 +34,7 @@ const TXT: Texts<{
   copyFailed: string;
   open: string;
   unsupported: string;
+  honestUnsupported: string;
   guestsTitle: string;
   loading: string;
   empty: string;
@@ -69,7 +71,9 @@ const TXT: Texts<{
     copied: "Havola nusxalandi",
     copyFailed: "Nusxalab bo'lmadi — havolani qo'lda belgilab ko'chiring",
     open: "Ochib ko'rish",
-    unsupported: "Suhbat va kartalar topshirig'i havola orqali yechilmaydi — u faqat hisobli o'quvchilarga.",
+    unsupported: "Suhbat, kartalar va o'yin topshirig'i havola orqali yechilmaydi — u faqat hisobli o'quvchilarga.",
+    honestUnsupported:
+      "Halol nazorat havola orqali yechilmaydi — faqat sinf o'quvchilari o'z hisobidan.",
     guestsTitle: "Mehmonlar",
     loading: "Yuklanmoqda…",
     empty: "Hali mehmon natijasi yo'q",
@@ -106,7 +110,9 @@ const TXT: Texts<{
     copied: "Ссылка скопирована",
     copyFailed: "Не удалось скопировать — выделите ссылку вручную",
     open: "Открыть для пробы",
-    unsupported: "Задание с беседой и карточками по ссылке не решается — только для учеников с аккаунтом.",
+    unsupported: "Задание с беседой, карточками или игрой по ссылке не решается — только для учеников с аккаунтом.",
+    honestUnsupported:
+      "Честная контрольная по ссылке не решается — только ученики класса со своего аккаунта.",
     guestsTitle: "Гости",
     loading: "Загрузка…",
     empty: "Гостевых результатов пока нет",
@@ -162,7 +168,9 @@ export default function GuestResults({
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const dropToast = useCallback(() => setToast(null), []);
 
-  const solvable = isGuestSolvable(assignment.kind);
+  // Halol nazorat (B91): mehmonda variant uchun profil yo'q, /v/ esa javobni darrov ko'rsatadi
+  const honest = isHonest(assignment);
+  const solvable = isGuestSolvable(assignment.kind, honest);
   const code = assignment.guestCode ?? null;
   const assignmentId = assignment.id;
 
@@ -194,7 +202,7 @@ export default function GuestResults({
   if (!solvable) {
     return (
       <AdminCard title={t.linkTitle}>
-        <p className="text-xs text-dust">{t.unsupported}</p>
+        <p className="text-xs text-dust">{honest ? t.honestUnsupported : t.unsupported}</p>
       </AdminCard>
     );
   }

@@ -8,6 +8,7 @@ import static uz.tiriktarix.admin.AdminSupport.pageable;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -53,6 +54,9 @@ import uz.tiriktarix.quiz.QuizResultRepository;
 public class AdminUserController {
 
     private static final int MIN_PASSWORD = 6;
+
+    /** Seriya «tirikmi» — Toshkent sanasi bo'yicha (LearnerProfile.liveStreak). */
+    private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     /** Qo'ng'iroqcha turi; mijoz noma'lum turni oddiy qo'ng'iroq belgisi bilan ko'rsatadi. */
     private static final String TEACHER_APPROVED_KIND = "TEACHER_APPROVED";
 
@@ -135,7 +139,7 @@ public class AdminUserController {
                 profile == null ? null : profile.getClientId(),
                 profile == null ? null : profile.getDisplayName(),
                 profile == null ? null : profile.getXp(),
-                profile == null ? null : profile.getStreakDays(),
+                profile == null ? null : profile.liveStreak(LocalDate.now(TASHKENT)),
                 profile == null ? null : profile.getLastActiveDate(),
                 u.getTeacherStatus());
     }
@@ -342,7 +346,7 @@ public class AdminUserController {
         String username = p.getUserId() == null ? null
                 : userRepository.findById(p.getUserId()).map(User::getUsername).orElse(null);
         return new ProfileRow(p.getId(), p.getClientId(), p.getDisplayName(), p.getXp(), info.level(),
-                info.rankUz(), info.rankEmoji(), p.getStreakDays(), p.getLastActiveDate(),
+                info.rankUz(), info.rankEmoji(), p.liveStreak(LocalDate.now(TASHKENT)), p.getLastActiveDate(),
                 p.getUserId(), username, p.getAvatarGender(), p.getAvatarArchetype(),
                 p.getFirstName(), p.getLastName(), p.getBirthDate(),
                 p.getRegionUz(), p.getDistrictUz(), p.getSchoolUz());

@@ -105,7 +105,8 @@ public class AchievementService {
     @Transactional(readOnly = true)
     public Inputs inputsFor(LearnerProfile p, List<QuizResult> results, List<Conversation> talks) {
         int perfect = (int) results.stream().filter(AchievementService::isPerfect).count();
-        int totalQuestions = results.stream().mapToInt(QuizResult::getTotal).sum();
+        // Savollar soni ham to'g'ri javoblar bilan bir xil filtrdan (ProfileController.stats): aniqlik foizi to'g'ri chiqsin
+        int totalQuestions = results.stream().filter(AchievementService::countsAsQuiz).mapToInt(QuizResult::getTotal).sum();
         boolean riddle = results.stream().anyMatch(r -> "riddle".equals(r.getScope()) && r.getScore() > 0);
         long heroesTalked = talks.stream().map(Conversation::getHeroId).distinct().count();
         long films = filmWatches.findByProfileId(p.getId()).stream()
@@ -124,7 +125,7 @@ public class AchievementService {
         int best = 0;
         int run = 0;
         for (QuizResult r : results) {
-            if (r.getTotal() <= 0) continue;
+            if (r.getTotal() <= 0 || !countsAsQuiz(r)) continue;
             run = isPerfect(r) ? run + 1 : 0;
             best = Math.max(best, run);
         }
@@ -188,7 +189,17 @@ public class AchievementService {
     }
 
     private static boolean isPerfect(QuizResult r) {
-        return r.getTotal() > 0 && r.getScore() == r.getTotal();
+        return countsAsQuiz(r) && r.getTotal() > 0 && r.getScore() == r.getTotal();
+    }
+
+    /**
+     * «Xatosiz test» hisobiga kiradigan natija. Halol nazorat (B91, «assignment:{id}») —
+     * muddatgacha ball yopiq, yutuq uni oshkor qilmasin; «Kim bu?» (B47, «kimbu:{slug}») —
+     * score/total urinish kodi, to'g'ri javoblar emas.
+     */
+    public static boolean countsAsQuiz(QuizResult r) {
+        String scope = r.getScope();
+        return scope == null || !(scope.startsWith("assignment:") || scope.startsWith("kimbu:"));
     }
 
     private static ZonedDateTime tashkent(OffsetDateTime t) {

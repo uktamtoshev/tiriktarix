@@ -14,6 +14,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/catalog", () => ({
   useProfile: () => ({ data: undefined, error: undefined, refresh: vi.fn() }),
   useAvatar: () => ({ data: undefined, error: undefined, refresh: vi.fn() }),
+  // Mehmon sinfda emas
+  useMyClass: () => ({ mine: undefined, inClass: false, error: undefined, refresh: vi.fn() }),
 }));
 
 vi.mock("@/lib/api", () => ({

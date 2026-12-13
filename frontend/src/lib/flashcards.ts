@@ -42,7 +42,6 @@ const LEGACY_KEY = "tirik-tarix-flashcards";
 const EMPTY: OwnCard[] = [];
 
 let cache: OwnCard[] = EMPTY;
-let loaded = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -80,13 +79,7 @@ export async function loadOwnCards(): Promise<void> {
     setCards(cards);
   } catch {
     setCards([]);
-  } finally {
-    loaded = true;
   }
-}
-
-export function ownCardsLoaded(): boolean {
-  return loaded;
 }
 
 export async function addOwnCard(frontUz: string, backUz: string): Promise<void> {

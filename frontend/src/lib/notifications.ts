@@ -28,6 +28,12 @@ export const KIND_EMOJI: Record<string, string> = {
   SHIELD: "🛡️",
   TEACHER_NEW_PUPIL: "🧒",
   TEACHER_OVERDUE: "⚠️",
+  /** Halol nazorat (B91): javoblar ochildi. */
+  ASSIGNMENT_REVEALED: "🔓",
+  /** Juft seriya (B89): taklif, qabul, «Turtki». */
+  PAIR_INVITE: "🤝",
+  PAIR_ACCEPTED: "🔥",
+  PAIR_NUDGE: "👋",
 };
 
 export function emojiFor(kind: string): string {

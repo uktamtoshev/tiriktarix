@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { api, authApi, AvatarState, Era, getClientId, getToken, Hero, Profile } from "@/lib/api";
+import { usePathname } from "next/navigation";
+import { api, authApi, AvatarState, Era, getClientId, getRole, getToken, Hero, MyClass, Profile } from "@/lib/api";
 import { reload, peek, useResource } from "@/lib/cache";
 import { Country, countryQuery } from "@/lib/country";
 
@@ -12,8 +13,9 @@ import { Country, countryQuery } from "@/lib/country";
  * bir xil ma'lumotni qayta-qayta so'ramaydi (B44). Kalitlar:
  *   eras:{country}, heroes:{country}   — 10 daqiqa (katalog kamdan-kam o'zgaradi);
  *   profile:{clientId}                  — 30 soniya + «tirik-xp» voqeasi;
- *   avatar                              — token bo'lsagina.
- * Kirish va chiqishda `profile:` / `avatar` kalitlari api.ts dagi
+ *   avatar                              — token bo'lsagina;
+ *   sinf:{clientId}                     — bolaning sinfi (yo'q bo'lsa null), token bo'lsagina.
+ * Kirish va chiqishda `profile:` / `avatar` / `sinf:` kalitlari api.ts dagi
  * saveSession()/logout() ichida o'chiriladi.
  */
 
@@ -21,6 +23,7 @@ import { Country, countryQuery } from "@/lib/country";
 export const CATALOG_TTL_MS = 600_000;
 const PROFILE_TTL_MS = 30_000;
 const AVATAR_TTL_MS = 60_000;
+const MY_CLASS_TTL_MS = 5 * 60_000;
 
 /** Yuklanmagan ro'yxat o'rniga — BIR XIL havola (effekt bog'liqliklarida har renderda yangi [] bo'lmasin). */
 export const NO_ERAS: Era[] = [];
@@ -77,4 +80,27 @@ export function useAvatar() {
     ttl: AVATAR_TTL_MS,
     enabled: Boolean(getToken()),
   });
+}
+
+/**
+ * Bolaning sinfi (GET /api/classroom/mine): sinfda bo'lmasa — null, hali kelmagan
+ * yoki kirmagan bo'lsa — undefined. Sinfga bog'liq bo'limlar («Mening sinfim»,
+ * «Vazifalar», profildagi «Sinf» kartochkasi) faqat `inClass` rost bo'lganda
+ * ko'rinadi: maktabsiz, oddiy hisobga ular kerak emas. Javob noma'lum paytda
+ * ham yashirin — keraksiz havola bir lahzaga chiqib yo'qolmasin.
+ * Qo'shilish/chiqishdan keyin api.ts (afterWrite) keshni qayta yuklaydi.
+ */
+export function useMyClass(enabled = true) {
+  // Sessiya (token, clientId) localStorage'da — o'zgarishi haqida voqea yo'q. Kirish/chiqish
+  // har doim sahifa almashishi bilan tugaydi: shu payt qayta o'qiymiz (futer umumiy maketda
+  // turadi va o'zicha qayta chizilmaydi).
+  usePathname();
+  // O'qituvchi/admin hisobi sinfga a'zo bo'lmaydi — so'rov ham ketmaydi
+  const on = enabled && Boolean(getToken()) && getRole() === "USER";
+  const { data, error, refresh } = useResource<MyClass | null>(
+    `sinf:${getClientId()}`,
+    () => authApi<MyClass | null>("/api/classroom/mine").then((klass) => klass ?? null),
+    { ttl: MY_CLASS_TTL_MS, enabled: on },
+  );
+  return { mine: data, inClass: Boolean(data), error, refresh };
 }

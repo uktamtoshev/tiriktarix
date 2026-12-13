@@ -18,7 +18,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * <p>V37: {@code /api/admin/**} butunlay yopiq va faqat ADMIN roliga ochiq.
  * Kirish endpointi istisno — usiz token olib bo'lmaydi.
  *
- * TODO: rate-limiting hozircha skoupdan tashqarida.
+ * <p>Tezlik chegarasi umumiy filtrda emas, endpointlarning o'zida ({@code IpRateLimiter}):
+ * kirish, mehmon havolasi, o'yin raundi, «Kim bu?», ota-ona kartasi, suhbat (LLM), TTS/STT.
  */
 @Configuration
 public class SecurityConfig {

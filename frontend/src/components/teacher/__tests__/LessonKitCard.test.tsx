@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import LessonKitCard from "../LessonKitCard";
 import { Lang, useLang } from "@/lib/lang";
-import type { LessonKit } from "@/lib/teacher";
+import { kitLinks, type LessonKit } from "@/lib/teacher";
 
 /** «Bugungi dars» to'plami (B64): bo'sh film holati, javobni ochish, matnni nusxalash, til almashinuvi. */
 function switchLang(lang: Lang) {
@@ -88,6 +88,32 @@ describe("LessonKitCard", () => {
     expect(assign).toContain("due=7");
   });
 
+  it("B90: «Uyga berish:» qatori o'yin-topshiriq mastyoriga olib boradi", () => {
+    render(<LessonKitCard kit={kit({ games: ["juftlash", "qaysi-davr"] })} classes={[{ id: 5, nameUz: "7-A" }]} />);
+    expect(screen.getByText("Uyga berish:")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Uyga berish: Juftlash" })).toHaveAttribute(
+      "href",
+      "/oqituvchi/sinf/5?scope=game%3Ajuftlash%3Atemuriylar&due=7#topshiriqlar",
+    );
+    expect(screen.getByRole("link", { name: "Uyga berish: Qaysi davr?" }).getAttribute("href")).toContain(
+      "scope=game%3Aqaysi-davr%3Aall",
+    );
+    // proyektor havolasi o'zgarmagan
+    expect(screen.getByRole("link", { name: "Juftlash" }).getAttribute("href")).toContain("projector=1");
+  });
+
+  it("B90: sinf yo'q bo'lsa — «Uyga berish» qatori yo'q", () => {
+    render(<LessonKitCard kit={kit({ games: ["juftlash"] })} />);
+    expect(screen.queryByText("Uyga berish:")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Uyga berish/ })).not.toBeInTheDocument();
+  });
+
+  it("B90: ruscha «Задать на дом:»", () => {
+    switchLang("ru");
+    render(<LessonKitCard kit={kit({ games: ["juftlash"] })} classes={[{ id: 5, nameUz: "7-A" }]} />);
+    expect(screen.getByRole("link", { name: "Задать на дом: Пары" })).toBeInTheDocument();
+  });
+
   it("ruscha rejimda matnlar almashadi", () => {
     switchLang("ru");
     render(<LessonKitCard kit={kit()} />);
@@ -101,5 +127,18 @@ describe("LessonKitCard", () => {
     render(<LessonKitCard kit={kit()} />);
     fireEvent.click(screen.getByRole("button", { name: "Nusxa: savollar matni" }));
     expect(await screen.findByText("Nusxalab bo'lmadi")).toBeInTheDocument();
+  });
+
+  it("B88: «Qal'ani himoya qil →» havolasi qal'a rejimida ochadi", () => {
+    render(<LessonKitCard kit={kit()} />);
+    const link = screen.getByRole("link", { name: "Qal'ani himoya qil →" });
+    expect(link).toHaveAttribute("href", kitLinks("temuriylar").qala);
+    expect(screen.getByRole("link", { name: "Ochish →" })).toHaveAttribute("href", kitLinks("temuriylar").sinfJangi);
+  });
+
+  it("B88: ruscha «Защити крепость →»", () => {
+    switchLang("ru");
+    render(<LessonKitCard kit={kit()} />);
+    expect(screen.getByRole("link", { name: "Защити крепость →" })).toHaveAttribute("href", kitLinks("temuriylar").qala);
   });
 });

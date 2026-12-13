@@ -3,8 +3,8 @@
 import { Lang, pick } from "@/lib/lang";
 
 /**
- * Davr belgilari. Kalit — `eras.code`, u butun jadval bo'yicha yagona,
- * shuning uchun ikkala mamlakat bir xil ro'yxatda yashaydi.
+ * Davr belgilari. Kalit — `eras.code`, u butun jadval bo'yicha yagona.
+ * Noma'lum kod uchun — umumiy o'ram belgisi.
  */
 export const ERA_EMOJI: Record<string, string> = {
   // O'zbekiston tarixi
@@ -19,21 +19,6 @@ export const ERA_EMOJI: Record<string, string> = {
   jadidlar: "✒️",
   "xx-asr": "🏭",
   mustaqillik: "🇺🇿",
-
-  // Rossiya tarixi (V300, V301 da IKS ning to'qqiz bo'limiga keltirilgan).
-  // Belgi zamon ramzini beradi: cherkov — Rusning nasroniylashuvi, toj —
-  // podsholik, langar — Pyotr floti, poyezd — sanoat yuksalishi, qilich —
-  // urush va inqilob, tishli g'ildirak — industrlashtirish, sham — Ulug'
-  // Vatan urushi xotirasi, raketa — kosmos davri, bayroq — bugungi davlat.
-  "rus-drevnyaya": "⛪",
-  "rus-tsarstvo": "👑",
-  "rus-imperiya-18": "⚓",
-  "rus-imperiya-19": "🚂",
-  "rus-potryaseniya": "⚔️",
-  "rus-sssr-20-30": "⚙️",
-  "rus-vov": "🕯️",
-  "rus-sssr-sovremennaya": "🚀",
-  "rus-federatsiya": "🇷🇺",
 };
 
 export function eraEmoji(code: string): string {

@@ -3,6 +3,7 @@ import type { ClassPupil } from "@/lib/api";
 import { logout, saveSession } from "@/lib/api";
 import { adoptSiteSession, AWARD_SKILLS, AWARD_TEXT_MAX, classAverage, csvCell, errorText, getTeacherToken, isIdle, loginCardText, notTeacherMessage, parsePupilLines, previewUsername, pupilsCsv, rankPupils, remainingText, teacherLogout, teacherSignOut } from "@/lib/teacher";
 
+import { assignmentCsv, isGuestSolvable, type AssignmentView, type GridRow } from "@/lib/teacher";
 import { assignHref, erasForGrade as kitErasForGrade, eraPlacement, FALLBACK_CURRICULUM, filterErasByGrade, kitLinks, kitQuestionsText, parseAssignPrefill, type KitQuestion } from "@/lib/teacher";
 
 const TEACHER_TOKEN_KEY = "tirik-tarix-teacher-token";
@@ -401,6 +402,64 @@ describe("«Bugungi dars» (B64): havolalar", () => {
     expect(l.hero("amir-temur")).toBe("/qahramonlar/amir-temur");
     expect(l.sinfJangi).toContain("/oqituvchi/jang");
   });
+
+  it("kitLinks.qala (B88): qal'a rejimi va davr mavzusi", () => {
+    expect(kitLinks("temuriylar").qala).toBe("/oqituvchi/jang?scope=era%3Atemuriylar&mode=qala");
+    expect(kitLinks("temuriylar").sinfJangi).toBe("/oqituvchi/jang?scope=era%3Atemuriylar");
+  });
+});
+
+describe("O'yin-topshiriq (B90)", () => {
+  it("parseAssignPrefill: game: scope'i qabul qilinadi, noto'g'risi — yo'q", () => {
+    expect(parseAssignPrefill("?scope=game%3Ajuftlash%3Atemuriylar&due=7")).toEqual({
+      scope: "game:juftlash:temuriylar",
+      days: 7,
+    });
+    expect(parseAssignPrefill("?scope=game%3Atezkor%3Aall&due=3")).toEqual({ scope: "game:tezkor:all", days: 3 });
+    expect(parseAssignPrefill("?scope=game:bad")).toBeNull();
+    expect(parseAssignPrefill("?scope=game%3Anope%3Atemuriylar")).toBeNull();
+  });
+
+  it("kitLinks.assignGame: qaysi-davr — barcha davrlar, sinf sahifasiga", () => {
+    const href = kitLinks("temuriylar").assignGame("qaysi-davr", 5);
+    expect(href).toContain("/oqituvchi/sinf/5");
+    expect(href).toContain("scope=game%3Aqaysi-davr%3Aall");
+    expect(kitLinks("temuriylar").assignGame("juftlash", 5)).toBe(
+      "/oqituvchi/sinf/5?scope=game%3Ajuftlash%3Atemuriylar&due=7#topshiriqlar",
+    );
+  });
+
+  it("isGuestSolvable: o'yin havola orqali yechilmaydi", () => {
+    expect(isGuestSolvable("GAME")).toBe(false);
+    expect(isGuestSolvable("QUIZ_ERA")).toBe(true);
+  });
+
+  it("assignmentCsv: o'yinda «Ball» ustuni va «12/20», sinovda o'zgarishsiz", () => {
+    const view: AssignmentView = {
+      id: 1, kind: "GAME", scope: "game:juftlash:temuriylar", titleUz: "O'yin", titleRu: null,
+      dueAt: "2026-12-20T18:59:00Z", minScore: null, attempts: null, bonusXp: 20, createdAt: "2026-12-10T10:00:00Z",
+      closedAt: null, targets: null, done: 1, doneWithThreshold: 0, notStarted: 0, total: 1, goalPoints: 20,
+    };
+    const row: GridRow = {
+      profileId: 7, displayName: null, firstName: "Ali", lastName: "Valiyev", status: "DONE", bestScorePct: 60,
+      attempts: 2, completedAt: null, late: false, points: 12,
+    };
+    const csv = assignmentCsv({ assignment: view, rows: [row] });
+    const [head, line] = csv.replace("\ufeff", "").split("\r\n");
+    expect(head.split(";")[3]).toBe('"Ball"');
+    expect(line.split(";")[3]).toBe('"12/20"');
+    // Maqsadga yetmagan o'yinchi «Bajardi» emas — ekrandagi «12 / 20 ball» bilan bir xil ma'no
+    expect(line.split(";")[2]).toBe("\"O'ynamoqda (maqsadga yetmadi)\"");
+    const ru = assignmentCsv({ assignment: view, rows: [row] }, "ru").split("\r\n");
+    expect(ru[0]).toContain("Очки");
+    expect(ru[1]).toContain("Играет (цель не достигнута)");
+
+    const quiz = assignmentCsv({ assignment: { ...view, kind: "QUIZ_ERA", goalPoints: null }, rows: [row] });
+    const [qHead, qLine] = quiz.replace("\ufeff", "").split("\r\n");
+    expect(qHead.split(";")[3]).toBe('"Eng yaxshi %"');
+    expect(qLine.split(";")[3]).toBe("\"60\"");
+    expect(qLine.split(";")[2]).toBe('"Bajardi (chegaradan past)"');
+  });
 });
 
 describe("«Bugungi dars» (B64): savollar matni", () => {
@@ -415,5 +474,30 @@ describe("«Bugungi dars» (B64): savollar matni", () => {
     expect(uz).toContain("B) b ✓");
     expect(uz).not.toContain("A) a ✓");
     expect(kitQuestionsText([q], "ru")).toContain("B) б ✓");
+  });
+});
+
+describe("Halol nazorat (B91)", () => {
+  it("isGuestSolvable: halol nazorat havola orqali yechilmaydi", () => {
+    expect(isGuestSolvable("QUIZ_ERA", true)).toBe(false);
+    expect(isGuestSolvable("QUIZ_ERA")).toBe(true);
+    expect(isGuestSolvable("QUIZ_HERO", false)).toBe(true);
+  });
+
+  it("fetchVariantPool: mavzu kodlangan holda pool manziliga", async () => {
+    const { fetchVariantPool } = await import("@/lib/teacher");
+    const calls: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = ((url: string) => {
+      calls.push(String(url));
+      return Promise.resolve(new Response(JSON.stringify({ pool: 34, size: 10, min: 15 }), { status: 200 }));
+    }) as typeof fetch;
+    try {
+      const info = await fetchVariantPool("era:temuriylar");
+      expect(info).toEqual({ pool: 34, size: 10, min: 15 });
+      expect(calls[0]).toMatch(/\/api\/teacher\/assignments\/pool\?scope=era%3Atemuriylar$/);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

@@ -55,6 +55,8 @@ public class LessonKitService {
     static final int GAME_MIN_TITLES = 4;
     static final int GAME_MIN_EVENTS = 5;
     static final int GAME_MIN_CITIES = 5;
+    /** B86 «Qachon?»: davrda kamida shuncha har xil sanali yil (voqealar + tug'ilishlar). */
+    static final int GAME_MIN_QACHON = 5;
 
     public record KitQuestion(Long id, String questionUz, String questionRu, List<String> options,
                               List<String> optionsRu, int correctIndex, String explanationUz,
@@ -155,6 +157,21 @@ public class LessonKitService {
         return new LessonKit(era.getCode(), era.getNameUz(), era.getNameRu(), Curriculum.gradesForEra(era.getCode()),
                 kitQuestions, kitHeroes, kitFilm, filmQuestions, chatPrompts, kitEvents,
                 games(eraHeroes, eraEvents, era, country));
+    }
+
+    /**
+     * Davr uchun mavjud o'yinlar (B90: topshiriq mastyori) — to'plamsiz, faqat ro'yxat.
+     * Hisob «Bugungi dars» dagi {@code games} bilan bir xil. Noma'lum davr — 404.
+     */
+    public List<String> gamesFor(String eraCode) {
+        Era era = eras.findByCode(eraCode == null ? "" : eraCode.strip())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Davr topilmadi"));
+        String country = era.getCountry() == null ? DEFAULT_COUNTRY : era.getCountry();
+        List<Hero> eraHeroes = heroes.findByCountryOrderByFame(country).stream()
+                .filter(h -> era.getId().equals(h.getEraId()))
+                .toList();
+        List<HistoricalEvent> eraEvents = events.findByEraIdOrderByYearFrom(era.getId());
+        return games(eraHeroes, eraEvents, era, country);
     }
 
     /** Ajdod nomi bo'yicha qidiruv (≤10). Lotin/kirill, harf registrisiz, apostrof farqisiz. */
@@ -301,7 +318,11 @@ public class LessonKitService {
                 .toList();
     }
 
-    /** Davr uchun mavjud o'yinlar: tezkor va qaysi-davr har doim. */
+    /**
+     * Davr uchun mavjud o'yinlar: tezkor va qaysi-davr har doim. «Qachon?» — voqea yillari va
+     * ajdodlar tug'ilgan yillaridan kamida {@value #GAME_MIN_QACHON} tasi har xil bo'lsa (taxminiy
+     * baho, davr chegarasi bo'yicha filtrsiz: server baribir 404 bersa, o'yin sahifasi buni ko'rsatadi).
+     */
     private List<String> games(List<Hero> eraHeroes, List<HistoricalEvent> eraEvents, Era era, String country) {
         List<String> out = new ArrayList<>();
         long titles = eraHeroes.stream().map(Hero::getTitleUz).filter(t -> t != null && !t.isBlank())
@@ -309,6 +330,11 @@ public class LessonKitService {
         if (titles >= GAME_MIN_TITLES) out.add("juftlash");
         long eventCount = eraEvents.stream().filter(e -> e.getYearFrom() != null).count();
         if (eventCount >= GAME_MIN_EVENTS) out.add("tartibla");
+        long datedYears = java.util.stream.Stream.concat(
+                        eraEvents.stream().map(HistoricalEvent::getYearFrom),
+                        eraHeroes.stream().map(Hero::getBirthYear))
+                .filter(java.util.Objects::nonNull).distinct().count();
+        if (datedYears >= GAME_MIN_QACHON) out.add("qachon");
         out.add("qaysi-davr");
         out.add("tezkor");
         if (cityCount(era, country) >= GAME_MIN_CITIES) out.add("xaritada");

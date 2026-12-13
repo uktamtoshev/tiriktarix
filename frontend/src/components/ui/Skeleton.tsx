@@ -15,25 +15,6 @@ const TXT: Texts<{ loading: string }> = {
   Yengil rejimda (html[data-lite]) animate-pulse o'chadi — globals.css.
 */
 
-/** Jadval/ro'yxat shaklidagi qatorlar (leaderboard'dagi Skeleton'ning umumiy nusxasi). */
-export function SkeletonRows({ rows = 6, label }: { rows?: number; label: string }) {
-  return (
-    <div role="status" aria-live="polite" aria-busy="true">
-      <Panel corners className="space-y-3 p-5">
-        <span className="sr-only">{label}</span>
-        {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4" aria-hidden>
-            <div className="h-9 w-9 shrink-0 animate-pulse rounded-sm bg-steel-2/70" />
-            <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-steel-2/70" />
-            <div className="h-3 flex-1 animate-pulse rounded-sm bg-steel-2/60" />
-            <div className="h-3 w-14 shrink-0 animate-pulse rounded-sm bg-steel-2/60" />
-          </div>
-        ))}
-      </Panel>
-    </div>
-  );
-}
-
 /** Kartochkalar to'ri shaklidagi qorachiqlar (ajdodlar, kutubxona, filmlar...). */
 export function SkeletonCards({ count = 6, label }: { count?: number; label?: string }) {
   const t = useT(TXT);

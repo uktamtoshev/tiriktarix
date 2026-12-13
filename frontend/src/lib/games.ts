@@ -1,5 +1,6 @@
 /**
- * O'yin shablonlari (B73): Juftlash, Tartibla, Qaysi davr?, Tezkor takror, Xaritada top.
+ * O'yin shablonlari (B73): Juftlash, Tartibla, Qaysi davr?, Tezkor takror, Xaritada top
+ * va Qachon? (B86: yilni surgichda top, yaqinlik uchun ball).
  *
  * Raundni server tuzadi va javobni server tekshiradi (`/api/games`); bu fayl — turlar,
  * so'rovlar, matnlar va sof yordamchilar (soat, tartib almashtirish, rekord).
@@ -9,18 +10,18 @@
 import { api, AnswerReview, getClientId, QuizQuestion, UnlockedItem } from "@/lib/api";
 import type { Lang, Texts } from "@/lib/lang";
 
-export type GameKind = "juftlash" | "tartibla" | "qaysi-davr" | "tezkor" | "xaritada";
+export type GameKind = "juftlash" | "tartibla" | "qaysi-davr" | "tezkor" | "xaritada" | "qachon";
 
 /** Juftlash varianti: ajdod ↔ unvon yoki voqea ↔ yil. */
 export type GameMode = "hero" | "event";
 
-export const GAME_KINDS: GameKind[] = ["juftlash", "tartibla", "qaysi-davr", "tezkor", "xaritada"];
+export const GAME_KINDS: GameKind[] = ["juftlash", "tartibla", "qaysi-davr", "tezkor", "xaritada", "qachon"];
 
 export function isGameKind(value: string | null | undefined): value is GameKind {
   return !!value && (GAME_KINDS as string[]).includes(value);
 }
 
-/** Raund elementi. `kind`: hero | event | title | year | city | era. */
+/** Raund elementi. `kind`: hero | event | title | year | city | era | birth (qachon: ajdodning tug'ilgani). */
 export type RoundItem = {
   id: string;
   labelUz: string;
@@ -38,8 +39,11 @@ export type RoundDto = {
   targets: RoundItem[];
   /** Faqat tezkor: to'g'ri javobsiz savollar. */
   questions: QuizQuestion[];
-  /** Faqat xaritada: viewBox 1000×700 birligida. */
+  /** xaritada — viewBox birligi; qachon — «aniq» dopuski, yil. */
   tolerance: number;
+  /** Faqat qachon: yil shkalasi chegaralari (server har doim yuboradi, boshqalarda 0). */
+  yearMin?: number;
+  yearMax?: number;
 };
 
 export type Verdict = {
@@ -47,7 +51,7 @@ export type Verdict = {
   expected: string;
   got: string | null;
   ok: boolean;
-  /** Tartiblashda — voqea yili (raqam satri). */
+  /** Tartiblashda — voqea yili (raqam satri); qachon: ball (0..100). */
   note: string | null;
 };
 
@@ -65,7 +69,8 @@ export type GameResult = {
 
 export type GameAnswer = { itemId: string; value: string };
 
-export type GameCheck = { ok: boolean; expected: string | null };
+/** `points` — faqat qachon: shu fakt uchun ball (0..100); boshqalarda null. */
+export type GameCheck = { ok: boolean; expected: string | null; points?: number | null };
 
 export type GameInfo = {
   kind: GameKind;
@@ -85,6 +90,7 @@ export const GAMES: GameInfo[] = [
   { kind: "qaysi-davr", emoji: "🗂️", needsEra: false, allowAll: true, allOnly: true },
   { kind: "tezkor", emoji: "⚡", needsEra: false, allowAll: true },
   { kind: "xaritada", emoji: "📍", needsEra: true, allowAll: false },
+  { kind: "qachon", emoji: "📅", needsEra: true, allowAll: false },
 ];
 
 export function gameInfo(kind: GameKind): GameInfo {
@@ -98,6 +104,7 @@ export const GAME_TXT: Texts<Record<GameKind, { title: string; desc: string }>> 
     "qaysi-davr": { title: "Qaysi davr?", desc: "8 ta ajdod va voqeani davrlarga sarala" },
     tezkor: { title: "Tezkor takror", desc: "60 soniya, 4 variant, 3 jon" },
     xaritada: { title: "Xaritada top", desc: "Shaharni xaritada bos" },
+    qachon: { title: "Qachon?", desc: "Yilni top: qanchalik yaqin — shuncha ko'p ochko" },
   },
   ru: {
     juftlash: { title: "Пары", desc: "Найди пару: предок ↔ дело, дата ↔ событие" },
@@ -105,6 +112,7 @@ export const GAME_TXT: Texts<Record<GameKind, { title: string; desc: string }>> 
     "qaysi-davr": { title: "Какая эпоха?", desc: "Разложи 8 предков и событий по эпохам" },
     tezkor: { title: "Быстрое повторение", desc: "60 секунд, 4 варианта, 3 жизни" },
     xaritada: { title: "Найди на карте", desc: "Нажми на город на карте" },
+    qachon: { title: "Когда?", desc: "Угадай год: чем ближе — тем больше очков" },
   },
 };
 
@@ -145,7 +153,7 @@ export const GAME_UI: Texts<GameUi> = {
   uz: {
     overline: "O'yin zali",
     title: "O'yinlar",
-    subtitle: "Bilganlaringni o'yin bilan mustahkamla: beshta o'yin, bitta mavzu.",
+    subtitle: "Bilganlaringni o'yin bilan mustahkamla: oltita o'yin, bitta mavzu.",
     pickEra: "Davrni tanla",
     allEras: "Barcha davrlar",
     juftlashMode: { hero: "Ajdod ↔ ishi", event: "Voqea ↔ yil" },
@@ -175,7 +183,7 @@ export const GAME_UI: Texts<GameUi> = {
   ru: {
     overline: "Зал игр",
     title: "Игры",
-    subtitle: "Закрепи знания игрой: пять игр, одна тема.",
+    subtitle: "Закрепи знания игрой: шесть игр, одна тема.",
     pickEra: "Выбери эпоху",
     allEras: "Все эпохи",
     juftlashMode: { hero: "Предок ↔ дело", event: "Событие ↔ год" },
@@ -340,6 +348,52 @@ export function saveRecord(key: string, ms: number): boolean {
   if (best !== null && ms >= best) return false;
   try {
     localStorage.setItem(key, String(Math.round(ms)));
+  } catch {
+    // maxfiy rejim yoki joy yo'q — rekord shu seansdagina ko'rinadi
+  }
+  return true;
+}
+
+// ============================ Qachon? (B86) ============================
+
+/** Surgich: yilning shkaladagi o'rni, 0..100 (%). Shkaladan tashqarisi chetga qisiladi. */
+export function yearPct(year: number, min: number, max: number): number {
+  if (!(max > min)) return 0;
+  const pct = ((year - min) / (max - min)) * 100;
+  return Math.min(100, Math.max(0, pct));
+}
+
+/** «±» tugmalarining katta qadami: shkala ≤ 200 yil — 10, ≤ 1000 — 50, aks holda 100. */
+export function qachonBigStep(min: number, max: number): number {
+  const span = Math.abs(max - min);
+  if (span <= 200) return 10;
+  if (span <= 1000) return 50;
+  return 100;
+}
+
+/** Surgichning boshlang'ich o'rni — shkala o'rtasi (ishorasiz), butun son. */
+export function qachonStart(min: number, max: number): number {
+  return Math.round((min + max) / 2);
+}
+
+/** Raund ballari yig'indisi `Verdict.note` dan (son bo'lmagani — 0). */
+export function qachonTotal(verdicts: Verdict[]): number {
+  return verdicts.reduce((sum, v) => {
+    const n = v.note === null || v.note.trim() === "" ? NaN : Number(v.note);
+    return sum + (Number.isFinite(n) ? n : 0);
+  }, 0);
+}
+
+/**
+ * «Ko'p — yaxshi» rekord (qachon ballari). `true` — yangi rekord (birinchisi ham).
+ * 0 saqlanmaydi; localStorage xatolari yutiladi.
+ */
+export function saveHighScore(key: string, points: number): boolean {
+  if (!Number.isFinite(points) || points <= 0) return false;
+  const best = readRecord(key);
+  if (best !== null && points <= best) return false;
+  try {
+    localStorage.setItem(key, String(Math.round(points)));
   } catch {
     // maxfiy rejim yoki joy yo'q — rekord shu seansdagina ko'rinadi
   }

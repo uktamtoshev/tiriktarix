@@ -42,8 +42,9 @@ import uz.tiriktarix.quiz.QuizQuestionRepository;
 import uz.tiriktarix.quiz.QuizService;
 
 /**
- * O'yin shablonlari (B73): beshta o'yin mavjud ma'lumotlardan (ajdodlar, voqealar, savollar,
- * xarita shaharlari) — yangi kontentsiz. Raundni server tuzadi, yechimni ham server saqlaydi
+ * O'yin shablonlari (B73): oltita o'yin mavjud ma'lumotlardan (ajdodlar, voqealar, savollar,
+ * xarita shaharlari) — yangi kontentsiz. Oltinchisi — «Qachon?» (B86): yilni surgichda topish,
+ * yaqinlik uchun 0..100 ball. Raundni server tuzadi, yechimni ham server saqlaydi
  * va javoblarni o'zi tekshiradi. XP {@link QuizService#recordGame} orqali: scope
  * {@code game:{tur}:{davr}}, kuniga bir marta.
  *
@@ -77,17 +78,45 @@ public class GameService {
     /** Xaritada bir shaharga urinishlar: shuncha xatodan keyin to'g'ri nuqta ochiladi (va ball sanalmaydi). */
     static final int MAP_ATTEMPTS = 2;
 
+    // ---- B86 «Qachon?» ----
+    /** Raunddagi faktlar soni (= GameXp.MIN_TOTAL). */
+    static final int QACHON_SIZE = 5;
+    /** Raunddagi ajdod tug'ilishlari chegarasi, qolgani voqealar. */
+    static final int QACHON_HEROES_MAX = 2;
+    /** Tug'ilish davr boshidan ko'pi bilan shuncha yil oldin bo'lishi mumkin. */
+    static final int QACHON_HERO_SLACK = 50;
+    /** Shkalaning eng kichik kengligi, yil. */
+    static final int QACHON_MIN_SPAN = 20;
+    /** Kenglikning ±5 % — 100 ball. */
+    static final double QACHON_EXACT_SHARE = 0.05;
+    /** Kenglikning 35 % idan — 0 ball. */
+    static final double QACHON_ZERO_SHARE = 0.35;
+    /** «Deyarli» uchun eng ko'p ball: aniq topishdan pastroq. */
+    static final int QACHON_NEAR_MAX = 90;
+    /** Shuncha balldan ok=true (yashil belgi). */
+    static final int QACHON_CLOSE = 50;
+    static final int QACHON_MAX_POINTS = 100;
+
     /**
      * Raund yechimi: {@code solution} — element → to'g'ri qiymat; {@code notes} — natijada
      * ko'rsatiladigan izoh. {@code misses} — element bo'yicha xato urinishlar (server hisobi:
      * mijoz bayrog'iga ishonilmaydi), {@code mistakes} — raund bo'yicha jami xatolar (juftlash balli).
+     * {@code guesses} — qachon: fakt bo'yicha birinchi taxmin (qayta yuborilsa o'zgarmaydi);
+     * {@code yearMin}/{@code yearMax} — qachon shkalasi (boshqalarda 0/0).
      */
     record StoredRound(GameKind kind, String era, Map<String, String> solution,
                        Map<String, String> notes, Instant createdAt,
-                       Map<String, Integer> misses, AtomicInteger mistakes) {
+                       Map<String, Integer> misses, AtomicInteger mistakes,
+                       Map<String, String> guesses, int yearMin, int yearMax) {
         StoredRound(GameKind kind, String era, Map<String, String> solution,
                     Map<String, String> notes, Instant createdAt) {
-            this(kind, era, solution, notes, createdAt, new ConcurrentHashMap<>(), new AtomicInteger());
+            this(kind, era, solution, notes, createdAt, 0, 0);
+        }
+
+        StoredRound(GameKind kind, String era, Map<String, String> solution,
+                    Map<String, String> notes, Instant createdAt, int yearMin, int yearMax) {
+            this(kind, era, solution, notes, createdAt, new ConcurrentHashMap<>(), new AtomicInteger(),
+                    new ConcurrentHashMap<>(), yearMin, yearMax);
         }
     }
 
@@ -157,11 +186,16 @@ public class GameService {
             case QAYSI_DAVR -> sortByEra();
             case TEZKOR -> rapid(era);
             case XARITADA -> map(era);
+            case QACHON -> qachon(era);
         };
         evictOldestIfFull();
-        rounds.put(roundId, new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant()));
+        rounds.put(roundId, kind == GameKind.QACHON
+                ? new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant(),
+                        draft.yearMin, draft.yearMax)
+                : new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant()));
+        int tolerance = kind == GameKind.XARITADA ? TOLERANCE : kind == GameKind.QACHON ? draft.tolerance : 0;
         return new RoundDto(roundId, kind.code(), eraKey, draft.items, draft.targets, draft.questions,
-                kind == GameKind.XARITADA ? TOLERANCE : 0);
+                tolerance, draft.yearMin, draft.yearMax);
     }
 
     /** Tuzilgan raund: mijozga boradigan qism va yashirin yechim. */
@@ -171,6 +205,10 @@ public class GameService {
         final List<QuizService.QuestionDto> questions;
         final Map<String, String> solution;
         final Map<String, String> notes = new HashMap<>();
+        /** Faqat qachon: shkala chegaralari va «aniq» dopuski (yil). */
+        int yearMin;
+        int yearMax;
+        int tolerance;
 
         Draft(List<RoundItem> items, List<RoundItem> targets, List<QuizService.QuestionDto> questions,
               Map<String, String> solution) {
@@ -362,22 +400,174 @@ public class GameService {
         return new Draft(items, List.of(), List.of(), solution);
     }
 
+    /**
+     * Qachon? (B86): davrning 5 ta sanali fakti — voqealar ({@code year_from}) va ajdodlar
+     * tug'ilishi ({@code birth_year}, ko'pi bilan {@value #QACHON_HEROES_MAX} ta, mashhurlari oldin),
+     * hammasi har xil yilda. Shkala davr chegaralari va fakt yillarini o'z ichiga oladi,
+     * o'nlikka tashqariga yaxlitlanadi. Yechim — yil satri; mijozga hech bir yil berilmaydi.
+     */
+    private Draft qachon(Era era) {
+        Integer eraFrom = era.getYearFrom();
+        Integer eraTo = era.getYearTo();
+        List<HistoricalEvent> eventPool = new ArrayList<>(eventRepository.findByEraIdOrderByYearFrom(era.getId())
+                .stream()
+                .filter(e -> e.getYearFrom() != null && !blank(e.getTitleUz()))
+                .filter(e -> eraFrom == null || e.getYearFrom() >= eraFrom)
+                .filter(e -> eraTo == null || e.getYearFrom() <= eraTo)
+                .toList());
+        Collections.shuffle(eventPool, random);
+
+        List<Hero> heroPool = heroRepository.findByCountryOrderByFame(COUNTRY).stream()
+                .filter(h -> era.getId().equals(h.getEraId()) && h.getBirthYear() != null && !blank(h.getNameUz()))
+                .filter(h -> eraFrom == null || h.getBirthYear() >= eraFrom - QACHON_HERO_SLACK)
+                .filter(h -> eraTo == null || h.getBirthYear() <= eraTo)
+                .toList();
+        List<Hero> famous = new ArrayList<>(heroPool.stream().filter(GameService::isFamous).toList());
+        List<Hero> others = new ArrayList<>(heroPool.stream().filter(h -> !isFamous(h)).toList());
+        Collections.shuffle(famous, random);
+        Collections.shuffle(others, random);
+        List<Hero> heroesOrdered = new ArrayList<>(famous);
+        heroesOrdered.addAll(others);
+
+        record Fact(RoundItem item, int year) {
+        }
+        Set<Integer> years = new HashSet<>();
+        List<Fact> facts = new ArrayList<>();
+        Set<Long> usedHeroes = new HashSet<>();
+        for (Hero h : heroesOrdered) {
+            if (facts.size() >= QACHON_HEROES_MAX) {
+                break;
+            }
+            if (years.add(h.getBirthYear())) {
+                facts.add(new Fact(birthItem(h), h.getBirthYear()));
+                usedHeroes.add(h.getId());
+            }
+        }
+        for (HistoricalEvent e : eventPool) {
+            if (facts.size() >= QACHON_SIZE) {
+                break;
+            }
+            if (years.add(e.getYearFrom())) {
+                facts.add(new Fact(eventItem(e), e.getYearFrom()));
+            }
+        }
+        // Voqealar yetmasa — chegaradan tashqari tug'ilishlar bilan to'ldiriladi
+        for (Hero h : heroesOrdered) {
+            if (facts.size() >= QACHON_SIZE) {
+                break;
+            }
+            if (!usedHeroes.contains(h.getId()) && years.add(h.getBirthYear())) {
+                facts.add(new Fact(birthItem(h), h.getBirthYear()));
+                usedHeroes.add(h.getId());
+            }
+        }
+        if (facts.size() < QACHON_SIZE) {
+            throw tooLittle();
+        }
+        Collections.shuffle(facts, random);
+
+        int lo = eraFrom == null ? Integer.MAX_VALUE : eraFrom;
+        int hi = eraTo == null ? Integer.MIN_VALUE : eraTo;
+        List<RoundItem> items = new ArrayList<>();
+        Map<String, String> solution = new LinkedHashMap<>();
+        for (Fact f : facts) {
+            items.add(f.item());
+            solution.put(f.item().id(), String.valueOf(f.year()));
+            lo = Math.min(lo, f.year());
+            hi = Math.max(hi, f.year());
+        }
+        int[] scale = qachonScale(lo, hi);
+        Draft draft = new Draft(items, List.of(), List.of(), solution);
+        draft.yearMin = scale[0];
+        draft.yearMax = scale[1];
+        draft.tolerance = qachonTolerance(scale[0], scale[1]);
+        return draft;
+    }
+
+    /**
+     * Shkala: o'nlikka tashqariga yaxlitlanadi; kengligi {@value #QACHON_MIN_SPAN} dan kam bo'lsa
+     * ikki tomonga (imkon qadar teng, chegaralar o'nlikda qoladi) kengaytiriladi. Natija — [yearMin, yearMax].
+     */
+    static int[] qachonScale(int lo, int hi) {
+        int min = Math.floorDiv(lo, 10) * 10;
+        int max = -Math.floorDiv(-hi, 10) * 10;
+        int lack = QACHON_MIN_SPAN - (max - min);
+        if (lack > 0) {
+            int down = -Math.floorDiv(-(lack / 2), 10) * 10; // yarmi, o'nlikka yuqoriga
+            min -= down;
+            max += lack - down;
+        }
+        return new int[] {min, max};
+    }
+
+    /** Dopusk «aniq», yil: shkala kengligining ±5 %, kamida 1. */
+    static int qachonTolerance(int yearMin, int yearMax) {
+        int span = Math.max(QACHON_MIN_SPAN, yearMax - yearMin);
+        return Math.max(1, (int) Math.round(span * QACHON_EXACT_SHARE));
+    }
+
+    /** Taxmin uchun ball: dopusk ichida — 100; undan keyin 90 dan 0 gacha chiziqli, kenglikning 35 % ida — 0. */
+    static int qachonPoints(int guess, int truth, int yearMin, int yearMax) {
+        int span = Math.max(QACHON_MIN_SPAN, yearMax - yearMin);
+        int tol = qachonTolerance(yearMin, yearMax);
+        int zero = Math.max(tol + 1, (int) Math.round(span * QACHON_ZERO_SHARE));
+        int d = Math.abs(guess - truth);
+        if (d <= tol) {
+            return QACHON_MAX_POINTS;
+        }
+        if (d >= zero) {
+            return 0;
+        }
+        return (int) Math.round(QACHON_NEAR_MAX * (zero - d) / (double) (zero - tol));
+    }
+
+    /** Yil satri → son; bo'sh yoki son emas — null. */
+    static Integer parseYear(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static boolean isFamous(Hero h) {
+        String tier = h.getFameTier();
+        return tier != null && ("S".equals(tier) || "A".equals(tier) || "B".equals(tier));
+    }
+
+    private static RoundItem birthItem(Hero h) {
+        return new RoundItem("b" + h.getId(), h.getNameUz(), orElse(h.getNameRu(), h.getNameUz()), "birth");
+    }
+
     // ============================ Tekshirish va natija ============================
 
     /**
-     * Bitta javobni darhol tekshirish — faqat juftlash va xarita (boshqa turlarda yechim
-     * ochilib qolmasin: 400). Raund o'chmaydi. Xato urinishlarni server sanaydi: juftlashda
+     * Bitta javobni darhol tekshirish — faqat juftlash, xarita va qachon (boshqa turlarda yechim
+     * ochilib qolmasin: 400). Qachon'da birinchi taxmin qotadi: qayta tekshiruv o'sha natijani qaytaradi. Raund o'chmaydi. Xato urinishlarni server sanaydi: juftlashda
      * ball kamayadi, xaritada {@value #MAP_ATTEMPTS} ta xatodan keyin to'g'ri nuqta ochiladi
      * (mijozning {@code reveal} bayrog'i hisobga olinmaydi) va shu shahar ballga sanalmaydi.
      */
     public Check check(GameKind kind, String roundId, String itemId, String value, boolean reveal) {
         StoredRound stored = live(kind, roundId);
-        if (kind != GameKind.JUFTLASH && kind != GameKind.XARITADA) {
+        if (kind != GameKind.JUFTLASH && kind != GameKind.XARITADA && kind != GameKind.QACHON) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bu o'yinda javob oldindan tekshirilmaydi");
         }
         String expected = stored.solution().get(itemId);
         if (expected == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bunday element yo'q");
+        }
+        if (kind == GameKind.QACHON) {
+            Integer guess = parseYear(value);
+            if (guess == null || guess < stored.yearMin() || guess > stored.yearMax()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Yil shkaladan tashqarida");
+            }
+            stored.guesses().putIfAbsent(itemId, String.valueOf(guess)); // birinchi javob qotadi
+            int first = Integer.parseInt(stored.guesses().get(itemId));
+            int points = qachonPoints(first, Integer.parseInt(expected), stored.yearMin(), stored.yearMax());
+            return new Check(points >= QACHON_CLOSE, expected, points);
         }
         boolean ok = matches(kind, expected, value);
         if (!ok) {
@@ -385,7 +575,7 @@ public class GameService {
             stored.mistakes().incrementAndGet();
         }
         boolean show = kind == GameKind.XARITADA && (ok || stored.misses().getOrDefault(itemId, 0) >= MAP_ATTEMPTS);
-        return new Check(ok, show ? expected : null);
+        return new Check(ok, show ? expected : null, null);
     }
 
     /**
@@ -404,6 +594,9 @@ public class GameService {
             if (a != null && a.itemId() != null) {
                 byItem.putIfAbsent(a.itemId(), a.value());
             }
+        }
+        if (kind == GameKind.QACHON) {
+            return submitQachon(stored, clientId, roundId, byItem);
         }
         List<Verdict> verdicts = new ArrayList<>();
         int score = 0;
@@ -436,6 +629,41 @@ public class GameService {
         }
         QuizService.GameResultXp xp = quizService.recordGame(clientId,
                 "game:" + kind.code() + ":" + stored.era(), score, total);
+        return new GameResult(score, total, xp.xpEarned(), xp.totalXp(), xp.streakDays(), xp.firstAttempt(),
+                verdicts, xp.newlyUnlocked());
+    }
+
+    /**
+     * Qachon? natijasi: fakt bo'yicha taxmin — check'dagi birinchi taxmin, u bo'lmasa (masalan,
+     * tarmoq uzilgan) submit dagi shkala ichidagi qiymat. {@code quiz_results} ga ball emas,
+     * «to'g'ri javob ekvivalenti» yoziladi: score = floor(Σball/100), total = faktlar soni —
+     * aks holda yutuqlar («savollar soni») va o'qituvchi hisobotidagi o'rtacha foiz buziladi.
+     */
+    private GameResult submitQachon(StoredRound stored, String clientId, String roundId, Map<String, String> byItem) {
+        List<Verdict> verdicts = new ArrayList<>();
+        int sum = 0;
+        for (Map.Entry<String, String> e : stored.solution().entrySet()) {
+            String id = e.getKey();
+            int truth = Integer.parseInt(e.getValue());
+            Integer guess = parseYear(stored.guesses().get(id));
+            if (guess == null) {
+                Integer late = parseYear(byItem.get(id));
+                if (late != null && late >= stored.yearMin() && late <= stored.yearMax()) {
+                    guess = late;
+                }
+            }
+            int points = guess == null ? 0 : qachonPoints(guess, truth, stored.yearMin(), stored.yearMax());
+            sum += points;
+            verdicts.add(new Verdict(id, e.getValue(), guess == null ? null : String.valueOf(guess),
+                    points >= QACHON_CLOSE, String.valueOf(points)));
+        }
+        int score = sum / QACHON_MAX_POINTS;
+        int total = verdicts.size();
+        if (!rounds.remove(roundId, stored)) {
+            throw expired();
+        }
+        QuizService.GameResultXp xp = quizService.recordGame(clientId,
+                "game:" + GameKind.QACHON.code() + ":" + stored.era(), score, total);
         return new GameResult(score, total, xp.xpEarned(), xp.totalXp(), xp.streakDays(), xp.firstAttempt(),
                 verdicts, xp.newlyUnlocked());
     }

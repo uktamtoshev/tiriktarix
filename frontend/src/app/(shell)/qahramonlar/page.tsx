@@ -7,6 +7,7 @@ import { useBackdropEra } from "@/lib/backdrop";
 import { fetchProgressSummary, Hero, HeroProgress, ProgressSummary } from "@/lib/api";
 import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import SectionTitle from "@/components/ui/SectionTitle";
+import { ButtonLink } from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { HeroProgressDots } from "@/components/ui/ProgressMarks";
@@ -45,6 +46,7 @@ const TXT = {
     ruleB: ", а на вопрос не по теме говорит",
     ruleQuote2: "«Пожалуйста, спроси обо мне»",
     ruleEnd: ".",
+    album: "📖 Альбом предков",
   },
   uz: {
     overline: "Darvoza I",
@@ -70,6 +72,7 @@ const TXT = {
     ruleB: "deb javob beradi, mavzudan tashqari savolga esa",
     ruleQuote2: "«Iltimos, men haqimda savol ber»",
     ruleEnd: "deydi.",
+    album: "📖 Ajdodlar albomi",
   },
   uk: {
     overline: "Брама I",
@@ -95,6 +98,7 @@ const TXT = {
     ruleB: ", а на питання не по темі каже",
     ruleQuote2: "«Будь ласка, запитай про мене»",
     ruleEnd: ".",
+    album: "📖 Альбом предків",
   },
 };
 
@@ -239,7 +243,15 @@ export default function HeroesPage() {
 
   return (
     <div className="space-y-14">
-      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+      <div className="space-y-5">
+        <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+        {/* Ajdodlar albomiga kirish (B48): kartalarni yig'ish shu zaldagi suhbatlardan boshlanadi */}
+        <div className="flex justify-center">
+          <ButtonLink href="/albom" variant="ghost" size="sm" className="min-h-[44px]">
+            {t.album}
+          </ButtonLink>
+        </div>
+      </div>
 
       {/* ================== Davr filtri va qidiruv ================== */}
       <div className="space-y-4">

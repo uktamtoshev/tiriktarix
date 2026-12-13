@@ -68,6 +68,32 @@ class AchievementServiceTest {
                 quiz("a", 5, 5), quiz("bo'sh", 0, 0), quiz("b", 5, 5))));
     }
 
+    /**
+     * Halol nazorat (B91, «assignment:») va «Kim bu?» (B47, «kimbu:») xatosiz testlar
+     * hisobiga kirmaydi: birinchisi muddatgacha yopiq, ikkinchisi — urinish kodi.
+     * Ular qatorni buzmaydi ham (0/4 «Kim bu?» seriyani uzmasin).
+     */
+    @Test
+    void sealedAssignmentAndKimBuAreNotPerfectQuizzes() {
+        assertEquals(2, AchievementService.perfectStreak(List.of(
+                quiz("era:a", 5, 5), quiz("kimbu:amir-temur", 0, 4),
+                quiz("assignment:7", 10, 10), quiz("era:b", 5, 5))));
+        assertFalse(AchievementService.countsAsQuiz(quiz("assignment:7", 10, 10)));
+        assertFalse(AchievementService.countsAsQuiz(quiz("kimbu:tomaris", 4, 4)));
+        assertTrue(AchievementService.countsAsQuiz(quiz("era:a", 5, 5)));
+
+        LearnerProfile me = new LearnerProfile("me");
+        ReflectionTestUtils.setField(me, "id", 1L);
+        when(quizResults.xpEarnedSince(any())).thenReturn(List.of());
+        AchievementService.Inputs in = service.inputsFor(me, List.of(
+                quiz("assignment:7", 10, 10), quiz("kimbu:tomaris", 4, 4), quiz("era:a", 3, 5)), List.of());
+        assertEquals(0, in.perfectQuizzes());
+        assertEquals(0, in.perfectStreak());
+        // «Kim bu?» urinish kodi ham, halol nazorat ham (to'g'ri javoblar yig'indisi bilan bir xil filtr —
+        // aks holda stats dagi aniqlik foizi yopiq ballni oshkor qilardi) savollar soniga qo'shilmaydi
+        assertEquals(5, in.totalQuestions(), "faqat oddiy testlar");
+    }
+
     /** Bir davrning oson va qiyin varianti — bitta davr; qahramon testi davr emas. */
     @Test
     void erasExploredMergesDifficulty() {

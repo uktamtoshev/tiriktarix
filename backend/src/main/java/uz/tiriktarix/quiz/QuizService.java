@@ -226,8 +226,13 @@ public class QuizService {
         /**
          * O'qituvchi topshirig'i «Xatolar ustida ish» (QUESTIONS): faqat o'qituvchi tanlagan
          * aniq savollar. XP yo'q — bonus topshiriq bajarilganda alohida beriladi.
+         * Halol nazorat (B91): {@code sealed} — javoblar muddat tugagach ochiladi, shu sabab
+         * qalqon berilmaydi va xatolar daftari to'ldirilmaydi (RevealScheduler keyin to'ldiradi).
          */
-        record AssignmentScope(Long assignmentId, Set<Long> questionIds) implements Scope {
+        record AssignmentScope(Long assignmentId, Set<Long> questionIds, boolean sealed) implements Scope {
+            AssignmentScope(Long assignmentId, Set<Long> questionIds) {
+                this(assignmentId, questionIds, false);
+            }
         }
 
         /**
@@ -678,6 +683,60 @@ public class QuizService {
         FactCard card = verifiedCard(question);
         var hero = question.getHeroId() == null || heroRepository == null
                 ? null : heroRepository.findById(question.getHeroId()).orElse(null);
+        return review(question, chosenIndex, hintUsed, card, hero);
+    }
+
+    /**
+     * Ko'p javob tahlili bir yo'la (halol nazorat tahlili, B91): savollar allaqachon yuklangan,
+     * kartochkalar va qahramonlar bittadan {@code findAllById} bilan — N+1 so'rovsiz.
+     * Ro'yxatda yo'q savol (o'chirilgan) — eski yo'l bilan ({@link #check}).
+     */
+    @Transactional(readOnly = true)
+    public List<AnswerReview> reviewAll(List<QuizQuestion> questions, List<QuizAnswer> answers) {
+        java.util.Map<Long, QuizQuestion> byId = new java.util.HashMap<>();
+        for (QuizQuestion q : questions) {
+            byId.put(q.getId(), q);
+        }
+        java.util.Map<Long, FactCard> cards = new java.util.HashMap<>();
+        if (factCardRepository != null) {
+            Set<Long> ids = new HashSet<>();
+            for (QuizQuestion q : questions) {
+                if (q.getFactCardId() != null) ids.add(q.getFactCardId());
+            }
+            if (!ids.isEmpty()) {
+                for (FactCard c : factCardRepository.findAllById(ids)) {
+                    if (c.isVerified()) cards.put(c.getId(), c);
+                }
+            }
+        }
+        java.util.Map<Long, Hero> heroes = new java.util.HashMap<>();
+        if (heroRepository != null) {
+            Set<Long> ids = new HashSet<>();
+            for (QuizQuestion q : questions) {
+                if (q.getHeroId() != null) ids.add(q.getHeroId());
+            }
+            if (!ids.isEmpty()) {
+                for (Hero h : heroRepository.findAllById(ids)) {
+                    heroes.put(h.getId(), h);
+                }
+            }
+        }
+        List<AnswerReview> out = new ArrayList<>(answers.size());
+        for (QuizAnswer a : answers) {
+            QuizQuestion q = byId.get(a.getQuestionId());
+            if (q == null) {
+                out.add(check(a.getQuestionId(), a.getChosenIndex(), a.isHintUsed()));
+                continue;
+            }
+            out.add(review(q, a.getChosenIndex(), a.isHintUsed(),
+                    q.getFactCardId() == null ? null : cards.get(q.getFactCardId()),
+                    q.getHeroId() == null ? null : heroes.get(q.getHeroId())));
+        }
+        return out;
+    }
+
+    private static AnswerReview review(QuizQuestion question, int chosenIndex, boolean hintUsed,
+                                       FactCard card, Hero hero) {
         return new AnswerReview(question.getId(), chosenIndex, question.getCorrectIndex(),
                 question.getCorrectIndex() == chosenIndex,
                 question.getExplanationUz(), question.getExplanationRu(),
@@ -777,11 +836,42 @@ public class QuizService {
      */
     @Transactional
     public GameResultXp recordGame(String clientId, String scope, int score, int total) {
+        return recordDaily(clientId, scope, score, total, gameXp(score, total));
+    }
+
+    /**
+     * Kunlik natija yozuvi (o'yinlar va «Kim bu?» B47 uchun umumiy): {@code xpIfFirst} faqat
+     * shu {@code scope} bo'yicha Toshkent kunidagi BIRINCHI yozuvga beriladi, takrorda — 0.
+     * Natija {@code quiz_results} ga har safar yoziladi; XP, seriya, avatar va yutuqlar
+     * {@link #recordGame} dagidek yangilanadi.
+     */
+    @Transactional
+    public GameResultXp recordDaily(String clientId, String scope, int score, int total, int xpIfFirst) {
+        return recordDaily(clientId, scope, score, total, xpIfFirst, false);
+    }
+
+    /**
+     * {@link #recordDaily} ning «kuniga bitta yozuv» shakli («Kim bu?» B47): bugun shu {@code scope}
+     * bo'yicha yozuv allaqachon bo'lsa hech narsa yozilmaydi va {@code null} qaytadi. Tekshiruv profil
+     * qulfi ostida — parallel ikki yakuniy so'rov ikki qator va ikki marta XP bermaydi.
+     */
+    @Transactional
+    public GameResultXp recordDailyOnce(String clientId, String scope, int score, int total, int xpIfFirst) {
+        return recordDaily(clientId, scope, score, total, xpIfFirst, true);
+    }
+
+    private GameResultXp recordDaily(String clientId, String scope, int score, int total, int xpIfFirst,
+                                     boolean onlyOnce) {
         LearnerProfile before = profileService.getOrCreate(clientId);
+        // «Bugun birinchimi» tekshiruvi va yozuv bitta qulf ostida (parallel so'rovlarda XP ikki marta emas)
+        profileService.lockForUpdate(before.getId());
         boolean doneToday = resultRepository.existsByProfileIdAndScopeAndCreatedAtAfter(before.getId(), scope,
                 LocalDate.now(TASHKENT).atStartOfDay(TASHKENT).toOffsetDateTime());
+        if (onlyOnce && doneToday) {
+            return null;
+        }
         boolean firstAttempt = !doneToday;
-        int xpEarned = firstAttempt ? gameXp(score, total) : 0;
+        int xpEarned = firstAttempt ? Math.max(0, xpIfFirst) : 0;
         var statsBefore = avatarService.statsOf(before);
         var achievementsBefore = notifications == null ? null : notifications.earnedAchievements(before);
         var activity = profileService.recordActivityDetailed(clientId, xpEarned);
@@ -824,8 +914,29 @@ public class QuizService {
     @Transactional
     public SubmitResult submitAssignment(String clientId, Long assignmentId, Collection<Long> questionIds,
                                          List<AnswerItem> answers) {
+        return submitAssignment(clientId, assignmentId, questionIds, answers, false);
+    }
+
+    /**
+     * Halol nazorat (B91): {@code sealed} — javoblar muddat tugagach ochiladi. Natija va javoblar
+     * odatdagidek yoziladi (o'qituvchi hisoboti shulardan), lekin qalqon berilmaydi va xatolar
+     * daftariga hozir yozilmaydi — aks holda bola qaysi savolda xato qilganini darrov bilardi.
+     */
+    @Transactional
+    public SubmitResult submitAssignment(String clientId, Long assignmentId, Collection<Long> questionIds,
+                                         List<AnswerItem> answers, boolean sealed) {
         checkAnswers(Difficulty.EASY, answers);
-        Scope target = new Scope.AssignmentScope(assignmentId, Set.copyOf(questionIds));
+        if (sealed) {
+            // Bitta urinish (B91): ticket() tekshiruvi alohida tranzaksiyada — ikki marta bosish yoki
+            // ikki varaq bir vaqtda o'tib ketmasin. Profil qulfi ostida qayta tekshiramiz.
+            LearnerProfile pupil = profileService.getOrCreate(clientId);
+            profileService.lockForUpdate(pupil.getId());
+            if (resultRepository.existsByProfileIdAndScopeAndCreatedAtAfter(pupil.getId(),
+                    "assignment:" + assignmentId, OffsetDateTime.parse("2000-01-01T00:00:00Z"))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Javoblar allaqachon yuborilgan");
+            }
+        }
+        Scope target = new Scope.AssignmentScope(assignmentId, Set.copyOf(questionIds), sealed);
         return submitResolved(clientId, "assignment:" + assignmentId, target, Difficulty.EASY, answers);
     }
 
@@ -937,8 +1048,10 @@ public class QuizService {
         LearnerProfile profile = activity.profile();
         // Xatosiz test (kamida 3 savol, topishmoqsiz) — seriya qalqoni (V344); jihoz hisobidan oldin
         // Hiyla bo'lmasin: savollar takrorsiz (kamida 3 ta har xil) va shu mavzuda hali 100% bo'lmagan
+        // Halol nazorat (B91): yopiq natijada qalqon yo'q — «+1 qalqon» 100 % ni oshkor qilardi
+        boolean sealed = target instanceof Scope.AssignmentScope s && s.sealed();
         boolean shieldGranted = false;
-        if (score == answers.size() && !(target instanceof Scope.Riddle) && !(target instanceof Scope.Starter)
+        if (!sealed && score == answers.size() && !(target instanceof Scope.Riddle) && !(target instanceof Scope.Starter)
                 && distinctQuestions(answers) >= MIN_SHIELD_QUESTIONS
                 && (bestBefore == null || bestBefore < 100)) {
             shieldGranted = profile.grantShield();
@@ -959,12 +1072,17 @@ public class QuizService {
         }
         answerRepository.saveAll(perQuestion);
         // Noto'g'ri javoblar xatolar daftariga tushadi (V338); to'g'rilari daftarga tegmaydi
-        reviewService.recordFromQuiz(profile.getId(), reviews);
+        // Halol nazorat (B91): yopiq natija daftarga muddatdan keyin tushadi (RevealScheduler)
+        if (!sealed) {
+            reviewService.recordFromQuiz(profile.getId(), reviews);
+        }
         if (xpEarned > 0 && target instanceof Scope.FilmScope f) {
             filmWatchService.markQuizXpAwarded(profile.getId(), f.film().getId());
         }
         var unlocked = avatarService.newlyUnlocked(statsBefore, avatarService.statsOf(profile));
-        if (notifications != null) {
+        // Halol nazorat (B91): yopiq natijada yutuq qo'ng'iroqchasi yo'q — «Xatosiz test» yutug'i
+        // muddatdan oldin 100 % ni oshkor qilardi (yutuqlar keyingi faollikda chiqadi)
+        if (notifications != null && !sealed) {
             notifications.notifyNewAchievements(profile, achievementsBefore);
         }
         return new SubmitResult(score, answers.size(), xpEarned, profile.getXp(),
@@ -1141,9 +1259,13 @@ public class QuizService {
     static List<BestScore> bestScoresOf(List<QuizResult> results) {
         java.util.Map<String, BestScore> byScope = new java.util.LinkedHashMap<>();
         for (QuizResult r : results) {
-            // Topishmoq va mikro-darslar («lesson:...») mavzuning eng yaxshi natijasiga kirmaydi
+            // Topishmoq, mikro-darslar («lesson:...») va «Kim bu?» (B47, «kimbu:...») mavzuning
+            // eng yaxshi natijasiga kirmaydi
             if (r.getTotal() <= 0 || "riddle".equals(r.getScope()) || "starter".equals(r.getScope())
-                    || (r.getScope() != null && r.getScope().startsWith("lesson:"))) {
+                    || (r.getScope() != null && r.getScope().startsWith("lesson:"))
+                    || (r.getScope() != null && r.getScope().startsWith("kimbu:"))
+                    // Topshiriq (B57/B91): halol nazorat natijasi muddatgacha oshkor bo'lmasin
+                    || (r.getScope() != null && r.getScope().startsWith("assignment:"))) {
                 continue;
             }
             String base = baseScope(r.getScope());

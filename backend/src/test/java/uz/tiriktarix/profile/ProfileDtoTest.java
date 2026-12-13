@@ -1,5 +1,6 @@
 package uz.tiriktarix.profile;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,6 +41,15 @@ class ProfileDtoTest {
     }
 
     @Test
+    void faqatQalqonUshlabTurganSeriyaXavfOstida() {
+        LearnerProfile p = profile(TODAY.minusDays(2), 5);
+        p.grantShield();
+        ProfileDto dto = ProfileDto.from(p, TODAY);
+        assertEquals(5, dto.streakDays());
+        assertTrue(dto.streakAtRisk(), "bugun kirmasa — ertaga seriya uziladi");
+    }
+
+    @Test
     void ikkiKunOldingiSeriyaAllaqachonUzilgan() {
         ProfileDto dto = ProfileDto.from(profile(TODAY.minusDays(2), 5), TODAY);
         assertFalse(dto.streakAtRisk());
@@ -54,5 +64,30 @@ class ProfileDtoTest {
     @Test
     void hechFaolBolmaganBolaXavfOstidaEmas() {
         assertFalse(ProfileDto.from(profile(null, 0), TODAY).streakAtRisk());
+    }
+    /** Uzilgan seriyaning eski soni (bazada keyingi touch() gacha turadi) ko'rsatilmaydi. */
+    @Test
+    void uzoqKirmaganBolaSeriyasiNol() {
+        ProfileDto dto = ProfileDto.from(profile(TODAY.minusDays(80), 5), TODAY);
+        assertEquals(0, dto.streakDays());
+        assertFalse(dto.streakAtRisk());
+        assertEquals(0, dto.publicView().streakDays(), "begonaga ham — tirik qiymat");
+    }
+
+    @Test
+    void kechaVaBugunFaolSeriyaTirik() {
+        assertEquals(5, ProfileDto.from(profile(TODAY, 5), TODAY).streakDays());
+        assertEquals(5, ProfileDto.from(profile(TODAY.minusDays(1), 5), TODAY).streakDays());
+        assertEquals(0, ProfileDto.from(profile(TODAY.minusDays(2), 5), TODAY).streakDays(), "qalqonsiz");
+    }
+
+    /** O'tgan kuni faol va qalqon bor — touch() seriyani saqlaydi, demak u hali tirik. */
+    @Test
+    void qalqonOtganKunniHaliQutqaradi() {
+        LearnerProfile p = profile(TODAY.minusDays(2), 5);
+        p.grantShield();
+        assertEquals(5, p.liveStreak(TODAY));
+        assertEquals(5, ProfileDto.from(p, TODAY).streakDays());
+        assertEquals(0, p.liveStreak(TODAY.plusDays(1)), "ikki kun o'tdi — qalqon ham yopmaydi");
     }
 }

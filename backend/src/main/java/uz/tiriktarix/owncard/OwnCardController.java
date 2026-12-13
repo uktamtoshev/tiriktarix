@@ -2,7 +2,9 @@ package uz.tiriktarix.owncard;
 
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.ProfileService;
 
@@ -23,7 +26,9 @@ import uz.tiriktarix.profile.ProfileService;
  * istalgan qurilmada ko'radi.
  *
  * <p>EGALIK. Har amal profil bo'yicha cheklangan: begona kartani id bo'yicha
- * o'chirib bo'lmaydi.
+ * o'chirib bo'lmaydi. Hisobga bog'langan profilning kartalarini faqat egasi o'qiydi va
+ * o'zgartiradi (clientId reytingda ko'rinadi — u o'zi ruxsat bermaydi); mehmon — clientId
+ * bo'yicha. GET profil yaratmaydi.
  */
 @RestController
 @RequestMapping("/api/own-cards")
@@ -52,15 +57,22 @@ public class OwnCardController {
     }
 
     @GetMapping("/{clientId}")
-    public List<OwnCardDto> list(@PathVariable String clientId) {
-        LearnerProfile profile = profileService.getOrCreate(clientId);
-        return repository.findByProfileIdOrderByCreatedAtDesc(profile.getId())
-                .stream().map(OwnCardDto::from).toList();
+    public List<OwnCardDto> list(@PathVariable String clientId,
+                                 @AuthenticationPrincipal AuthPrincipal principal) {
+        Optional<LearnerProfile> profile = profileService.requireOwnerIfLinked(clientId, principalOf(principal));
+        return profile.map(p -> repository.findByProfileIdOrderByCreatedAtDesc(p.getId())
+                .stream().map(OwnCardDto::from).toList()).orElse(List.of());
+    }
+
+    private static String principalOf(AuthPrincipal principal) {
+        return principal == null ? null : principal.clientId();
     }
 
     @PostMapping("/{clientId}")
     @Transactional
-    public OwnCardDto create(@PathVariable String clientId, @RequestBody CreateRequest request) {
+    public OwnCardDto create(@PathVariable String clientId, @RequestBody CreateRequest request,
+                             @AuthenticationPrincipal AuthPrincipal principal) {
+        profileService.requireOwnerIfLinked(clientId, principalOf(principal));
         LearnerProfile profile = profileService.getOrCreate(clientId);
 
         String front = trimmed(request.frontUz(), "Kartaning old tomoni", 500);
@@ -79,8 +91,10 @@ public class OwnCardController {
      */
     @DeleteMapping("/{clientId}/{id}")
     @Transactional
-    public List<OwnCardDto> delete(@PathVariable String clientId, @PathVariable Long id) {
-        LearnerProfile profile = profileService.getOrCreate(clientId);
+    public List<OwnCardDto> delete(@PathVariable String clientId, @PathVariable Long id,
+                                   @AuthenticationPrincipal AuthPrincipal principal) {
+        LearnerProfile profile = profileService.requireOwnerIfLinked(clientId, principalOf(principal))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Karta topilmadi"));
         OwnCard card = repository.findByIdAndProfileId(id, profile.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Karta topilmadi"));
         repository.delete(card);

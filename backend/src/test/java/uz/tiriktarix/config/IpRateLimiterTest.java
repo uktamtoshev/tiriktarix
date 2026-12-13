@@ -63,4 +63,23 @@ class IpRateLimiterTest {
         limiter.record("miss", "1.1.1.1", 60_000);
         assertThrows(ResponseStatusException.class, () -> limiter.ensureBelow("miss", "1.1.1.1", 3, 60_000));
     }
+
+    private static org.springframework.mock.web.MockHttpServletRequest req(String remote, String xff) {
+        var r = new org.springframework.mock.web.MockHttpServletRequest();
+        r.setRemoteAddr(remote);
+        if (xff != null) r.addHeader("X-Forwarded-For", xff);
+        return r;
+    }
+
+    @Test
+    void forwardedForIsTrustedOnlyFromInternalProxy() {
+        // nginx/Docker ko'prigi orqali — oxirgi qiymat (proksi qo'shgani)
+        assertEquals("5.6.7.8", IpRateLimiter.clientIp(req("172.17.0.1", "1.2.3.4, 5.6.7.8")));
+        assertEquals("5.6.7.8", IpRateLimiter.clientIp(req("127.0.0.1", "5.6.7.8")));
+        assertEquals("5.6.7.8", IpRateLimiter.clientIp(req("::1", "5.6.7.8")));
+        // To'g'ridan-to'g'ri tashqaridan: soxta sarlavha e'tiborga olinmaydi
+        assertEquals("203.0.113.9", IpRateLimiter.clientIp(req("203.0.113.9", "9.9.9.9")));
+        assertEquals("203.0.113.9", IpRateLimiter.clientIp(req("203.0.113.9", null)));
+        assertEquals("not-an-ip", IpRateLimiter.clientIp(req("not-an-ip", "9.9.9.9")));
+    }
 }

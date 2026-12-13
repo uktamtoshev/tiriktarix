@@ -1,5 +1,7 @@
 package uz.tiriktarix.auth;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,7 +74,9 @@ public class AuthController {
         */
         static ProfileDto from(LearnerProfile p, String archetype) {
             Levels.LevelInfo info = Levels.of(p.getXp());
-            return new ProfileDto(p.getClientId(), p.getDisplayName(), p.getXp(), p.getStreakDays(),
+            // Seriya — «tirik» qiymat: uzilgan seriyaning eski soni ko'rinmasin
+            int streak = p.liveStreak(LocalDate.now(ZoneId.of("Asia/Tashkent")));
+            return new ProfileDto(p.getClientId(), p.getDisplayName(), p.getXp(), streak,
                     info.level(), info.rankUz(), info.rankEmoji(), info.xpIntoLevel(),
                     info.xpForNext(), p.getAvatarGender(), archetype, info.rankRu(), p.getMascot(),
                     notBlank(p.getFirstName()) && notBlank(p.getLastName()), p.getGrade());

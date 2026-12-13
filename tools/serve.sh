@@ -44,7 +44,10 @@ start_one() {
 
   local log; log="$(log_file "$name")"
   if [ "$name" = "backend" ]; then
-    ( cd "$ROOT/backend" && nohup mvn -q spring-boot:run >"$log" 2>&1 & echo $! >"$(pid_file backend)" )
+    # Sirlar (TIRIK_TARIX_JWT_SECRET, _ADMIN_PASSWORD, _SECRETS_KEY) majburiy: ularsiz
+    # backend ishga tushmaydi. Lokal ishlashda backend/.env dan olinadi (git ga kirmaydi).
+    ( cd "$ROOT/backend" && { [ -f .env ] && set -a && . ./.env && set +a; true; } \
+        && nohup mvn -q spring-boot:run >"$log" 2>&1 & echo $! >"$(pid_file backend)" )
   else
     # Portni ANIQ berish shart: `next dev` o'zicha 3000 ni oladi, loyihada esa
     # frontend 55708 da kutiladi (.claude/launch.json va CORS ro'yxati shunga mos).

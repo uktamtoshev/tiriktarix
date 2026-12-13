@@ -328,3 +328,290 @@ export function clearSaved(): void {
     // e'tiborsiz
   }
 }
+
+// =====================================================================
+// «Qal'ani himoya qil» (B88): butun sinf bitta jamoa — qo'shinga qarshi
+// =====================================================================
+//
+// Ikkinchi rejim: jamoalar yo'q, butun sinf qal'ani himoya qiladi. To'g'ri
+// javob qo'shin kuchini kamaytiradi, xato qo'shinni devorga bir qadam
+// yaqinlashtiradi. Tumarlar sinfga umumiy yordam: qo'shimcha zarba, qo'shin
+// chekinishi, qalqon, xatoni kechirish. Jamoaviy `Game` formati o'zgarmaydi —
+// eski saqlanmalar (`STORAGE_KEY`) avvalgidek tiklanadi.
+
+/** O'yin turi: jamoalar jangi yoki qal'a himoyasi. */
+export type JangMode = "jamoa" | "qala";
+
+/** Qamal natijasi: qo'shin yengildi / qal'a oxirigacha chidadi / qo'shin devorga yetdi. */
+export type SiegeOutcome = "won" | "held" | "lost";
+
+/** Oxirgi javob nimaga olib kelgani — tablo va tumar sahnasi shundan chiziladi. */
+export type SiegeEvent = {
+  tile: number;
+  correct: boolean;
+  /** Qo'shinga berilgan jami zarba (tumar bilan). */
+  damage: number;
+  /** Qo'shin bir qadam yaqinlashdimi. */
+  advanced: boolean;
+  /** Qalqon qo'shinni to'xtatdimi. */
+  shieldUsed: boolean;
+  /** TAROZI xatoni kechirdimi. */
+  taroziSaved: boolean;
+  /** AYYOR_VAZIR qo'shinni ortga surdimi. */
+  pushedBack: boolean;
+  tumar: Tumar | null;
+};
+
+export type Siege = {
+  mode: "qala";
+  topic: { scope: string; label: string };
+  tiles: Tile[];
+  tumarsOn: boolean;
+  armyMax: number;
+  armyHp: number;
+  /** Boshlang'ich masofa (qo'shindan devorgacha qadamlar). */
+  wallSteps: number;
+  /** Hozirgi masofa: 0 — qo'shin devorda. */
+  distance: number;
+  shields: number;
+  hits: number;
+  misses: number;
+  outcome: SiegeOutcome | null;
+  /** Maqtov uchun sinf (ixtiyoriy). */
+  classId: number | null;
+  last: SiegeEvent | null;
+};
+
+/** To'g'ri javob zarbasi. */
+export const QALA_DAMAGE = 10;
+/** G'alaba uchun kerakli to'g'ri javoblar ulushi. */
+export const QALA_WIN_SHARE = 0.6;
+export const QALA_XAZINA_DAMAGE = 10;
+export const QALA_TAROZI_DAMAGE = 5;
+export const QALA_MAX_SHIELDS = 2;
+/** sessionStorage kaliti (jamoaviy o'yindan alohida). */
+export const SIEGE_STORAGE_KEY = "tirik-qala-holat";
+
+/**
+ * Qamal o'lchamlari. Tumarsiz aynan bitta natija bo'ladi: `hitsNeeded` ta
+ * to'g'ri javob — qo'shin yengiladi, `wallSteps` ta xato — devorga yetadi,
+ * hitsNeeded + wallSteps = plitkalar + 1, shuning uchun ikkalasi birga bo'lmaydi.
+ * 16 → 10 va 7; 12 → 8 va 5; 9 → 6 va 4; 4 → 3 va 2.
+ */
+export function siegeParams(tiles: number): { hitsNeeded: number; armyMax: number; wallSteps: number } {
+  // 1e-9 — suzuvchi nuqta xatosi (masalan 5 × 0.6 = 3.0000000000000004) ceil ni buzmasin
+  const hitsNeeded = Math.ceil(tiles * QALA_WIN_SHARE - 1e-9);
+  return { hitsNeeded, armyMax: hitsNeeded * QALA_DAMAGE, wallSteps: tiles - hitsNeeded + 1 };
+}
+
+/** Yangi qamal: plitkalar jamoaviy o'yindagi kabi (`makeTiles`), qo'shin to'liq kuchda. */
+export function createSiege(
+  questions: QuizQuestion[],
+  tumarsOn: boolean,
+  rnd: () => number = Math.random,
+  topic: { scope: string; label: string } = { scope: "", label: "" },
+  classId: number | null = null,
+): Siege {
+  const tiles = makeTiles(questions, tumarsOn, rnd);
+  const { armyMax, wallSteps } = siegeParams(tiles.length);
+  return {
+    mode: "qala",
+    topic,
+    tiles,
+    tumarsOn,
+    armyMax,
+    armyHp: armyMax,
+    wallSteps,
+    distance: wallSteps,
+    shields: 0,
+    hits: 0,
+    misses: 0,
+    outcome: null,
+    classId,
+    last: null,
+  };
+}
+
+/** Holatdan natija: qo'shin kuchi 0 → won; masofa 0 → lost; hamma plitka ochiq → held. */
+function outcomeOf(armyHp: number, distance: number, tiles: Tile[]): SiegeOutcome | null {
+  if (armyHp === 0) return "won";
+  if (distance === 0) return "lost";
+  if (tiles.length > 0 && tiles.every((t) => t.used)) return "held";
+  return null;
+}
+
+/**
+ * Plitka javobi (toza funksiya). Ochilgan plitka yoki tugagan qamalda holat
+ * o'zgarmaydi. Tartib: javob → xato bo'lsa qo'shin yurishi (TAROZI/qalqon
+ * to'xtatadi) → tumar (xatoda ham) → zarba → natija. Tumar natijadan OLDIN
+ * qo'llanadi: ayyor vazir oxirgi daqiqada qal'ani qutqarishi mumkin.
+ */
+export function siegeAnswer(s: Siege, tileIndex: number, correct: boolean): Siege {
+  const tile = s.tiles[tileIndex];
+  if (s.outcome !== null || !tile || tile.used) return s;
+
+  const tumar = s.tumarsOn ? tile.tumar : null;
+  let damage = 0;
+  let hits = s.hits;
+  let misses = s.misses;
+  let distance = s.distance;
+  let shields = s.shields;
+  let advanced = false;
+  let shieldUsed = false;
+  let taroziSaved = false;
+  let pushedBack = false;
+
+  if (correct) {
+    damage = QALA_DAMAGE;
+    hits += 1;
+  } else {
+    misses += 1;
+    if (tumar === "TAROZI") {
+      taroziSaved = true;
+    } else if (shields > 0) {
+      shields -= 1;
+      shieldUsed = true;
+    } else {
+      distance -= 1;
+      advanced = true;
+    }
+  }
+
+  switch (tumar) {
+    case "XAZINA":
+      damage += QALA_XAZINA_DAMAGE;
+      break;
+    case "AYYOR_VAZIR": {
+      const before = distance;
+      distance = Math.min(s.wallSteps, distance + 1);
+      pushedBack = distance !== before;
+      break;
+    }
+    case "TULPOR":
+      shields = Math.min(QALA_MAX_SHIELDS, shields + 1);
+      break;
+    case "TAROZI":
+      if (correct) damage += QALA_TAROZI_DAMAGE;
+      break;
+    default:
+      break;
+  }
+
+  const armyHp = Math.max(0, s.armyHp - damage);
+  const tiles = s.tiles.map((t) => (t.index === tileIndex ? { ...t, used: true, correct } : t));
+  return {
+    ...s,
+    tiles,
+    armyHp,
+    distance,
+    shields,
+    hits,
+    misses,
+    outcome: outcomeOf(armyHp, distance, tiles),
+    last: { tile: tileIndex, correct, damage, advanced, shieldUsed, taroziSaved, pushedBack, tumar },
+  };
+}
+
+export function siegeFinished(s: Siege): boolean {
+  return s.outcome !== null;
+}
+
+/** «held» ham sinf g'alabasi: qal'a oxirigacha chidadi. */
+export function siegeVictory(s: Siege): boolean {
+  return s.outcome === "won" || s.outcome === "held";
+}
+
+/** Qo'shin kuchi foizda (0..100). */
+export function armyPercent(s: Siege): number {
+  return s.armyMax > 0 ? Math.round((s.armyHp / s.armyMax) * 100) : 0;
+}
+
+export function siegeUsedCount(s: Siege): number {
+  return s.tiles.filter((t) => t.used).length;
+}
+
+/** O'sha savollar qayta aralashtiriladi, kuch/masofa/qalqon boshidan — tarmoqsiz «Revansh». */
+export function restartSiege(s: Siege, rnd: () => number = Math.random): Siege {
+  return createSiege(
+    s.tiles.map((t) => t.question),
+    s.tumarsOn,
+    rnd,
+    s.topic,
+    s.classId,
+  );
+}
+
+export function serializeSiege(s: Siege): string {
+  return JSON.stringify(s);
+}
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Saqlangan matndan qamalni tiklash. Buzuq, begona yoki jamoaviy JSON — null. */
+export function restoreSiege(raw: string | null): Siege | null {
+  if (!raw) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v !== "object" || v === null) return null;
+    const g = v as Partial<Siege>;
+    if (g.mode !== "qala") return null;
+    if (!Array.isArray(g.tiles) || g.tiles.length === 0) return null;
+    if (g.tiles.some((t) => !t || !isQuestion(t.question) || typeof t.used !== "boolean")) return null;
+    const { armyMax, armyHp, wallSteps, distance, shields, hits, misses } = g;
+    if (![armyMax, armyHp, wallSteps, distance, shields, hits, misses].every(isNum)) return null;
+    if (armyMax! <= 0 || armyHp! < 0 || armyHp! > armyMax!) return null;
+    if (wallSteps! <= 0 || distance! < 0 || distance! > wallSteps!) return null;
+    if (shields! < 0 || shields! > QALA_MAX_SHIELDS) return null;
+    if (hits! < 0 || misses! < 0) return null;
+    if (g.classId !== null && g.classId !== undefined && !isNum(g.classId)) return null;
+    const tiles: Tile[] = g.tiles.map((t, i) => ({
+      index: i,
+      question: t.question,
+      tumar: t.tumar && (TUMARS as string[]).includes(t.tumar) ? t.tumar : null,
+      used: t.used,
+      correct: typeof t.correct === "boolean" ? t.correct : null,
+    }));
+    return {
+      mode: "qala",
+      topic: g.topic && typeof g.topic.label === "string" ? { scope: String(g.topic.scope ?? ""), label: g.topic.label } : { scope: "", label: "" },
+      tiles,
+      tumarsOn: g.tumarsOn === true,
+      armyMax: armyMax!,
+      armyHp: armyHp!,
+      wallSteps: wallSteps!,
+      distance: distance!,
+      shields: shields!,
+      hits: hits!,
+      misses: misses!,
+      outcome: outcomeOf(armyHp!, distance!, tiles),
+      classId: g.classId ?? null,
+      last: null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function loadSavedSiege(): Siege | null {
+  try {
+    return restoreSiege(window.sessionStorage.getItem(SIEGE_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function saveSiege(s: Siege): void {
+  try {
+    window.sessionStorage.setItem(SIEGE_STORAGE_KEY, serializeSiege(s));
+  } catch {
+    // shaxsiy rejim — qamal xotirada davom etadi
+  }
+}
+
+export function clearSavedSiege(): void {
+  try {
+    window.sessionStorage.removeItem(SIEGE_STORAGE_KEY);
+  } catch {
+    // e'tiborsiz
+  }
+}

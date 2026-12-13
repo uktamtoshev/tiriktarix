@@ -12,6 +12,9 @@ import SinfimPage from "../page";
 const getToken = vi.fn<() => string | null>();
 const authApi = vi.fn();
 
+// «Juft seriya» (B89) — o'z testlari bor; bu yerdagi @/lib/api moki yangi yo'lni bilmaydi
+vi.mock("@/components/PairStreak", () => ({ default: () => null, PairStreakLine: () => null }));
+
 vi.mock("@/lib/api", () => ({
   getToken: () => getToken(),
   authApi: (...args: unknown[]) => authApi(...args),

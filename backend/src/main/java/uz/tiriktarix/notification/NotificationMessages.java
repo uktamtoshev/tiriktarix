@@ -49,6 +49,13 @@ public final class NotificationMessages {
                 "/oqituvchi/sinf/" + classroomId + "?topshiriq=" + assignmentId + "#topshiriqlar");
     }
 
+    /** O'quvchiga (B91): halol nazorat muddati tugadi — natija va to'g'ri javoblar ochildi. */
+    public static Message answersRevealed(Long assignmentId, String titleUz, String titleRu) {
+        return new Message("Javoblar ochildi: " + titleUz, "Ответы открыты: " + orUz(titleRu, titleUz),
+                "Natijang va to'g'ri javoblar tayyor", "Твой результат и верные ответы готовы",
+                "/vazifalar/savollar/" + assignmentId);
+    }
+
     /** O'quvchiga: yangi yutuq. */
     public static Message achievement(String titleUz, String titleRu) {
         return Message.of("Yutuq: " + titleUz, "Достижение: " + orUz(titleRu, titleUz), "/profil");
@@ -58,6 +65,50 @@ public final class NotificationMessages {
     public static Message weekSummary(int xp, int quizzes) {
         return Message.of("Hafta yakuni: +" + xp + " XP, " + quizzes + " test",
                 "Итоги недели: +" + xp + " XP, " + quizzes + " " + ruTests(quizzes), "/profil");
+    }
+
+    /** Juft seriya (B89) kartasiga havola — /sinfim sahifasidagi langar. */
+    static final String PAIR_LINK = "/sinfim#juft-seriya";
+
+    /** O'quvchiga (B89): sinfdosh juft seriyaga taklif qildi. */
+    public static Message pairInvite(String name) {
+        return Message.of("Juft seriya taklifi: " + pairWhoUz(name),
+                "Приглашение в общую серию: " + pairWhoRu(name), PAIR_LINK);
+    }
+
+    /** Taklif qiluvchiga (B89): sinfdosh taklifni qabul qildi. */
+    public static Message pairAccepted(String name) {
+        return Message.of(pairWhoUz(name) + " juft seriyaga qo'shildi 🔥",
+                pairWhoRu(name) + " теперь в общей серии с тобой 🔥", PAIR_LINK);
+    }
+
+    /** Juftga (B89): «Turtki» — bugun hali shug'ullanmagan sherikka; {@code days} — joriy umumiy olov. */
+    public static Message pairNudge(String name, int days) {
+        String uz = pairWhoUz(name);
+        String ru = pairWhoRu(name);
+        return new Message("Jufting seni kutyapti 👋", "Твоя пара ждёт тебя 👋",
+                days > 0 ? uz + ": bugun bitta mashq qil — umumiy olov " + days + " kun 🔥"
+                        : uz + ": bugun birga boshlaymiz!",
+                days > 0 ? ru + ": позанимайся сегодня — общий огонёк " + days + " " + ruDays(days) + " 🔥"
+                        : ru + ": начнём сегодня вместе!",
+                PAIR_LINK);
+    }
+
+    private static String pairWhoUz(String name) {
+        return name == null || name.isBlank() ? "Sinfdosh" : name.trim();
+    }
+
+    private static String pairWhoRu(String name) {
+        return name == null || name.isBlank() ? "Одноклассник" : name.trim();
+    }
+
+    /** «1 день, 2–4 дня, 5+ дней». */
+    static String ruDays(int n) {
+        int last = n % 10;
+        int two = n % 100;
+        if (last == 1 && two != 11) return "день";
+        if (last >= 2 && last <= 4 && (two < 12 || two > 14)) return "дня";
+        return "дней";
     }
 
     /** «1 не сделал, 2–4 не сделали, 5+ не сделали» — ruscha son moslashuvi. */

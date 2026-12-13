@@ -150,6 +150,15 @@ describe("ProbeCard", () => {
     expect(onFail).toHaveBeenCalled();
   });
 
+  it("qurilma hisobga bog'langan (403): «aloqa yo'q» emas — kirish havolasi", async () => {
+    startMock.mockRejectedValue(Object.assign(new Error("403"), { status: 403 }));
+    renderCard();
+
+    expect(await screen.findByText(/davom etish uchun hisobingga kir/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Kirish" })).toHaveAttribute("href", "/kirish");
+    expect(screen.queryByText("Savol yuklanmadi. Yana urinib ko'r.")).not.toBeInTheDocument();
+  });
+
   it("javob yuborilmasa xabar chiqadi va savol qaytadan javobga ochiq", async () => {
     answerMock.mockRejectedValue(new Error("network"));
     renderCard();

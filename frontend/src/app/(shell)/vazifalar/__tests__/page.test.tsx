@@ -172,6 +172,32 @@ describe("«Vazifalar» sahifasi", () => {
     expect(screen.queryByTestId("todo-empty")).not.toBeInTheDocument();
   });
 
+  it("o'yin-topshiriq (B90): «🎲 12 / 20 ball» va «O'ynash →» to'g'ri o'yinga", async () => {
+    getToken.mockReturnValue("t");
+    const link = "/oyinlar?kind=juftlash&era=temuriylar&topshiriq=42";
+    fetchTodo.mockResolvedValue(
+      board({
+        assigned: [
+          item("g1", "ASSIGNED", dueIn(3), {
+            titleUz: "O'yin · Juftlash · Temuriylar davri",
+            link,
+            assignmentKind: "GAME",
+            points: 12,
+            goalPoints: 20,
+          }),
+        ],
+      }),
+    );
+    render(<VazifalarPage />);
+
+    const row = await screen.findByTestId("todo-g1");
+    expect(row).toHaveTextContent("🎲 12 / 20 ball");
+    const play = within(row).getByRole("link", { name: "O'ynash: O'yin · Juftlash · Temuriylar davri" });
+    expect(play).toHaveAttribute("href", link);
+    expect(play).toHaveTextContent("O'ynash →");
+    expect(within(row).queryByText("Bajarish →")).not.toBeInTheDocument();
+  });
+
   it("so'rov yiqilsa — xabar va «Qayta urinish»", async () => {
     getToken.mockReturnValue("t");
     fetchTodo.mockRejectedValueOnce(new Error("offline"));

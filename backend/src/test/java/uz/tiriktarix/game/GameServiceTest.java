@@ -155,8 +155,10 @@ class GameServiceTest {
         assertEquals(temur.getCode(), round.era());
         // juftlar to'g'ri: h{id} ↔ t{id}
         for (RoundItem item : round.items()) {
-            assertTrue(service.check(GameKind.JUFTLASH, round.roundId(), item.id(),
-                    "t" + item.id().substring(1), false).ok());
+            GameRound.Check ok = service.check(GameKind.JUFTLASH, round.roundId(), item.id(),
+                    "t" + item.id().substring(1), false);
+            assertTrue(ok.ok());
+            assertNull(ok.points());
             assertFalse(service.check(GameKind.JUFTLASH, round.roundId(), item.id(), "t0", false).ok());
         }
     }
@@ -308,6 +310,10 @@ class GameServiceTest {
         assertTrue(service.check(GameKind.XARITADA, round.roundId(), samarqand, "544,300", false).ok());
         assertFalse(service.check(GameKind.XARITADA, round.roundId(), samarqand, "546,300", false).ok());
         assertEquals("500,300", service.check(GameKind.XARITADA, round.roundId(), samarqand, "544,300", false).expected());
+        assertNull(service.check(GameKind.XARITADA, round.roundId(), samarqand, "544,300", false).points(),
+                "ball faqat qachon uchun");
+        assertEquals(0, round.yearMin());
+        assertEquals(0, round.yearMax());
         assertNotNull(e);
     }
 
@@ -452,6 +458,205 @@ class GameServiceTest {
         assertEquals(1, service.rounds().size());
     }
 
+    // ============================ Qachon? (B86) ============================
+
+    private Era qachonEra(Integer from, Integer to) {
+        Era e = era(3, "temuriylar", 5);
+        ReflectionTestUtils.setField(e, "yearFrom", from);
+        ReflectionTestUtils.setField(e, "yearTo", to);
+        return e;
+    }
+
+    private static Hero bornHero(long id, long eraId, int birthYear, String tier) {
+        Hero h = hero(id, eraId, "Unvon " + id);
+        h.setBirthYear(birthYear);
+        h.setFameTier(tier);
+        return h;
+    }
+
+    /** 1370–1507 davri: 6 voqea (har xil yil) va 3 ajdod (S, A, C). */
+    private void temuriylarFacts() {
+        qachonEra(1370, 1507);
+        when(events.findByEraIdOrderByYearFrom(3L)).thenReturn(List.of(
+                event(1, 3, 1370), event(2, 3, 1389), event(3, 3, 1402), event(4, 3, 1405),
+                event(5, 3, 1447), event(6, 3, 1469)));
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(
+                bornHero(11, 3, 1394, "S"), bornHero(12, 3, 1441, "A"), bornHero(13, 3, 1483, "C"),
+                // davr boshidan 50 yildan ko'p oldin tug'ilgan — raundga kirmaydi
+                bornHero(14, 3, 1300, "S")));
+    }
+
+    @Test
+    void qachonPointsFollowTheCurve() {
+        assertEquals(7, GameService.qachonTolerance(1370, 1510));
+        assertEquals(1, GameService.qachonTolerance(0, 5), "MIN_SPAN bo'yicha");
+        assertEquals(100, GameService.qachonPoints(1375, 1370, 1370, 1510));
+        assertEquals(100, GameService.qachonPoints(1377, 1370, 1370, 1510));
+        int eight = GameService.qachonPoints(1378, 1370, 1370, 1510);
+        assertTrue(eight < 90 && eight > 85, "8 yil xato: " + eight);
+        assertEquals(62, GameService.qachonPoints(1390, 1370, 1370, 1510));
+        assertEquals(0, GameService.qachonPoints(1419, 1370, 1370, 1510));
+        assertEquals(0, GameService.qachonPoints(1870, 1370, 1370, 1510));
+        int prev = Integer.MAX_VALUE;
+        for (int d = 0; d <= 140; d++) {
+            int p = GameService.qachonPoints(1370 + d, 1370, 1370, 1510);
+            assertTrue(p <= prev, "xato o'sganda ball oshmaydi (d=" + d + ")");
+            assertTrue(p >= 0 && p <= 100);
+            prev = p;
+        }
+        assertEquals(1440, GameService.parseYear(" 1440 "));
+        assertNull(GameService.parseYear("abc"));
+        assertNull(GameService.parseYear(null));
+    }
+
+    @Test
+    void qachonRoundHasFiveDistinctYearsAndHidesThem() {
+        temuriylarFacts();
+        for (int n = 0; n < 20; n++) {
+            RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+
+            assertEquals("qachon", round.kind());
+            assertEquals(5, round.items().size());
+            assertTrue(round.items().stream().filter(i -> "birth".equals(i.kind())).count() <= 2);
+            assertTrue(round.items().stream().allMatch(i -> "birth".equals(i.kind()) || "event".equals(i.kind())));
+            assertTrue(round.items().stream().noneMatch(i -> i.id().equals("b14")), "juda erta tug'ilgan");
+            assertEquals(1370, round.yearMin());
+            assertEquals(1510, round.yearMax());
+            assertEquals(7, round.tolerance());
+            assertTrue(round.targets().isEmpty());
+            Map<String, String> solution = service.rounds().get(round.roundId()).solution();
+            assertEquals(5, new HashSet<>(solution.values()).size(), "yillar har xil");
+            for (RoundItem item : round.items()) {
+                String year = solution.get(item.id());
+                assertNotNull(year);
+                assertFalse(item.labelUz().contains(year), "javob yorliqda yo'q");
+            }
+        }
+    }
+
+    @Test
+    void qachonNeedsEraAndEnoughFacts() {
+        qachonEra(1370, 1507);
+        when(events.findByEraIdOrderByYearFrom(3L)).thenReturn(List.of(
+                event(1, 3, 1370), event(2, 3, 1389), event(3, 3, 1402)));
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(bornHero(11, 3, 1394, "S")));
+
+        ResponseStatusException few = status(() -> service.round(GameKind.QACHON, "temuriylar", null));
+        assertEquals(404, few.getStatusCode().value());
+        assertEquals("Bu davr uchun ma'lumot kam", few.getReason());
+        ResponseStatusException all = status(() -> service.round(GameKind.QACHON, "all", null));
+        assertEquals(400, all.getStatusCode().value());
+        assertEquals("Bu o'yin uchun davr tanlash kerak", all.getReason());
+    }
+
+    @Test
+    void qachonFillsWithExtraBirthsWhenEventsAreFew() {
+        qachonEra(1370, 1507);
+        when(events.findByEraIdOrderByYearFrom(3L)).thenReturn(List.of(event(1, 3, 1370), event(2, 3, 1405)));
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(
+                bornHero(11, 3, 1394, "S"), bornHero(12, 3, 1441, "A"), bornHero(13, 3, 1483, "C")));
+
+        RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+
+        assertEquals(5, round.items().size());
+        assertEquals(3, round.items().stream().filter(i -> "birth".equals(i.kind())).count());
+    }
+
+    @Test
+    void qachonOpenEndedEraRoundsUpAndWidensNarrowScale() {
+        qachonEra(1370, null);
+        when(events.findByEraIdOrderByYearFrom(3L)).thenReturn(List.of(
+                event(1, 3, 1371), event(2, 3, 1372), event(3, 3, 1373), event(4, 3, 1374), event(5, 3, 1375)));
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of());
+
+        RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+
+        assertEquals(1380, round.yearMax());
+        assertEquals(20, round.yearMax() - round.yearMin());
+        assertEquals(0, Math.floorMod(round.yearMin(), 10));
+        assertEquals(1, round.tolerance());
+        int[] wide = GameService.qachonScale(-329, -251);
+        assertEquals(-330, wide[0]);
+        assertEquals(-250, wide[1]);
+    }
+
+    @Test
+    void qachonCheckRevealsYearAndFirstGuessSticks() {
+        temuriylarFacts();
+        RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+        String id = round.items().get(0).id();
+        String truth = service.rounds().get(round.roundId()).solution().get(id);
+
+        GameRound.Check exact = service.check(GameKind.QACHON, round.roundId(), id, truth, false);
+        assertTrue(exact.ok());
+        assertEquals(truth, exact.expected());
+        assertEquals(100, exact.points());
+
+        int far = Integer.parseInt(truth) > 1440 ? 1370 : 1510;
+        GameRound.Check again = service.check(GameKind.QACHON, round.roundId(), id, String.valueOf(far), false);
+        assertEquals(100, again.points(), "birinchi taxmin qotadi");
+        assertTrue(again.ok());
+
+        assertEquals(400, status(() -> service.check(GameKind.QACHON, round.roundId(), id, "abc", false))
+                .getStatusCode().value());
+        assertEquals(400, status(() -> service.check(GameKind.QACHON, round.roundId(), id,
+                String.valueOf(round.yearMax() + 1), false)).getStatusCode().value());
+        assertEquals(400, status(() -> service.check(GameKind.QACHON, round.roundId(), "e999", "1400", false))
+                .getStatusCode().value());
+    }
+
+    @Test
+    void qachonSubmitScoresEquivalentAnswersAndIsSingleUse() {
+        temuriylarFacts();
+        RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+        Map<String, String> solution = service.rounds().get(round.roundId()).solution();
+        List<String> ids = round.items().stream().map(RoundItem::id).toList();
+        int t0 = Integer.parseInt(solution.get(ids.get(0)));
+        int t1 = Integer.parseInt(solution.get(ids.get(1)));
+        int t2 = Integer.parseInt(solution.get(ids.get(2)));
+        int off = t1 - 20 >= round.yearMin() ? t1 - 20 : t1 + 20;
+
+        assertEquals(100, service.check(GameKind.QACHON, round.roundId(), ids.get(0), String.valueOf(t0), false)
+                .points());
+        assertEquals(62, service.check(GameKind.QACHON, round.roundId(), ids.get(1), String.valueOf(off), false)
+                .points());
+        // birinchisi uchun submit dagi boshqa qiymat e'tiborga olinmaydi; uchinchisi faqat submit da
+        GameResult result = service.submit(GameKind.QACHON, "bola", round.roundId(), List.of(
+                new Answer(ids.get(0), String.valueOf(round.yearMin())),
+                new Answer(ids.get(2), String.valueOf(t2))));
+
+        assertEquals(2, result.score(), "floor(262/100)");
+        assertEquals(5, result.total());
+        Map<String, GameRound.Verdict> byId = result.verdicts().stream()
+                .collect(Collectors.toMap(GameRound.Verdict::itemId, v -> v));
+        assertEquals("100", byId.get(ids.get(0)).note());
+        assertEquals(String.valueOf(t0), byId.get(ids.get(0)).got());
+        assertEquals("62", byId.get(ids.get(1)).note());
+        assertTrue(byId.get(ids.get(1)).ok());
+        assertEquals("100", byId.get(ids.get(2)).note());
+        assertEquals("0", byId.get(ids.get(3)).note());
+        assertNull(byId.get(ids.get(3)).got());
+        assertFalse(byId.get(ids.get(4)).ok());
+        assertEquals(String.valueOf(t1), byId.get(ids.get(1)).expected());
+        verify(quizService).recordGame(eq("bola"), eq("game:qachon:temuriylar"), eq(2), eq(5));
+
+        assertEquals(404, status(() -> service.submit(GameKind.QACHON, "bola", round.roundId(), List.of()))
+                .getStatusCode().value());
+    }
+
+    @Test
+    void qachonSubmitIgnoresLateAnswerOutsideScale() {
+        temuriylarFacts();
+        RoundDto round = service.round(GameKind.QACHON, "temuriylar", null);
+        String id = round.items().get(0).id();
+
+        GameResult result = service.submit(GameKind.QACHON, "bola", round.roundId(), List.of(
+                new Answer(id, String.valueOf(round.yearMax() + 500))));
+
+        assertEquals(0, result.score());
+        assertTrue(result.verdicts().stream().allMatch(v -> "0".equals(v.note()) && v.got() == null));
+    }
+
     // ============================ O'qituvchi hisoboti yorlig'i ============================
 
     @Test
@@ -477,6 +682,8 @@ class GameServiceTest {
         assertEquals("O'yin · Tezkor takror · barcha davrlar", classroom.labelFor("game:tezkor:all", false));
         assertEquals("Игра · Какая эпоха? · все эпохи", classroom.labelFor("game:qaysi-davr:all", true));
         assertEquals("game:yoq:temuriylar", classroom.labelFor("game:yoq:temuriylar", false));
+        assertEquals("O'yin · Qachon? · Temuriylar davri", classroom.labelFor("game:qachon:temuriylar", false));
+        assertEquals("Игра · Когда? · Эпоха Тимуридов", classroom.labelFor("game:qachon:temuriylar", true));
         // asosiy mavzu o'zgarmaydi: o'yin alohida qator bo'lib qoladi
         assertEquals("game:juftlash:temuriylar", ClassroomService.baseScope("game:juftlash:temuriylar"));
     }

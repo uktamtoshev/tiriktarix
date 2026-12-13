@@ -15,7 +15,7 @@ import {
   KitQuestion,
 } from "@/lib/teacher";
 import { formatYear } from "@/lib/eras";
-import type { GameKind } from "@/lib/games";
+import { GAME_TXT, type GameKind } from "@/lib/games";
 
 const TXT = {
   uz: {
@@ -23,8 +23,11 @@ const TXT = {
     battle: "Sinf jangi",
     battleHint: "Proyektorda butun sinf bilan",
     battleOpen: "Ochish →",
+    qalaOpen: "Qal'ani himoya qil →",
     games: "O'yinlar",
     gamesHint: "Proyektor rejimida ochiladi",
+    assignGame: "Uyga berish:",
+    assignGameHint: "Bola uyda o'ynaydi, ballar maqsadga qo'shiladi",
     print: "Chop etish",
     printHint: "Test, kartochkalar va dars paketi",
     printOpen: "Chop etish →",
@@ -58,21 +61,17 @@ const TXT = {
     expand: "Javobni ko'rsatish",
     textTitle: "Bugungi dars",
     questionLabel: (n: number, text: string) => `${n}-savol: ${text}`,
-    gameName: {
-      juftlash: "Juftlash",
-      tartibla: "Tartibla",
-      "qaysi-davr": "Qaysi davr?",
-      tezkor: "Tezkor takror",
-      xaritada: "Xaritada top",
-    } as Record<string, string>,
   },
   ru: {
     panel: "Начать урок",
     battle: "Битва класса",
     battleHint: "На проекторе со всем классом",
     battleOpen: "Открыть →",
+    qalaOpen: "Защити крепость →",
     games: "Игры",
     gamesHint: "Откроются в режиме проектора",
+    assignGame: "Задать на дом:",
+    assignGameHint: "Ученик играет дома, очки копятся до цели",
     print: "Распечатать",
     printHint: "Тест, карточки и пакет к уроку",
     printOpen: "Распечатать →",
@@ -106,13 +105,6 @@ const TXT = {
     expand: "Показать ответ",
     textTitle: "Сегодняшний урок",
     questionLabel: (n: number, text: string) => `Вопрос ${n}: ${text}`,
-    gameName: {
-      juftlash: "Пары",
-      tartibla: "По порядку",
-      "qaysi-davr": "Какая эпоха?",
-      tezkor: "Быстрое повторение",
-      xaritada: "Найди на карте",
-    } as Record<string, string>,
   },
 };
 
@@ -187,6 +179,9 @@ export default function LessonKitCard({
   shuffling?: boolean;
 }) {
   const t = useT(TXT);
+  // O'yin nomlari — o'yinlarning o'z lug'atidan (lib/games): yangi o'yin qo'shilsa ikki ro'yxat ajralmasin
+  const gameTxt = useT(GAME_TXT);
+  const gameName = (g: string) => gameTxt[g as GameKind]?.title ?? g;
   const { lang } = useLang();
   const links = kitLinks(kit.eraCode);
   const [filmOpen, setFilmOpen] = useState(false);
@@ -210,7 +205,11 @@ export default function LessonKitCard({
           <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
             <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">⚔️ {t.battle}</p>
             <p className="mt-1 text-[11px] text-dust">{t.battleHint}</p>
-            <Link href={links.sinfJangi} className={LINK}>{t.battleOpen}</Link>
+            <div className="flex flex-wrap gap-x-3">
+              <Link href={links.sinfJangi} className={LINK}>{t.battleOpen}</Link>
+              {/* B88: butun sinf qo'shinga qarshi */}
+              <Link href={links.qala} className={LINK}>{t.qalaOpen}</Link>
+            </div>
           </div>
 
           {/* 2. O'yinlar */}
@@ -220,10 +219,29 @@ export default function LessonKitCard({
             <div className="mt-1 flex flex-wrap gap-x-3">
               {kit.games.map((g) => (
                 <Link key={g} href={links.games(g as GameKind)} className={LINK}>
-                  {t.gameName[g] ?? g}
+                  {gameName(g)}
                 </Link>
               ))}
             </div>
+            {/* O'yin-topshiriq (B90): mastyor o'yin va davr tanlangan holda ochiladi */}
+            {classes.length > 0 && kit.games.length > 0 && (
+              <div className="mt-2 border-t border-zar/15 pt-2" data-testid="kit-assign-games">
+                <p className="text-[11px] font-semibold text-parchment">{t.assignGame}</p>
+                <p className="text-[11px] text-dust">{t.assignGameHint}</p>
+                <div className="flex flex-wrap gap-x-3">
+                  {kit.games.map((g) => (
+                    <Link
+                      key={g}
+                      href={links.assignGame(g as GameKind, classId ?? classes[0].id)}
+                      aria-label={`${t.assignGame} ${gameName(g)}`}
+                      className={LINK}
+                    >
+                      {gameName(g)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 3. Chop etish */}

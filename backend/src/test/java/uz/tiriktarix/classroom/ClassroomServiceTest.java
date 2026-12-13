@@ -1,6 +1,7 @@
 package uz.tiriktarix.classroom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -123,6 +124,31 @@ class ClassroomServiceTest {
         assertEquals("?", service.labelFor(null, false));
         // bazada yo'q ajdod — scope o'zi qaytadi
         assertEquals("hero:yoq", service.labelFor("hero:yoq", false));
+        // B86: oltinchi o'yin nomi GameKind dan avtomatik olinadi
+        assertTrue(service.labelFor("game:qachon:temuriylar", false).contains("Qachon?"));
+        assertTrue(service.labelFor("game:qachon:temuriylar", true).contains("Когда?"));
+    }
+
+    /** «Kim bu?» (B47): o'qituvchi hisobotidagi yorliq va mavzulardan chiqarish. */
+    @Test
+    void kimBuIsLabelledAndExcludedFromTopics() {
+        HeroRepository heroes = mock(HeroRepository.class);
+        uz.tiriktarix.hero.Hero temur = new uz.tiriktarix.hero.Hero();
+        org.springframework.test.util.ReflectionTestUtils.setField(temur, "slug", "amir-temur");
+        org.springframework.test.util.ReflectionTestUtils.setField(temur, "nameUz", "Amir Temur");
+        org.springframework.test.util.ReflectionTestUtils.setField(temur, "nameRu", "Амир Темур");
+        when(heroes.findBySlug("amir-temur")).thenReturn(Optional.of(temur));
+        when(heroes.findBySlug("yoq")).thenReturn(Optional.empty());
+        ClassroomService labels = new ClassroomService(classrooms, profiles, quizResults,
+                mock(ConversationRepository.class), heroes, mock(EraRepository.class), mock(FilmRepository.class),
+                mock(FilmWatchRepository.class), mock(AchievementService.class),
+                mock(uz.tiriktarix.avatar.AvatarService.class), notifications);
+
+        assertTrue(ClassroomService.isGameOrStarter("kimbu:amir-temur"));
+        assertEquals("Kim bu? · Amir Temur", labels.labelFor("kimbu:amir-temur", false));
+        assertEquals("Kim bu? · Амир Темур", labels.labelFor("kimbu:amir-temur", true));
+        assertEquals("Kim bu?", labels.labelFor("kimbu:yoq", false));
+        assertEquals("kimbu:amir-temur", ClassroomService.baseScope("kimbu:amir-temur"));
     }
 
     // ============================ Qo'shilish ============================
@@ -427,6 +453,73 @@ class ClassroomServiceTest {
         assertEquals("Temuriylar", board.assigned().get(0).titleRu());
     }
 
+    /** O'yin-topshiriq (B90): «Vazifalar» bandida turi, yig'ilgan ball va maqsad. */
+    @Test
+    void todoCarriesGamePointsAndKind() {
+        String href = "/oyinlar?kind=juftlash&era=temuriylar&topshiriq=9";
+        AssignmentService.MyAssignment game = new AssignmentService.MyAssignment(9L, Kind.GAME,
+                "game:juftlash:temuriylar", "O'yin · Juftlash · Temuriylar davri", "Игра · Пары · Эпоха Тимуридов",
+                NOW.plusDays(2), null, 20, AssignmentService.Status.DONE, 60, null, false, href, 12, 20);
+
+        ClassroomService.TodoBoard board = ClassroomService.buildTodo(
+                List.of(game, mine(1, NOW.plusDays(5), AssignmentService.Status.NOT_STARTED, null)), false, null, NOW);
+
+        ClassroomService.TodoItem item = board.assigned().stream()
+                .filter(i -> Long.valueOf(9L).equals(i.assignmentId())).findFirst().orElseThrow();
+        assertEquals("GAME", item.assignmentKind());
+        assertEquals(12, item.points());
+        assertEquals(20, item.goalPoints());
+        assertEquals(href, item.link());
+        // Eski 13 argumentli MyAssignment — yangi maydonlar null
+        ClassroomService.TodoItem quiz = board.assigned().stream()
+                .filter(i -> Long.valueOf(1L).equals(i.assignmentId())).findFirst().orElseThrow();
+        assertEquals("QUIZ_ERA", quiz.assignmentKind());
+        assertEquals(null, quiz.points());
+        assertEquals(null, quiz.goalPoints());
+        // Eski 10 argumentli TodoItem (topishmoq) — yangi maydonlar null
+        assertEquals(null, board.riddle().assignmentKind());
+        assertEquals(null, board.riddle().points());
+        ClassroomService.TodoItem legacy = new ClassroomService.TodoItem("x", "ASSIGNMENT", "a", "a", null,
+                "/", "ASSIGNED", false, null, 1L);
+        assertEquals(null, legacy.goalPoints());
+    }
+
+    /** Halol nazorat (B91): yuborilgan nazorat «Bajarilgan» da, foizsiz; muddatdan keyin — tahlil bilan. */
+    @Test
+    void todoHidesSealedQuizScore() {
+        String href = "/vazifalar/savollar/11";
+        AssignmentService.MyAssignment sealed = new AssignmentService.MyAssignment(11L, Kind.QUIZ_ERA,
+                "era:temuriylar", "Nazorat", null, NOW.plusDays(2), 80, 20, AssignmentService.Status.DONE, null,
+                null, false, href, null, null, true, true, false);
+        AssignmentService.MyAssignment revealed = new AssignmentService.MyAssignment(12L, Kind.QUIZ_ERA,
+                "era:temuriylar", "Nazorat 2", null, NOW.minusDays(1), 80, 20, AssignmentService.Status.DONE, 40,
+                null, false, "/vazifalar/savollar/12", null, null, true, false, true);
+
+        ClassroomService.TodoBoard board = ClassroomService.buildTodo(List.of(sealed, revealed), false, null, NOW);
+
+        assertTrue(board.assigned().isEmpty());
+        assertTrue(board.overdue().isEmpty(), "yuborilgan nazoratni qayta yuborib bo'lmaydi");
+        ClassroomService.TodoItem hidden = board.done().stream()
+                .filter(i -> Long.valueOf(11L).equals(i.assignmentId())).findFirst().orElseThrow();
+        assertEquals("DONE", hidden.status());
+        assertNull(hidden.scorePct());
+        assertTrue(hidden.answersHidden());
+        assertEquals(href, hidden.link());
+        ClassroomService.TodoItem open = board.done().stream()
+                .filter(i -> Long.valueOf(12L).equals(i.assignmentId())).findFirst().orElseThrow();
+        assertEquals(40, open.scorePct());
+        assertFalse(open.answersHidden());
+        // Eski 13 argumentli TodoItem — answersHidden=false
+        assertFalse(new ClassroomService.TodoItem("x", "ASSIGNMENT", "a", "a", null, "/", "ASSIGNED", false, null,
+                1L, "QUIZ_ERA", null, null).answersHidden());
+    }
+
+    @Test
+    void labelsAssignmentScopes() {
+        assertEquals("Topshiriq №12", service.labelFor("assignment:12", false));
+        assertEquals("Задание №12", service.labelFor("assignment:12", true));
+    }
+
     @Test
     void todoMarksRiddleDone() {
         when(profiles.findByClientId("client-7")).thenReturn(Optional.of(new LearnerProfile("client-7")));
@@ -454,13 +547,16 @@ class ClassroomServiceTest {
     void streakAtRiskOnlyEvening() {
         LocalDate today = LocalDate.of(2026, 11, 12);
         LocalDate yesterday = today.minusDays(1);
-        assertFalse(ClassroomService.streakAtRisk(3, yesterday, today, 17), "kunduzi — hali erta");
-        assertTrue(ClassroomService.streakAtRisk(3, yesterday, today, 18));
-        assertTrue(ClassroomService.streakAtRisk(3, yesterday, today, 23));
-        assertFalse(ClassroomService.streakAtRisk(3, today, today, 20), "bugun faol");
-        assertFalse(ClassroomService.streakAtRisk(0, yesterday, today, 20), "seriya yo'q");
-        assertFalse(ClassroomService.streakAtRisk(3, today.minusDays(2), today, 20), "seriya allaqachon uzilgan");
-        assertFalse(ClassroomService.streakAtRisk(3, null, today, 20));
+        assertFalse(ClassroomService.streakAtRisk(3, yesterday, 0, today, 17), "kunduzi — hali erta");
+        assertTrue(ClassroomService.streakAtRisk(3, yesterday, 0, today, 18));
+        assertTrue(ClassroomService.streakAtRisk(3, yesterday, 0, today, 23));
+        assertFalse(ClassroomService.streakAtRisk(3, today, 0, today, 20), "bugun faol");
+        assertFalse(ClassroomService.streakAtRisk(0, yesterday, 0, today, 20), "seriya yo'q");
+        assertFalse(ClassroomService.streakAtRisk(3, today.minusDays(2), 0, today, 20), "seriya allaqachon uzilgan");
+        assertTrue(ClassroomService.streakAtRisk(3, today.minusDays(2), 1, today, 20),
+                "seriyani faqat qalqon ushlab turibdi — eng xavfli kun");
+        assertFalse(ClassroomService.streakAtRisk(3, today.minusDays(3), 1, today, 20), "qalqon ham qutqarmaydi");
+        assertFalse(ClassroomService.streakAtRisk(3, null, 0, today, 20));
     }
 
     @Test

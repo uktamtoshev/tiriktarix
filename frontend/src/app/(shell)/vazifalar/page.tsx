@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchTodo, getClientId, getToken, type TodoBoard, type TodoItem } from "@/lib/api";
 import { useLang, useT } from "@/lib/lang";
+import { GAME_GOAL_TXT, HONEST_TXT } from "@/lib/assignments";
 import { useLite } from "@/lib/lite";
 import { MASCOTS } from "@/lib/mascots";
 import {
@@ -17,6 +18,7 @@ import {
   writeBadgeCache,
 } from "@/lib/todo";
 import SectionTitle from "@/components/ui/SectionTitle";
+import SignInNotice from "@/components/ui/SignInNotice";
 import Panel from "@/components/ui/Panel";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -33,8 +35,6 @@ const TXT = {
     retry: "Qayta urinish",
     guestTitle: "Vazifalar faqat hisobga kirganlarga ko'rinadi",
     guestHint: "Topshiriqlar hisobga bog'langan: avval kir yoki ro'yxatdan o't.",
-    signIn: "Kirish",
-    signUp: "Ro'yxatdan o'tish",
     tabs: { assigned: "Tayinlangan", overdue: "Kechikkan", done: "Bajarilgan" },
     tabsLabel: "Vazifalar bo'limlari",
     weekLabel: "Hafta",
@@ -46,6 +46,8 @@ const TXT = {
     doneBadge: "Bajarildi",
     doIt: "Bajarish →",
     doItAria: (title: string) => `Bajarish: ${title}`,
+    play: "O'ynash →",
+    playAria: (title: string) => `O'ynash: ${title}`,
     riddleTitle: "Kunlik topishmoq",
     riddleDone: "Bugun yechildi ✔",
     streakRisk: "Seriya xavf ostida — bitta test yetadi!",
@@ -65,8 +67,6 @@ const TXT = {
     retry: "Повторить",
     guestTitle: "Задания видны только после входа",
     guestHint: "Задания привязаны к аккаунту: сначала войди или зарегистрируйся.",
-    signIn: "Войти",
-    signUp: "Регистрация",
     tabs: { assigned: "Назначено", overdue: "Просрочено", done: "Сделано" },
     tabsLabel: "Разделы заданий",
     weekLabel: "Неделя",
@@ -78,6 +78,8 @@ const TXT = {
     doneBadge: "Сделано",
     doIt: "Выполнить →",
     doItAria: (title: string) => `Выполнить: ${title}`,
+    play: "Играть →",
+    playAria: (title: string) => `Играть: ${title}`,
     riddleTitle: "Ежедневная загадка",
     riddleDone: "Сегодня решена ✔",
     streakRisk: "Серия под угрозой — хватит одного теста!",
@@ -110,6 +112,8 @@ const TONE = { OVERDUE: "qon", ASSIGNED: "zar", DONE: "feruza" } as const;
  */
 export default function VazifalarPage() {
   const t = useT(TXT);
+  const goalTxt = useT(GAME_GOAL_TXT);
+  const honestTxt = useT(HONEST_TXT);
   const { lang } = useLang();
   const lite = useLite();
   /** null — hali tekshirilmadi (SSR da token yo'q; effektdan keyin aniq bo'ladi). */
@@ -180,18 +184,9 @@ export default function VazifalarPage() {
     return (
       <div className="mx-auto max-w-3xl">
         <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
-        <Panel corners className="mt-10 p-8 text-center">
-          <p className="font-display text-base font-bold uppercase tracking-[0.08em] text-marble">{t.guestTitle}</p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-dust">{t.guestHint}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <ButtonLink href="/kirish" variant="zar" size="sm">
-              {t.signIn}
-            </ButtonLink>
-            <ButtonLink href="/royxat" variant="ghost" size="sm">
-              {t.signUp}
-            </ButtonLink>
-          </div>
-        </Panel>
+        <div className="mt-10">
+          <SignInNotice title={t.guestTitle} hint={t.guestHint} />
+        </div>
       </div>
     );
   }
@@ -348,7 +343,10 @@ export default function VazifalarPage() {
             <p className="mt-6 text-sm text-dust">{day ? t.dayEmpty : t.tabEmpty}</p>
           ) : (
             <ul className="mt-6 space-y-3">
-              {list.map((item) => (
+              {list.map((item) => {
+                // O'yin-topshiriq (B90): ballar va «O'ynash →» — havola darrov kerakli o'yin va davrga
+                const game = item.assignmentKind === "GAME" && !!item.goalPoints;
+                return (
                 <li
                   key={item.id}
                   data-testid={`todo-${item.id}`}
@@ -368,12 +366,19 @@ export default function VazifalarPage() {
                         {item.status === "OVERDUE" ? t.overdue : item.status === "DONE" ? t.doneBadge : t.tabs.assigned}
                       </Badge>
                       {item.soon && <Badge tone="qon">{t.tomorrow}</Badge>}
+                      {game && item.status !== "DONE" && (
+                        <Badge tone="zar">🎲 {goalTxt.points(item.points ?? 0, item.goalPoints ?? 0)}</Badge>
+                      )}
                       {item.dueAt && (
                         <span className="text-[11px] font-semibold tracking-[0.06em] text-dust">
                           {t.due}: {formatDue(item.dueAt)}
                         </span>
                       )}
-                      {item.status === "DONE" && item.scorePct !== null && (
+                      {/* Halol nazorat (B91): yuborilgan — foiz o'rniga natija ochiladigan sana */}
+                      {item.answersHidden && (
+                        <Badge tone="dust">{honestTxt.resultOn(formatDue(item.dueAt))}</Badge>
+                      )}
+                      {item.status === "DONE" && !item.answersHidden && item.scorePct !== null && (
                         <span className="text-[11px] font-bold tabular-nums text-feruza-bright">{item.scorePct}%</span>
                       )}
                     </div>
@@ -384,13 +389,14 @@ export default function VazifalarPage() {
                       variant="zar"
                       size="sm"
                       className="relative z-10 min-h-[44px] shrink-0"
-                      aria-label={t.doItAria(titleOf(item))}
+                      aria-label={game ? t.playAria(titleOf(item)) : t.doItAria(titleOf(item))}
                     >
-                      {t.doIt}
+                      {game ? t.play : t.doIt}
                     </ButtonLink>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </>

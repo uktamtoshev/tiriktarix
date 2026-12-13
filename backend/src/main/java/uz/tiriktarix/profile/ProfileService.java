@@ -7,8 +7,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ProfileService {
@@ -27,16 +29,51 @@ public class ProfileService {
         this.activityDays = activityDays;
     }
 
+    /** clientId uzunligi chegarasi: mijoz UUID yuboradi; cheksiz matn bilan jadval to'ldirilmasin. */
+    public static final int MAX_CLIENT_ID = 64;
+
     @Transactional
     public LearnerProfile getOrCreate(String clientId) {
         return repository.findByClientId(clientId)
-                .orElseGet(() -> repository.save(new LearnerProfile(clientId)));
+                .orElseGet(() -> {
+                    if (clientId == null || clientId.isBlank() || clientId.length() > MAX_CLIENT_ID) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Noto'g'ri mijoz identifikatori");
+                    }
+                    return repository.save(new LearnerProfile(clientId));
+                });
     }
 
     /** Profil bor bo'lsa — qaytaradi, yo'q bo'lsa YARATMAYDI (faqat o'qiydigan so'rovlar uchun). */
     @Transactional(readOnly = true)
     public Optional<LearnerProfile> find(String clientId) {
         return repository.findByClientId(clientId);
+    }
+
+    /**
+     * Yozuvchi endpointlar uchun egalik tekshiruvi: hisobga bog'langan profilga faqat egasi
+     * ({@code principalClientId} shu clientId) yozadi — clientId reytingda va havolalarda
+     * ko'rinishi mumkin, u o'zi ruxsat bermaydi. Mehmon profil (va hali yo'q profil) — ochiq.
+     *
+     * @return topilgan profil (yaratilmaydi)
+     */
+    @Transactional(readOnly = true)
+    public Optional<LearnerProfile> requireOwnerIfLinked(String clientId, String principalClientId) {
+        Optional<LearnerProfile> found = repository.findByClientId(clientId);
+        if (found.isPresent() && found.get().getUserId() != null && !clientId.equals(principalClientId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu profil sizniki emas");
+        }
+        return found;
+    }
+
+    /**
+     * Profil qatorini tranzaksiya oxirigacha qulflaydi (SELECT … FOR UPDATE): «tekshir, keyin yoz»
+     * (kunlik birinchi urinish, bitta urinishli nazorat) parallel so'rovlarda ikki marta o'tmasin.
+     */
+    @Transactional
+    public void lockForUpdate(Long profileId) {
+        if (profileId != null) {
+            repository.lockById(profileId);
+        }
     }
 
     /** Bellashuv reytingi. Profil hali bo'lmasa — boshlang'ich 1000 bilan yaratiladi. */

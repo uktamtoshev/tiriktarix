@@ -43,7 +43,7 @@
   - `POST /api/auth/register` `{username, password, gender, displayName?, anonymousClientId?}` → `{token, clientId, profile}`. Если `anonymousClientId` передан и такой профиль существует и ещё не привязан — привязать его; иначе создать новый профиль. Сразу проставить `avatar_gender` и надеть стартовую экипировку.
   - `POST /api/auth/login` `{username, password}` → `{token, clientId, profile}`.
   - `GET /api/auth/me` (Bearer) → профиль + аватар.
-- Stateless JWT-фильтр; секрет из env `TIRIK_TARIX_JWT_SECRET` (dev-default в `application.yml`), срок жизни токена 30 дней. SecurityConfig: все существующие эндпоинты и `/api/auth/**` — `permitAll`, `/api/avatar/**` и `/api/auth/me` — `authenticated`. CORS как в `WebConfig`.
+- Stateless JWT-фильтр; секрет обязательно задаётся через `TIRIK_TARIX_JWT_SECRET`, срок жизни токена — 30 дней. SecurityConfig: все существующие эндпоинты и `/api/auth/**` — `permitAll`, `/api/avatar/**` и `/api/auth/me` — `authenticated`. CORS как в `WebConfig`.
 - Ошибки: занятый username → 409 с `{message: "Bu taxallus band"}`; неверный логин/пароль → 401 `{message: "Taxallus yoki parol noto'g'ri"}`.
 
 ### 2.2 Персонаж и экипировка (пакет `uz.tiriktarix.avatar`)

@@ -255,6 +255,46 @@ public class LearnerProfile {
         return streakDays;
     }
 
+    /**
+     * Ko'rsatiladigan «tirik» seriya. Bazadagi {@code streakDays} keyingi {@link #touch} gacha
+     * nolga tushmaydi — bola uch oy kirmagan bo'lsa ham eski son turadi. Shu sabab ekranga
+     * (profil, reyting, o'qituvchi, maskot) doim shu qiymat beriladi, xom maydon emas.
+     */
+    public int liveStreak(LocalDate today) {
+        return liveStreak(streakDays, lastActiveDate, streakShields, today);
+    }
+
+    /**
+     * Sof qoida ({@link #touch} bilan bir xil): bugun yoki kecha faol — seriya tirik;
+     * o'tgan kuni faol va qalqon (B05) bor — qalqon hali qutqaradi; aks holda 0.
+     */
+    public static int liveStreak(int streakDays, LocalDate lastActive, int shields, LocalDate today) {
+        if (lastActive == null || streakDays <= 0) {
+            return 0;
+        }
+        if (!lastActive.isBefore(today.minusDays(1))) {
+            return streakDays;
+        }
+        if (lastActive.equals(today.minusDays(2)) && shields > 0) {
+            return streakDays;
+        }
+        return 0;
+    }
+
+    /** «Seriya xavf ostida» — {@link #streakAtRisk(int, LocalDate, int, LocalDate)} shu profil uchun. */
+    public boolean streakAtRisk(LocalDate today) {
+        return streakAtRisk(streakDays, lastActiveDate, streakShields, today);
+    }
+
+    /**
+     * Seriya xavf ostida: seriya tirik ({@link #liveStreak}), lekin bola bugun hali faol emas —
+     * kecha faol bo'lgan yoki faqat qalqon ushlab turgan (o'tgan kuni faol). Bugun kirmasa,
+     * ertaga seriya uziladi yoki qalqon sarflanadi. Qoida bitta joyda (profil va «Vazifalar»).
+     */
+    public static boolean streakAtRisk(int streakDays, LocalDate lastActive, int shields, LocalDate today) {
+        return liveStreak(streakDays, lastActive, shields, today) > 0 && !today.equals(lastActive);
+    }
+
     public LocalDate getLastActiveDate() {
         return lastActiveDate;
     }

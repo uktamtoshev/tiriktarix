@@ -12,8 +12,16 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import uz.tiriktarix.avatar.AvatarUnlockService.Labels;
 import uz.tiriktarix.avatar.AvatarUnlockService.QuestStats;
+import uz.tiriktarix.chat.ConversationRepository;
+import uz.tiriktarix.classroom.TeacherAwardRepository;
+import uz.tiriktarix.era.EraRepository;
+import uz.tiriktarix.hero.HeroRepository;
+import uz.tiriktarix.profile.LearnerProfile;
+import uz.tiriktarix.quiz.QuizResult;
+import uz.tiriktarix.quiz.QuizResultRepository;
 
 /**
  * Jihoz ochilishi chegaralari. Bu mantiq bazada saqlanmaydi, shuning uchun uni
@@ -252,5 +260,24 @@ class AvatarUnlockTest {
 
         assertEquals("jangchi", archetypes.defaultFor("MALE"));
         assertEquals("malika", archetypes.defaultFor("FEMALE"));
+    }
+
+    /**
+     * Halol nazorat (B91, «assignment:») muddatgacha yopiq, «Kim bu?» (B47, «kimbu:») —
+     * urinish kodi: ikkalasi ham «xatosiz test» jihozlarini ochmaydi.
+     */
+    @Test
+    void sealedAssignmentAndKimBuDoNotCountAsPerfectQuizzes() {
+        QuizResultRepository results = mock(QuizResultRepository.class);
+        AvatarUnlockService service = new AvatarUnlockService(results, mock(ConversationRepository.class),
+                mock(EraRepository.class), mock(HeroRepository.class), mock(TeacherAwardRepository.class));
+        LearnerProfile p = new LearnerProfile("c1");
+        ReflectionTestUtils.setField(p, "id", 1L);
+        when(results.findByProfileIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(
+                new QuizResult(1L, "assignment:7", 10, 10, 0),
+                new QuizResult(1L, "kimbu:tomaris", 4, 4, 0),
+                new QuizResult(1L, "era:temuriylar:easy", 5, 5, 10)));
+
+        assertEquals(1, service.statsOf(p).perfectQuizzes());
     }
 }

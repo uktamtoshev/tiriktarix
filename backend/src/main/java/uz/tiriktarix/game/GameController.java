@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,12 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.config.IpRateLimiter;
 import uz.tiriktarix.game.GameRound.Answer;
 import uz.tiriktarix.game.GameRound.Check;
 import uz.tiriktarix.game.GameRound.GameKind;
 import uz.tiriktarix.game.GameRound.GameResult;
 import uz.tiriktarix.game.GameRound.RoundDto;
+import uz.tiriktarix.profile.ProfileService;
 
 /** O'yin shablonlari (B73): raund olish, javobni tekshirish, natijani yuborish. Ochiq (kirishsiz). */
 @RestController
@@ -40,10 +43,12 @@ public class GameController {
 
     private final GameService gameService;
     private final IpRateLimiter limiter;
+    private final ProfileService profileService;
 
-    public GameController(GameService gameService, IpRateLimiter limiter) {
+    public GameController(GameService gameService, IpRateLimiter limiter, ProfileService profileService) {
         this.gameService = gameService;
         this.limiter = limiter;
+        this.profileService = profileService;
     }
 
     @GetMapping("/{kind}")
@@ -62,7 +67,10 @@ public class GameController {
     }
 
     @PostMapping("/{kind}/submit")
-    public GameResult submit(@PathVariable String kind, @Valid @RequestBody SubmitRequest request) {
+    public GameResult submit(@PathVariable String kind, @Valid @RequestBody SubmitRequest request,
+                             @AuthenticationPrincipal AuthPrincipal principal) {
+        // Hisobga bog'langan profilga natijani faqat egasi yozadi (clientId reytingda ko'rinishi mumkin)
+        profileService.requireOwnerIfLinked(request.clientId(), principal == null ? null : principal.clientId());
         return gameService.submit(kindOf(kind), request.clientId(), request.roundId(), request.answers());
     }
 

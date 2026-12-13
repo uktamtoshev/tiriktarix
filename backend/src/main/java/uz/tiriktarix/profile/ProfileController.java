@@ -55,14 +55,15 @@ public class ProfileController {
          * «Seriya xavf ostida»: kecha faol edi, bugun hali yo'q. Serverda
          * streakDays keyingi touch() gacha nolga tushmaydi, shuning uchun
          * kechadan oldingi sanada seriya allaqachon uzilgan va xavf haqida
-         * gapirish noto'g'ri bo'lardi.
+         * gapirish noto'g'ri bo'lardi. Seriya ham «tirik» qiymat (LearnerProfile.liveStreak):
+         * uzilgan seriyaning eski soni maskot, profil va reytingda ko'rinmasin.
          */
         static ProfileDto from(LearnerProfile p, LocalDate today, List<Boolean> weekDays) {
             Levels.LevelInfo info = Levels.of(p.getXp());
             boolean activeToday = today.equals(p.getLastActiveDate());
-            boolean streakAtRisk = p.getStreakDays() > 0
-                    && today.minusDays(1).equals(p.getLastActiveDate());
-            return new ProfileDto(p.getClientId(), p.getXp(), p.getStreakDays(), info.level(),
+            int streak = p.liveStreak(today);
+            boolean streakAtRisk = p.streakAtRisk(today);
+            return new ProfileDto(p.getClientId(), p.getXp(), streak, info.level(),
                     info.rankUz(), info.rankEmoji(), info.xpIntoLevel(), info.xpForNext(),
                     activeToday, info.rankRu(), p.getMascot(), streakAtRisk,
                     p.getStreakShields(), p.shieldUsedToday(today), p.pendingMilestone(), weekDays, 0L,
@@ -192,7 +193,9 @@ public class ProfileController {
             return new StatsDto(publicDtoOf(profile), 0, 0, 0, 0, 0, 0, List.of());
         }
         List<QuizResult> results = quizResultRepository.findByProfileIdOrderByCreatedAtDesc(profile.getId());
-        int correct = results.stream().mapToInt(QuizResult::getScore).sum();
+        // Halol nazorat (B91) bali muddatgacha yopiq, «Kim bu?» bali — urinish kodi: ular to'g'ri
+        // javoblar yig'indisiga kirmaydi (aks holda yuborishdan oldin/keyin farq ballni oshkor qilardi)
+        int correct = results.stream().filter(AchievementService::countsAsQuiz).mapToInt(QuizResult::getScore).sum();
 
         // Yutuq ko'rsatkichlari bir joyda hisoblanadi (o'qituvchi hisoboti ham shu usulni ishlatadi)
         AchievementService.Inputs inputs = achievementService.inputsFor(profile, results,
@@ -240,8 +243,9 @@ public class ProfileController {
     /**
      * Hisobga bog'langan profilni faqat egasi ko'radi (clientId reytingda ochiq,
      * shuning uchun u o'zi ruxsat bermaydi). Mehmon profil clientId bo'yicha ochiq.
+     * Paket ichida ochiq: albom (B48) ham shu qoidani ishlatadi.
      */
-    private static void requireOwnerIfLinked(LearnerProfile profile, String clientId, AuthPrincipal principal) {
+    static void requireOwnerIfLinked(LearnerProfile profile, String clientId, AuthPrincipal principal) {
         if (profile.getUserId() != null && (principal == null || !clientId.equals(principal.clientId()))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bu profil sizniki emas");
         }

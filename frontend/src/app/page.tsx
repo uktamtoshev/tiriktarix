@@ -11,6 +11,7 @@ import DailyQuests from "@/components/DailyQuests";
 import NextSteps from "@/components/NextSteps";
 import AssignmentCard from "@/components/AssignmentCard";
 import ReviewNudge from "@/components/ReviewNudge";
+import KimBuTeaser from "@/components/kimbu/KimBuTeaser";
 import HeroScene from "@/components/art/HeroScene";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
@@ -144,7 +145,7 @@ const TXT = {
     h1b: "o'qima —",
     h1gold: "ular bilan «gaplash»",
     lead:
-      "Buyuk ajdodlar bilan suhbat, zamon xaritalari, hujjatli filmlar va sinovlar. Butunlay o'zbek tilida, butunlay bepul.",
+      "Buyuk ajdodlar bilan suhbat, zamon xaritalari, hujjatli filmlar va sinovlar. Butunlay bepul.",
     ctaPrimary: "Darvozadan kir →",
     ctaStart: "Boshlash →",
     yourGrade: "Sening sinfing",
@@ -163,7 +164,7 @@ const TXT = {
     principleOverline: "Prinsip №1",
     principleTitle: "Sun'iy intellekt shaklni yaratadi — haqiqat uchun odamlar javob beradi",
     principleSubtitle:
-      "Qahramonning har bir javobi, har bir test savoli va har bir voqea metodist-tarixchi tasdiqlagan fakt kartochkasidan oladi. Javob kartochkada bo'lmasa, qahramon to'g'ridan-to'g'ri aytadi: «Bu haqda tarix sukut saqlaydi».",
+      "Qahramonning har bir javobi, har bir test savoli va har bir voqea metodist-tarixchi tasdiqlagan fakt kartochkasidan olinadi. Javob kartochkada bo'lmasa, qahramon to'g'ridan-to'g'ri aytadi: «Bu haqda tarix sukut saqlaydi».",
     principleCta: "Kartochkalarni ko'rish",
   },
   uk: {
@@ -454,7 +455,8 @@ export default function Home() {
                       )}
                       <p className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">
                         {era.yearFrom !== null ? formatYear(era.yearFrom, lang) : ""}
-                        {era.yearTo !== null ? ` — ${era.yearTo}` : " —"}
+                        {/* Ikkala chekka ham bir xil formatda: «mil. av. 3000 — mil. av. 330», «-330» emas */}
+                        {era.yearTo !== null ? ` — ${formatYear(era.yearTo, lang)}` : " —"}
                       </p>
                       <h3 className="mt-2 font-display text-sm font-bold uppercase leading-snug text-marble">
                         {eraName(era, lang)}
@@ -470,6 +472,10 @@ export default function Home() {
           </Container>
         </section>
       )}
+
+      {/* ===================== «KIM BU?» KUN JUMBOG'I (B47) ===================== */}
+      {/* API xato bersa yoki bugun jumboq bo'lmasa — tizer o'zi hech narsa chizmaydi (bo'limi bilan). */}
+      {!applicant && <KimBuTeaser asSection />}
 
       {/* ========================== KUNLIK TOPISHMOQ ========================== */}
       {riddle && (

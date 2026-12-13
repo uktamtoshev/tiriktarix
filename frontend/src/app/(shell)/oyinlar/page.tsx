@@ -34,6 +34,9 @@ import Tartibla from "@/components/games/Tartibla";
 import QaysiDavr from "@/components/games/QaysiDavr";
 import TezkorTakror from "@/components/games/TezkorTakror";
 import XaritadaTop from "@/components/games/XaritadaTop";
+import Qachon from "@/components/games/Qachon";
+import AssignmentGoal from "@/components/games/AssignmentGoal";
+import KimBuTeaser from "@/components/kimbu/KimBuTeaser";
 
 type Outcome = { key: string; round?: RoundDto; error?: unknown };
 
@@ -42,6 +45,13 @@ function kindHref(kind: GameKind, era: string | null, projector: boolean): strin
   if (era) q.set("era", era);
   if (projector) q.set("projector", "1");
   return `/oyinlar?${q.toString()}`;
+}
+
+/** O'yin-topshiriq id si (B90, `?topshiriq=42`): musbat butun son ≤ 2^31, aks holda null. */
+function parseTaskId(raw: string | null): number | null {
+  if (!raw || !/^\d{1,10}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 && n <= 2 ** 31 ? n : null;
 }
 
 /** /oyinlar?kind=&era=&mode=&projector=1 — o'yin tanlash → davr tanlash → o'yin. */
@@ -64,6 +74,8 @@ function GamesInner() {
   const eras = erasData ?? NO_ERAS;
 
   const projector = params.get("projector") === "1";
+  // O'yin-topshiriq (B90): «O'ynash →» havolasi; «Yana o'ynash» URL ni o'zgartirmaydi — id saqlanadi
+  const topshiriq = parseTaskId(params.get("topshiriq"));
   const rawKind = params.get("kind");
   const kind: GameKind | null = isGameKind(rawKind) ? rawKind : null;
   const info = kind ? gameInfo(kind) : null;
@@ -132,6 +144,8 @@ function GamesInner() {
       <div className={projector ? "tt-projector space-y-10" : "space-y-10"}>
         <SectionTitle overline={ui.overline} title={ui.title} subtitle={ui.subtitle} />
         {projector && <Badge tone="zar">{ui.projector}</Badge>}
+        {/* «Kim bu?» kun jumbog'i (B47) — proyektorda emas (javob bitta bolaniki) */}
+        {!projector && <KimBuTeaser />}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.map((g) => (
             <Link
@@ -231,6 +245,7 @@ function GamesInner() {
   return (
     <div className={projector ? "tt-projector space-y-8" : "space-y-8"}>
       {header}
+      {topshiriq !== null && !projector && <AssignmentGoal assignmentId={topshiriq} kind={kind} era={era} />}
       {!round && !now?.error && (
         <p role="status" className="text-sm text-dust">
           {ui.loading}
@@ -303,6 +318,8 @@ function GameView({
       return <TezkorTakror {...props} />;
     case "xaritada":
       return <XaritadaTop {...props} />;
+    case "qachon":
+      return <Qachon {...props} />;
     default:
       return null;
   }

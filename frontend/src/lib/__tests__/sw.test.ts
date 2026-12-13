@@ -44,8 +44,6 @@ describe("sw.js classify", () => {
     expect(classify("/mascots/clay-01.svg")).toBe("cache-first");
     expect(classify("/logo/tirik-tarix-icon-192.png")).toBe("cache-first");
     expect(classify("/portretlar/amir-temur.webp")).toBe("cache-first");
-    expect(classify("/map3d/a.glb")).toBe("cache-first");
-    expect(classify("/avatar3d/a.glb")).toBe("cache-first");
     expect(classify("/film/a.mp4")).toBe("cache-first");
   });
 

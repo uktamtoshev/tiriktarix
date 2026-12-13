@@ -1,21 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { api, Era, Film, Hero } from "@/lib/api";
 import {
   ASSIGNMENT_KIND_LABEL, assignmentCsv, AssignmentGrid, assignmentTitle, AssignmentKind, AssignmentView, ClassPupil,
   closeAssignment, createAssignment, daysLeft, dateInputValue, ddmmyyyy, endOfDayIso, extendAssignment, extendedDue,
-  fetchAssignmentGrid, fetchAssignments, fetchQuestionGrid, GridRow, gridName, inLang, notDoneRows, pupilName,
-  QuestionGrid, reminderText, ruPlural, TeacherApiError,
+  fetchAssignmentGrid, fetchAssignments, fetchKitGames, fetchQuestionGrid, fetchVariantPool, GridRow, gridName, inLang,
+  notDoneRows,
+  pupilName, QuestionGrid, reminderText, ruPlural, TeacherApiError,
 } from "@/lib/teacher";
-import { useLang, useT } from "@/lib/lang";
+import {
+  canBeHonest, defaultGoal, GAME_GOAL_TXT, gameScope, goalPresets, HONEST_TXT, isHonest, MAX_GOAL_POINTS,
+  parseGameScope, poolState, VARIANT_SIZE,
+} from "@/lib/assignments";
+import { GAME_TXT, gameHref, gameInfo, GAMES, type GameKind } from "@/lib/games";
+import { pick, useLang, useT, type Lang } from "@/lib/lang";
 import { buildRows, DEFAULT_THRESHOLDS, PupilScore } from "@/lib/grades";
 import { AdminButton, AdminCard, Cell, Empty, Notice, Pill, Row, Spinner, Table } from "@/components/admin/ui";
 import GradeTable from "@/components/teacher/GradeTable";
 import AnswerGrid from "@/components/teacher/AnswerGrid";
 import GuestResults from "@/components/teacher/GuestResults";
 
-const KINDS: AssignmentKind[] = ["QUIZ_ERA", "QUIZ_HERO", "FILM", "HERO_TALK", "CARDS"];
+const KINDS: AssignmentKind[] = ["QUIZ_ERA", "QUIZ_HERO", "FILM", "HERO_TALK", "CARDS", "GAME"];
 const DEFAULT_DAYS = 7;
 const DEFAULT_MIN_SCORE = 80;
 const FIELD =
@@ -94,6 +101,46 @@ const TXT = {
     closedDone: "Topshiriq yopildi",
     actionFailed: "Bajarib bo'lmadi: ",
     attemptsN: (n: number) => `${n} urinish`,
+    // o'yin-topshiriq (B90)
+    gamePick: "O'yin",
+    gameEra: "Davr",
+    eraPlaceholder: "Davrni tanlang…",
+    allEras: "Barcha davrlar",
+    allOnlyNote: "Barcha davrlar bo'yicha — davr tanlanmaydi",
+    notAvailable: "Bu davr uchun ma'lumot kam — boshqa o'yin yoki davrni tanlang",
+    goal: "Maqsad: jami ball",
+    goalPreset: (r: number, p: number) => `≈${r} raund · ${p}`,
+    goalPresetsLabel: "Tayyor maqsadlar",
+    goalHint:
+      "Har bir to'g'ri javob — 1 ball. Bola istagancha o'ynaydi, ballar qo'shilib boradi — sust o'quvchi ham ko'proq o'ynab bajaradi.",
+    goalHintQachon:
+      "«Qachon?»da har 100 ochko — 1 ball. Bola istagancha o'ynaydi, ballar qo'shilib boradi — sust o'quvchi ham ko'proq o'ynab bajaradi.",
+    badGoal: "Maqsad 1 dan 200 gacha bo'lsin.",
+    gridHeadGame: ["O'quvchi", "Ball", "Raundlar", "Sana"],
+    roundsN: (n: number) => `${n} raund`,
+    gameStarted: (n: number) => `yana ${n} ta bola o'ynashni boshladi`,
+    gameLine: (g: number, label: string) => `Maqsad: ${g} ball · o'yin: ${label}`,
+    previewGame: "O'yinni ko'rish →",
+    gameTitle: (game: string, era: string) => `O'yin · ${game} · ${era}`,
+    allErasLower: "barcha davrlar",
+    // halol nazorat (B91)
+    honestTitle: "Halol nazorat",
+    revealLabel: "Javoblar ochiladi",
+    revealNow: "Darhol",
+    revealAfter: "Muddat tugagach",
+    variantLabel: "Har kimga o'z varianti",
+    no: "Yo'q",
+    yes: "Ha",
+    oneAttempt: "Nazoratda bitta urinish: yuborgach javob o'zgarmaydi",
+    poolOk: (n: number, p: number) => `Har bir o'quvchiga ${n} ta savol — mavzudagi ${p} ta savoldan tanlanadi`,
+    poolSmall: (p: number) =>
+      `Bu mavzuda savollar kam (${p} ta) — variantlar deyarli bir xil bo'ladi. Boshqa mavzu tanlang yoki variantsiz bering.`,
+    poolLoading: "Savollar soni tekshirilmoqda…",
+    honestLine: (reveal: boolean, variant: boolean, n: number, p: number | null) =>
+      [
+        reveal ? "Javoblar muddat tugagach ochiladi" : null,
+        variant ? `${reveal ? "har" : "Har"} kimga ${n} ta savol${p !== null ? ` (${p} tadan)` : ""}` : null,
+      ].filter(Boolean).join(" · "),
   },
   ru: {
     title: "Задания",
@@ -167,6 +214,47 @@ const TXT = {
     closedDone: "Задание закрыто",
     actionFailed: "Не удалось выполнить: ",
     attemptsN: (n: number) => `${n} ${ruPlural(n, "попытка", "попытки", "попыток")}`,
+    gamePick: "Игра",
+    gameEra: "Эпоха",
+    eraPlaceholder: "Выберите эпоху…",
+    allEras: "Все эпохи",
+    allOnlyNote: "По всем эпохам — эпоху выбирать не нужно",
+    notAvailable: "Для этой эпохи мало данных — выберите другую игру или эпоху",
+    goal: "Цель: сумма очков",
+    goalPreset: (r: number, p: number) => `≈${r} ${ruPlural(r, "раунд", "раунда", "раундов")} · ${p}`,
+    goalPresetsLabel: "Готовые цели",
+    goalHint:
+      "Каждый верный ответ — 1 очко. Ученик играет сколько хочет, очки копятся — даже слабый ученик выполнит, просто сыграв больше.",
+    goalHintQachon:
+      "В «Когда?» каждые 100 игровых очков — 1 очко задания. Ученик играет сколько хочет, очки копятся — даже слабый ученик выполнит, просто сыграв больше.",
+    badGoal: "Цель — от 1 до 200 очков.",
+    gridHeadGame: ["Ученик", "Очки", "Раунды", "Дата"],
+    roundsN: (n: number) => `${n} ${ruPlural(n, "раунд", "раунда", "раундов")}`,
+    gameStarted: (n: number) => `ещё ${n} ${ruPlural(n, "ученик начал", "ученика начали", "учеников начали")} играть`,
+    honestTitle: "Честная контрольная",
+    revealLabel: "Ответы открываются",
+    revealNow: "Сразу",
+    revealAfter: "После срока",
+    variantLabel: "Свой вариант каждому",
+    no: "Нет",
+    yes: "Да",
+    oneAttempt: "В контрольной одна попытка: после отправки ответ не меняется",
+    poolOk: (n: number, p: number) =>
+      `Каждому ученику ${n} ${ruPlural(n, "вопрос", "вопроса", "вопросов")} из ${p} ${ruPlural(p, "вопроса", "вопросов", "вопросов")} темы`,
+    poolSmall: (p: number) =>
+      `В этой теме мало вопросов (${p}) — варианты почти совпадут. Выберите другую тему или дайте без вариантов.`,
+    poolLoading: "Проверяем число вопросов…",
+    honestLine: (reveal: boolean, variant: boolean, n: number, p: number | null) =>
+      [
+        reveal ? "Ответы откроются после срока" : null,
+        variant
+          ? `${reveal ? "каждому" : "Каждому"} ${n} ${ruPlural(n, "вопрос", "вопроса", "вопросов")}${p !== null ? ` (из ${p})` : ""}`
+          : null,
+      ].filter(Boolean).join(" · "),
+    gameLine: (g: number, label: string) => `Цель: ${g} ${ruPlural(g, "очко", "очка", "очков")} · игра: ${label}`,
+    previewGame: "Посмотреть игру →",
+    gameTitle: (game: string, era: string) => `Игра · ${game} · ${era}`,
+    allErasLower: "все эпохи",
   },
 };
 
@@ -196,7 +284,39 @@ function topicGroups(kind: AssignmentKind, cat: Catalog, lang: "uz" | "ru", t: {
     case "QUESTIONS":
       // Savollar ro'yxati mavzu tanlanmaydi: u «Eng qiyin savollar» kartasidan yaratiladi (B57)
       return [{ label: null, options: [] as TopicOption[] }];
+    case "GAME":
+      // O'yin-topshiriq (B90): mavzu ro'yxatdan emas, GamePicker'da (o'yin + davr) tanlanadi
+      return [{ label: null, options: [] as TopicOption[] }];
   }
+}
+
+/**
+ * O'yin-topshiriq sarlavhasi — serverdagi ClassroomService.gameLabel bilan bir xil:
+ * «O'yin · Juftlash · Temuriylar davri» / «Игра · Пары · Эпоха Тимуридов».
+ */
+function gameTitle(
+  kind: GameKind,
+  eraCode: string,
+  eras: Era[],
+  lang: Lang,
+  t: { gameTitle: (game: string, era: string) => string; allErasLower: string },
+): string {
+  const [game, era] = gameParts(kind, eraCode, eras, lang, t);
+  return t.gameTitle(game, era);
+}
+
+/** O'yin nomi va davr nomi (davr topilmasa — kodi; «all» — «barcha davrlar»). */
+function gameParts(
+  kind: GameKind,
+  eraCode: string,
+  eras: Era[],
+  lang: Lang,
+  t: { allErasLower: string },
+): [string, string] {
+  const era = eras.find((e) => e.code === eraCode);
+  const eraName = eraCode === "all" ? t.allErasLower : era ? inLang(era.nameRu, era.nameUz, lang) : eraCode;
+  // pick — joriy yozuv (lotin/kirill) bilan, LessonKitCard dagi useT(GAME_TXT) kabi
+  return [pick(GAME_TXT, lang)[kind]?.title ?? kind, eraName];
 }
 
 /** Natija chegarasi bor turlar: sinovlar va film (film testi). */
@@ -219,6 +339,8 @@ export default function Assignments({
 }) {
   const t = useT(TXT);
   const kindLabel = useT(ASSIGNMENT_KIND_LABEL);
+  const goalTxt = useT(GAME_GOAL_TXT);
+  const honestTxt = useT(HONEST_TXT);
   const { lang } = useLang();
 
   const [list, setList] = useState<AssignmentView[] | null>(null);
@@ -286,10 +408,13 @@ export default function Assignments({
                 const left = daysLeft(a.dueAt);
                 const pct = a.total > 0 ? Math.round((a.doneWithThreshold / a.total) * 100) : 0;
                 const low = a.done - a.doneWithThreshold;
+                const game = a.kind === "GAME";
                 return (
                   <li key={a.id} className="rounded-sm border border-steel-2/70 bg-steel/30 p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <Pill tone="info">{kindLabel[a.kind] ?? a.kind}</Pill>
+                      {a.revealAfterDue && <Pill tone="info">{honestTxt.honestPill}</Pill>}
+                      {a.perPupilVariant && <Pill tone="info">{honestTxt.variantPill}</Pill>}
                       {a.closedAt && <Pill>{t.closedPill}</Pill>}
                       <Pill>{a.targets === null ? t.toClass : t.toSome(a.targets)}</Pill>
                     </div>
@@ -297,6 +422,7 @@ export default function Assignments({
                     <p className="mt-0.5 text-[11px] text-dust">
                       {t.due(ddmmyyyy(a.dueAt))} · <span className={left < 0 && !a.closedAt ? "text-[#e8a99f]" : ""}>{t.daysLeft(left)}</span>
                       {a.minScore !== null && ` · ≥ ${a.minScore}%`}
+                      {game && a.goalPoints != null && ` · 🎯 ${goalTxt.goalShort(a.goalPoints)}`}
                       {a.attempts !== null && ` · ${t.attemptsN(a.attempts)}`}
                     </p>
                     <div className="mt-3">
@@ -311,7 +437,7 @@ export default function Assignments({
                         <div className="h-2 rounded-sm bg-feruza/70" style={{ width: `${pct}%` }} />
                       </div>
                       <p className="mt-1 text-xs text-parchment">{t.progress(a.doneWithThreshold, a.total)}</p>
-                      {low > 0 && <p className="text-[11px] text-dust">{t.partial(low)}</p>}
+                      {low > 0 && <p className="text-[11px] text-dust">{game ? t.gameStarted(low) : t.partial(low)}</p>}
                     </div>
                     <div className="mt-3">
                       <AdminButton size="sm" className={TOUCH} onClick={() => { setNotice(null); setOpenId(a.id); }}>{t.open}</AdminButton>
@@ -343,10 +469,19 @@ function Wizard({
   const { lang } = useLang();
 
   const [step, setStep] = useState(0);
+  const prefillGame = parseGameScope(prefill?.scope);
   const [kind, setKind] = useState<AssignmentKind>(() =>
-    prefill?.scope.startsWith("hero:") ? "QUIZ_HERO" : prefill?.scope.startsWith("film:") ? "FILM" : "QUIZ_ERA",
+    prefillGame ? "GAME"
+      : prefill?.scope.startsWith("hero:") ? "QUIZ_HERO" : prefill?.scope.startsWith("film:") ? "FILM" : "QUIZ_ERA",
   );
-  const [scope, setScope] = useState(prefill?.scope ?? "");
+  const [scope, setScope] = useState(prefillGame ? "" : prefill?.scope ?? "");
+  // O'yin-topshiriq (B90): o'yin, davr va maqsad (jami ball)
+  const [gameKind, setGameKind] = useState<GameKind | null>(prefillGame?.kind ?? null);
+  const [gameEra, setGameEra] = useState<string>(prefillGame?.era ?? "");
+  const [goal, setGoal] = useState<string>(prefillGame ? String(defaultGoal(prefillGame.kind)) : "");
+  /** Davr → shu davrda o'ynash mumkin bo'lgan o'yinlar; «error» — so'rov o'tmadi (bloklamaydi). */
+  const [kitGames, setKitGames] = useState<Record<string, string[] | "error">>({});
+  const asked = useRef(new Set<string>());
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [whole, setWhole] = useState(true);
@@ -356,8 +491,16 @@ function Wizard({
     d.setDate(d.getDate() + (prefill?.days ?? DEFAULT_DAYS));
     return dateInputValue(d);
   });
-  const [minScore, setMinScore] = useState<string>(prefill?.scope.startsWith("film:") ? "" : String(DEFAULT_MIN_SCORE));
+  const [minScore, setMinScore] = useState<string>(
+    prefill?.scope.startsWith("film:") || prefillGame ? "" : String(DEFAULT_MIN_SCORE),
+  );
   const [attempts, setAttempts] = useState("");
+  // Halol nazorat (B91): javoblar muddatdan keyin va har kimga o'z varianti (faqat sinovlarda)
+  const [reveal, setReveal] = useState(false);
+  const [variant, setVariant] = useState(false);
+  /** Mavzu → puldagi savollar soni; «error» — so'rov o'tmadi (bloklamaydi, server baribir tekshiradi). */
+  const [pools, setPools] = useState<Record<string, number | "error">>({});
+  const askedPool = useRef(new Set<string>());
   /** null — o'qituvchi sarlavhaga tegmagan: mavzu nomi ko'rinadi va serverga yuborilmaydi (ruscha ham avtomatik). */
   const [titleEdited, setTitleEdited] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -377,13 +520,50 @@ function Wizard({
     };
   }, []);
 
+  // Aniq davr tanlanganda — shu davrda qaysi o'yinlar bor (kesh: qayta tanlash serverga bormaydi)
+  useEffect(() => {
+    if (kind !== "GAME" || gameEra === "" || gameEra === "all" || asked.current.has(gameEra)) return;
+    asked.current.add(gameEra);
+    const era = gameEra;
+    fetchKitGames(era)
+      .then((games) => setKitGames((prev) => ({ ...prev, [era]: Array.isArray(games) ? games : "error" })))
+      .catch(() => setKitGames((prev) => ({ ...prev, [era]: "error" })));
+  }, [kind, gameEra]);
+
+  // «O'z varianti» yoqilganda — mavzu pulining hajmi (kesh: qayta tanlash serverga bormaydi)
+  useEffect(() => {
+    if (!variant || !canBeHonest(kind) || scope === "" || askedPool.current.has(scope)) return;
+    askedPool.current.add(scope);
+    const asking = scope;
+    fetchVariantPool(asking)
+      .then((r) => setPools((prev) => ({ ...prev, [asking]: typeof r?.pool === "number" ? r.pool : "error" })))
+      .catch(() => setPools((prev) => ({ ...prev, [asking]: "error" })));
+  }, [variant, kind, scope]);
+
+  const honestAllowed = canBeHonest(kind);
+  const poolRaw = honestAllowed && scope !== "" ? pools[scope] : undefined;
+  /** null — noma'lum (yuklanmoqda / xato); mavzu almashganda o'zi «tozalanadi». */
+  const pool = typeof poolRaw === "number" ? poolRaw : null;
+  const poolSmall = honestAllowed && variant && poolState(pool) === "small";
+  const sealed = honestAllowed && reveal;
+
+  const isGame = kind === "GAME";
+  const eraGames = gameEra !== "" && gameEra !== "all" ? kitGames[gameEra] : undefined;
+  /** false — davrda o'yin uchun ma'lumot kam; undefined — noma'lum (yuklanmoqda / xato / «all»). */
+  const available: boolean | undefined =
+    gameKind && Array.isArray(eraGames) ? eraGames.includes(gameKind) : undefined;
+  const effectiveScope = isGame ? (gameKind && gameEra ? gameScope(gameKind, gameEra) : "") : scope;
+
   const groups = useMemo(
     () => (catalog ? topicGroups(kind, catalog, lang, t) : []),
     [catalog, kind, lang, t],
   );
   const topicLabel = useMemo(
-    () => groups.flatMap((g) => g.options).find((o) => o.scope === scope)?.label ?? "",
-    [groups, scope],
+    () =>
+      isGame
+        ? gameKind && gameEra ? gameTitle(gameKind, gameEra, catalog?.eras ?? [], lang, t) : ""
+        : groups.flatMap((g) => g.options).find((o) => o.scope === scope)?.label ?? "",
+    [isGame, gameKind, gameEra, catalog, lang, t, groups, scope],
   );
   const title = titleEdited ?? topicLabel;
   const today = dateInputValue(new Date());
@@ -394,6 +574,22 @@ function Wizard({
     setScope("");
     setMinScore(k === "QUIZ_ERA" || k === "QUIZ_HERO" ? String(DEFAULT_MIN_SCORE) : "");
     setTitleEdited(null);
+    if (k === "GAME") {
+      setGameKind(null);
+      setGameEra("");
+      setGoal("");
+      setMinScore("");
+    }
+  };
+
+  const chooseGame = (g: GameKind) => {
+    const info = gameInfo(g);
+    setGameKind(g);
+    setGoal(String(defaultGoal(g)));
+    setTitleEdited(null);
+    // qaysi-davr — faqat «barcha davrlar»; «all» ni qo'llamaydigan o'yinga o'tilsa davr qayta tanlanadi
+    if (info.allOnly) setGameEra("all");
+    else if (gameEra === "all" && !info.allowAll) setGameEra("");
   };
 
   const togglePupil = (id: number) =>
@@ -404,7 +600,10 @@ function Wizard({
       return next;
     });
 
-  const canNext = step === 0 ? scope !== "" : step === 1 ? whole || picked.size > 0 : dayOk;
+  const canNext =
+    step === 0
+      ? isGame ? gameKind !== null && gameEra !== "" && available !== false : scope !== ""
+      : step === 1 ? whole || picked.size > 0 : dayOk && !poolSmall;
 
   const submit = async () => {
     const dueAt = endOfDayIso(day);
@@ -413,7 +612,8 @@ function Wizard({
       return;
     }
     const min = hasScore(kind) && minScore.trim() !== "" ? Number(minScore) : null;
-    const tries = hasScore(kind) && attempts.trim() !== "" ? Number(attempts) : null;
+    // Nazoratda bitta urinish — server o'zi 1 qo'yadi
+    const tries = hasScore(kind) && !sealed && attempts.trim() !== "" ? Number(attempts) : null;
     // Server xabarlari o'zbekcha — chegaralarni mijozda ikki tilda tekshiramiz
     if (min !== null && (!Number.isInteger(min) || min < 1 || min > 100)) {
       setProblem(t.badScore);
@@ -423,17 +623,24 @@ function Wizard({
       setProblem(t.badTries);
       return;
     }
+    const goalPoints = isGame ? Number(goal) : null;
+    if (goalPoints !== null && (goal.trim() === "" || !Number.isInteger(goalPoints) || goalPoints < 1 || goalPoints > MAX_GOAL_POINTS)) {
+      setProblem(t.badGoal);
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
       await createAssignment(classroomId, {
         kind,
-        scope,
+        scope: effectiveScope,
         titleUz: titleEdited !== null && titleEdited.trim() !== "" ? titleEdited.trim() : undefined,
         dueAt,
-        minScore: min,
-        attempts: tries,
+        minScore: isGame ? null : min,
+        attempts: isGame ? null : tries,
         profileIds: whole ? undefined : [...picked],
+        ...(isGame ? { goalPoints } : {}),
+        ...(honestAllowed ? { revealAfterDue: reveal, perPupilVariant: variant } : {}),
       });
       onCreated();
     } catch (e) {
@@ -464,7 +671,7 @@ function Wizard({
         <div className="space-y-5">
           <fieldset>
             <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.kindHint}</legend>
-            <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {KINDS.map((k) => (
                 <button
                   key={k}
@@ -480,6 +687,20 @@ function Wizard({
               ))}
             </div>
           </fieldset>
+          {isGame ? (
+            <GamePicker
+              catalog={catalog}
+              catalogError={catalogError}
+              gameKind={gameKind}
+              gameEra={gameEra}
+              available={available}
+              onGame={chooseGame}
+              onEra={(e) => {
+                setGameEra(e);
+                setTitleEdited(null);
+              }}
+            />
+          ) : (
           <div>
             <label htmlFor="asg-topic" className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.topic}</label>
             {catalogError ? (
@@ -501,6 +722,7 @@ function Wizard({
               </select>
             )}
           </div>
+          )}
         </div>
       )}
 
@@ -571,7 +793,85 @@ function Wizard({
               <p className="mt-1 text-[11px] text-dust">{t.minScoreHint}</p>
             </div>
           )}
-          {hasScore(kind) && (
+          {isGame && gameKind && (
+            <div className="sm:col-span-2">
+              <label htmlFor="asg-goal" className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.goal}</label>
+              <input
+                id="asg-goal"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_GOAL_POINTS}
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                aria-describedby="asg-goal-hint"
+                className={`${FIELD} sm:max-w-[12rem]`}
+              />
+              <div role="group" aria-label={t.goalPresetsLabel} className="mt-2 flex flex-wrap gap-2">
+                {goalPresets(gameKind).map((p) => (
+                  <button
+                    key={p.points}
+                    type="button"
+                    aria-pressed={goal === String(p.points)}
+                    onClick={() => setGoal(String(p.points))}
+                    className={`${TOUCH} rounded-sm border px-3 text-sm font-semibold transition ${
+                      goal === String(p.points)
+                        ? "border-zar-bright/70 bg-zar/20 text-zar-bright"
+                        : "border-steel-2 bg-steel/40 text-parchment hover:border-zar/50"
+                    }`}
+                  >
+                    {t.goalPreset(p.rounds, p.points)}
+                  </button>
+                ))}
+              </div>
+              <p id="asg-goal-hint" className="mt-2 text-[11px] text-dust">
+                {gameKind === "qachon" ? t.goalHintQachon : t.goalHint}
+              </p>
+            </div>
+          )}
+          {honestAllowed && (
+            <fieldset className="sm:col-span-2 rounded-sm border border-zar/25 bg-steel/30 p-3">
+              <legend className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-zar-bright">🔒 {t.honestTitle}</legend>
+              <div className="flex flex-col gap-3">
+                {([
+                  ["asg-reveal", t.revealLabel, reveal, setReveal, t.revealNow, t.revealAfter],
+                  ["asg-variant", t.variantLabel, variant, setVariant, t.no, t.yes],
+                ] as [string, string, boolean, (v: boolean) => void, string, string][]).map(([key, label, value, set, off, on]) => (
+                  <div key={key} className="flex flex-col gap-1.5">
+                    <span id={`${key}-label`} className="text-xs text-parchment">{label}</span>
+                    <div role="group" aria-labelledby={`${key}-label`} className="inline-flex w-fit overflow-hidden rounded-sm border border-zar/30">
+                      {([[false, off], [true, on]] as [boolean, string][]).map(([v, text]) => (
+                        <button
+                          key={text}
+                          type="button"
+                          aria-pressed={value === v}
+                          onClick={() => set(v)}
+                          className={`${TOUCH} px-4 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+                            value === v ? "bg-zar/20 text-zar-bright" : "text-dust hover:text-marble"
+                          }`}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {variant && scope !== "" && (
+                  poolSmall && pool !== null ? (
+                    <Notice>{t.poolSmall(pool)}</Notice>
+                  ) : pool !== null ? (
+                    <p role="status" className="text-[11px] text-dust">{t.poolOk(Math.min(VARIANT_SIZE, pool), pool)}</p>
+                  ) : poolRaw === undefined ? (
+                    <p role="status" className="text-[11px] text-dust">{t.poolLoading}</p>
+                  ) : null
+                )}
+              </div>
+            </fieldset>
+          )}
+          {sealed && (
+            <p className="text-[11px] text-dust sm:col-span-2" data-testid="one-attempt">{t.oneAttempt}</p>
+          )}
+          {hasScore(kind) && !sealed && (
             <div>
               <label htmlFor="asg-tries" className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.attempts}</label>
               <input
@@ -615,6 +915,78 @@ function Wizard({
   );
 }
 
+// ============================ O'yin tanlash (B90) ============================
+
+/**
+ * O'yin-topshiriq: o'yin (zal /oyinlar dagi kabi emoji bilan) va davr. «Qaysi davr?» —
+ * faqat barcha davrlar (davr tanlanmaydi); «Tezkor takror» — «Barcha davrlar» ham mumkin.
+ * Tanlangan davrda o'yin uchun ma'lumot kam bo'lsa — ogohlantirish (mastyor «Keyingi» ni bloklaydi).
+ */
+function GamePicker({
+  catalog, catalogError, gameKind, gameEra, available, onGame, onEra,
+}: {
+  catalog: Catalog | null;
+  catalogError: boolean;
+  gameKind: GameKind | null;
+  gameEra: string;
+  available: boolean | undefined;
+  onGame: (g: GameKind) => void;
+  onEra: (era: string) => void;
+}) {
+  const t = useT(TXT);
+  const games = useT(GAME_TXT);
+  const { lang } = useLang();
+  const info = gameKind ? gameInfo(gameKind) : null;
+  return (
+    <div className="space-y-4">
+      <fieldset>
+        <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.gamePick}</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {GAMES.map((g) => (
+            <button
+              key={g.kind}
+              type="button"
+              aria-pressed={gameKind === g.kind}
+              onClick={() => onGame(g.kind)}
+              className={`${TOUCH} flex items-center gap-2 rounded-sm border px-3 py-2 text-left text-sm font-semibold transition ${
+                gameKind === g.kind
+                  ? "border-zar-bright/70 bg-zar/20 text-zar-bright"
+                  : "border-steel-2 bg-steel/40 text-parchment hover:border-zar/50"
+              }`}
+            >
+              <span aria-hidden="true">{g.emoji}</span>
+              <span className="min-w-0">{games[g.kind].title}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {info && (
+        info.allOnly ? (
+          <p className="text-sm text-parchment">{t.allOnlyNote}</p>
+        ) : (
+          <div>
+            <label htmlFor="asg-game-era" className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">{t.gameEra}</label>
+            {catalogError ? (
+              <Notice>{t.topicFailed}</Notice>
+            ) : !catalog ? (
+              <Spinner label={t.topicLoading} />
+            ) : (
+              <select id="asg-game-era" value={gameEra} onChange={(e) => onEra(e.target.value)} className={FIELD}>
+                <option value="">{t.eraPlaceholder}</option>
+                {info.allowAll && <option value="all">{t.allEras}</option>}
+                {catalog.eras.map((e) => (
+                  <option key={e.code} value={e.code}>{inLang(e.nameRu, e.nameUz, lang)}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )
+      )}
+      {available === false && <Notice>{t.notAvailable}</Notice>}
+    </div>
+  );
+}
+
 // ============================ Tafsilot: jadval ============================
 
 /** Jadval tartibi: avval bajarmaganlar, so'ng past natija, so'ng bajarganlar; ichida ism bo'yicha. */
@@ -640,6 +1012,9 @@ function Detail({
   const [newDay, setNewDay] = useState("");
   const [busy, setBusy] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const goalTxt = useT(GAME_GOAL_TXT);
+  /** O'yin-topshiriq qatoridagi davr nomi uchun (faqat GAME da yuklanadi). */
+  const [eras, setEras] = useState<Era[]>([]);
 
   const load = useCallback(() => {
     fetchAssignmentGrid(id)
@@ -724,6 +1099,24 @@ function Detail({
 
   const a = grid?.assignment;
   const today = dateInputValue(new Date());
+  const game = a?.kind === "GAME" ? parseGameScope(a.scope) : null;
+  const gameEraCode = game?.era ?? null;
+
+  useEffect(() => {
+    if (!gameEraCode || gameEraCode === "all") return;
+    let live = true;
+    api<Era[]>("/api/eras")
+      .then((r) => {
+        if (live && Array.isArray(r)) setEras(r);
+      })
+      .catch(() => {
+        // Davr nomi bo'lmasa — kodi ko'rinadi
+      });
+    return () => {
+      live = false;
+    };
+  }, [gameEraCode]);
+  const goalPoints = a?.goalPoints ?? 0;
 
   return (
     <div className="space-y-6">
@@ -747,15 +1140,39 @@ function Detail({
             }
           >
             <p className="mb-3 text-xs text-parchment">{t.progress(a.doneWithThreshold, a.total)}</p>
+            {isHonest(a) && (
+              <p className="mb-3 text-xs text-parchment" data-testid="honest-line">
+                🔒 {t.honestLine(!!a.revealAfterDue, !!a.perPupilVariant, Math.min(VARIANT_SIZE, a.variantPool ?? VARIANT_SIZE), a.variantPool ?? null)}
+              </p>
+            )}
+            {game && (
+              <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-parchment">
+                <span>🎯 {t.gameLine(goalPoints, gameParts(game.kind, game.era, eras, lang, t).join(" · "))}</span>
+                <Link
+                  href={gameHref(game.kind, game.era, { projector: true })}
+                  className={`${TOUCH} inline-flex items-center font-semibold text-zar-bright underline-offset-4 hover:underline`}
+                >
+                  {t.previewGame}
+                </Link>
+              </p>
+            )}
             {rows.length === 0 ? (
               <Empty>{t.noPupils}</Empty>
             ) : (
-              <Table head={t.gridHead}>
+              <Table head={game ? t.gridHeadGame : t.gridHead}>
                 {rows.map((r) => (
                   <Row key={r.profileId}>
                     <Cell className="font-semibold text-marble">{gridName(r)}</Cell>
                     <Cell>
-                      {r.status === "DONE_THRESHOLD" ? (
+                      {game ? (
+                        r.status === "DONE_THRESHOLD" ? (
+                          <Pill tone="ok">✓ {goalTxt.points(r.points ?? 0, goalPoints)}</Pill>
+                        ) : r.status === "DONE" ? (
+                          <Pill>{goalTxt.points(r.points ?? 0, goalPoints)}</Pill>
+                        ) : (
+                          <Pill tone="warn">{t.notStarted}</Pill>
+                        )
+                      ) : r.status === "DONE_THRESHOLD" ? (
                         <Pill tone="ok">{t.doneOk(r.bestScorePct)}</Pill>
                       ) : r.status === "DONE" ? (
                         <Pill>{t.doneLow(r.bestScorePct)}</Pill>
@@ -764,7 +1181,7 @@ function Detail({
                       )}
                       {r.late && <span className="ml-2"><Pill tone="warn">{t.late}</Pill></span>}
                     </Cell>
-                    <Cell className="text-dust">{r.attempts > 0 ? t.attemptsN(r.attempts) : "—"}</Cell>
+                    <Cell className="text-dust">{r.attempts > 0 ? (game ? t.roundsN(r.attempts) : t.attemptsN(r.attempts)) : "—"}</Cell>
                     <Cell className="text-[11px] text-dust">{ddmmyyyy(r.completedAt) || "—"}</Cell>
                   </Row>
                 ))}
@@ -775,8 +1192,9 @@ function Detail({
           {/* Kirishsiz havola (B77): kod, nusxalash va havola orqali yechgan mehmonlar */}
           <GuestResults assignment={a} pupils={pupils} onAttached={load} />
 
-          {/* Suhbat va kartalar topshirig'ida foiz yo'q: jurnal jadvali bo'sh baholar bilan chiqmasin */}
-          {rows.length > 0 && a.kind !== "HERO_TALK" && a.kind !== "CARDS" && (
+          {/* Suhbat va kartalar topshirig'ida foiz yo'q: jurnal jadvali bo'sh baholar bilan chiqmasin.
+              O'yinda foiz — maqsadga yaqinlik, baho emas (B90) */}
+          {rows.length > 0 && a.kind !== "HERO_TALK" && a.kind !== "CARDS" && a.kind !== "GAME" && (
             <GradeTable key={id} rows={journalRows} transferKey={`assignment:${id}`} title={assignmentTitle(a, lang)} />
           )}
 

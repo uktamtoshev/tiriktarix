@@ -24,9 +24,8 @@ import uz.tiriktarix.avatar.ArchetypeRepository;
  * Qahramon tiplari (V107) — FAQAT TAHRIRLASH.
  *
  * <p>NEGA QO'SHISH VA O'CHIRISH YO'Q. Har bir tipning qo'lda chizilgan tasviri
- * bor ({@code Character.tsx}, {@code WarriorFigure.tsx}, {@code /avatar3d/}
- * papkasidagi renderlar) va u frontend kodida yashaydi. Bazaga chizmasi yo'q
- * yangi tip qo'shilsa, bola bo'sh figurani ko'rardi; mavjud tip o'chirilsa —
+ * bor ({@code Character.tsx}, {@code WarriorFigure.tsx}) va u frontend kodida
+ * yashaydi. Bazaga chizmasi yo'q yangi tip qo'shilsa, bola bo'sh figurani ko'rardi; mavjud tip o'chirilsa —
  * uni tanlagan bolalarning profili buzilardi. Shuning uchun paneldan faqat
  * MATNNI o'zgartirish mumkin, ro'yxatning o'zi esa chizma bilan birga
  * dasturchi tomonidan qo'shiladi.

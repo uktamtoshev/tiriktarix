@@ -23,8 +23,6 @@ const TXT = {
     title: "Лента времени",
     subtitle:
       "От пещеры Селунгур до независимости — важные события в хронологическом порядке. Выбери эпоху, чтобы увидеть только её время.",
-    subtitleRU:
-      "От призвания Рюрика до наших дней — важные события в хронологическом порядке. Выбери эпоху, чтобы увидеть только её время.",
     all: "Все",
     empty: "Для этой эпохи событий не найдено.",
     searchPlaceholder: "Название, место или год…",
@@ -38,8 +36,6 @@ const TXT = {
     title: "Vaqt lentasi",
     subtitle:
       "Selungur g'oridan mustaqillikkacha — muhim voqealar xronologik tartibda. Davrni tanlab, faqat o'sha zamonni ko'r.",
-    subtitleRU:
-      "Ryurikning chorlanishidan bugungi kungacha — muhim voqealar xronologik tartibda. Davrni tanlab, faqat o'sha zamonni ko'r.",
     all: "Barchasi",
     empty: "Bu davr uchun voqealar topilmadi.",
     searchPlaceholder: "Voqea nomi, joy yoki yil…",
@@ -53,8 +49,6 @@ const TXT = {
     title: "Стрічка часу",
     subtitle:
       "Від печери Селунгур до незалежності — важливі події у хронологічному порядку. Обери епоху, щоб побачити лише її час.",
-    subtitleRU:
-      "Від покликання Рюрика до наших днів — важливі події у хронологічному порядку. Обери епоху, щоб побачити лише її час.",
     all: "Усі",
     empty: "Для цієї епохи подій не знайдено.",
     searchPlaceholder: "Назва, місце або рік…",
@@ -179,10 +173,6 @@ export default function EventsPage() {
 
   return (
     <div className="space-y-12">
-      {/*
-        Tavsif mamlakatga bog'liq: «Selungur g'oridan» — o'zbek tarixi haqida,
-        rus tarixida u yolg'on bo'lib qoladi.
-      */}
       <SectionTitle
         overline={t.overline}
         title={t.title}

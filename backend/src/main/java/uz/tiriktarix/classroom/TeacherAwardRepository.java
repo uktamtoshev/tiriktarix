@@ -34,6 +34,9 @@ public interface TeacherAwardRepository extends JpaRepository<TeacherAward, Long
     /** Sinfning so'nggi maqtovlari, yangisi birinchi. */
     List<TeacherAward> findByClassroomIdAndCreatedAtAfterOrderByCreatedAtDesc(Long classroomId, OffsetDateTime after);
 
+    /** Ota-ona kartasi (B50): oynadagi maqtovlar, yangisi birinchi. */
+    List<TeacherAward> findByProfileIdAndCreatedAtAfterOrderByCreatedAtDesc(Long profileId, OffsetDateTime after);
+
     /** Boladan boshqa birovning xatiga tegib bo'lmaydi: id va profil birga tekshiriladi. */
     Optional<TeacherAward> findByIdAndProfileId(Long id, Long profileId);
 }

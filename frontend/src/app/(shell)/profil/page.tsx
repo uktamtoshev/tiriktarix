@@ -9,8 +9,12 @@ import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
 import AwardLetter from "@/components/AwardLetter";
 import ClassroomJoin from "@/components/ClassroomJoin";
+import { useMyClass } from "@/lib/catalog";
 import TeacherAccountGate from "@/components/TeacherAccountGate";
 import DailyQuests from "@/components/DailyQuests";
+import AlbumCounter from "@/components/album/AlbumCounter";
+import PairStreakCard from "@/components/PairStreak";
+import ParentLinkCard from "@/components/ParentLinkCard";
 import NextSteps from "@/components/NextSteps";
 import StreakWeek from "@/components/StreakWeek";
 import MascotImage from "@/components/mascots/MascotImage";
@@ -245,6 +249,8 @@ function PupilProfile() {
   const [role, setRole] = useState<Role>("USER");
   /* O'qituvchi xatlari (B30): null — kirmagan yoki yuklanmadi, bo'lim ko'rsatilmaydi */
   const [awards, setAwards] = useState<TeacherAwardView[] | null>(null);
+  /* Sinfga bog'liq bo'limlar faqat sinfdagi bolaga (lib/catalog.tsx: useMyClass) */
+  const { inClass } = useMyClass();
 
   /** Yutuqlar statistikasi: birinchi yuklash ham, «Qayta urinish» ham shu. */
   const load = useCallback(() => {
@@ -419,6 +425,15 @@ function PupilProfile() {
 
       {/* ===================== Bugun: kunlik topshiriqlar ===================== */}
       <DailyQuests compact />
+
+      {/* ===================== Ajdodlar albomi (B48) ===================== */}
+      <AlbumCounter />
+
+      {/* Juft seriya (B89) */}
+      <PairStreakCard variant="profile" />
+
+      {/* Ota-onamga ko'rsat (B50) */}
+      <ParentLinkCard />
 
       {/* ===================== Qahramon sahnasi ===================== */}
       {avatar ? (
@@ -596,7 +611,8 @@ function PupilProfile() {
       <ClassroomJoin />
 
       {/* ===================== Ustoz maqtovlari (B30) ===================== */}
-      {awards !== null && (
+      {/* Sinfsiz (oddiy) hisobga bo'sh bo'lim ko'rsatilmaydi; ilgari olingan xatlar esa qoladi */}
+      {awards !== null && (awards.length > 0 || inClass) && (
         <section id="maqtovlar" className="scroll-mt-24" aria-labelledby="maqtovlar-title">
           <h2 id="maqtovlar-title" className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-[0.24em] text-zar/85">
             <span aria-hidden>💌</span>

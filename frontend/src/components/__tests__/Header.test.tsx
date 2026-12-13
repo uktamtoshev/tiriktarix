@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import type { Profile, Role, TodoBoard, TodoItem } from "@/lib/api";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { MyClass, Profile, Role, TodoBoard, TodoItem } from "@/lib/api";
+import { invalidate } from "@/lib/cache";
 import Header from "../Header";
 
 /**
@@ -13,6 +14,9 @@ const getRole = vi.fn<() => Role>();
 const profileOverride = vi.fn<() => Partial<Profile>>(() => ({}));
 /** GET /api/classroom/todo javobi. */
 const todoBoard = vi.fn<() => TodoBoard>();
+/** GET /api/classroom/mine javobi: null — bola sinfda emas (oddiy, maktabsiz hisob). */
+const myClass = vi.fn<() => MyClass | null>();
+const IN_CLASS: MyClass = { id: 9, code: "RC27ZW", nameUz: "5-a", schoolUz: null };
 
 const EMPTY_BOARD: TodoBoard = {
   assigned: [],
@@ -45,7 +49,12 @@ vi.mock("@/lib/api", () => ({
       streakAtRisk: false,
       ...profileOverride(),
     }),
-  authApi: () => Promise.resolve({ gender: "MALE", archetype: "oddiy-yigit", equipped: {}, items: [], mascot: null }),
+  authApi: (path: string) =>
+    Promise.resolve(
+      path === "/api/classroom/mine"
+        ? myClass()
+        : { gender: "MALE", archetype: "oddiy-yigit", equipped: {}, items: [], mascot: null },
+    ),
   // «Vazifalar» belgisi (B28): sinov qaytaradigan javobni almashtiradi
   fetchTodo: () => Promise.resolve(todoBoard()),
   getToken: () => "t",
@@ -62,6 +71,10 @@ beforeEach(() => {
   profileOverride.mockReturnValue({});
   todoBoard.mockReset();
   todoBoard.mockReturnValue(EMPTY_BOARD);
+  myClass.mockReset();
+  myClass.mockReturnValue(IN_CLASS);
+  // Sinf umumiy keshda turadi — sinovlar bir-biriga ta'sir qilmasin
+  invalidate("sinf:");
   sessionStorage.clear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
 });
@@ -201,5 +214,34 @@ describe("Header — «Vazifalar» belgisi (B28)", () => {
     await screen.findByRole("link", { name: "O'qituvchi paneli" });
     expect(screen.queryByTestId("todo-link")).not.toBeInTheDocument();
     expect(todoBoard).not.toHaveBeenCalled();
+  });
+});
+
+describe("Header — sinfga bog'liq bo'limlar faqat sinfdagi bolaga", () => {
+  it("sinfsiz (oddiy) hisobda «Vazifalar» va «Mening sinfim» yo'q, belgi uchun so'rov ketmaydi", async () => {
+    getRole.mockReturnValue("USER");
+    myClass.mockReturnValue(null);
+    todoBoard.mockReturnValue({ ...EMPTY_BOARD, streak: { days: 3, activeToday: false, atRisk: true } });
+    render(<Header />);
+
+    await screen.findByText("120 XP");
+    await waitFor(() => expect(myClass).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("todo-link")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("menu-dot")).not.toBeInTheDocument();
+    expect(todoBoard).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /menyu/i }));
+    expect(screen.queryByRole("link", { name: "Mening sinfim" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Vazifalar/ })).not.toBeInTheDocument();
+  });
+
+  it("sinfdagi bolada menyuda «Mening sinfim» va «Vazifalar» bor", async () => {
+    getRole.mockReturnValue("USER");
+    render(<Header />);
+
+    await screen.findByTestId("todo-link");
+    fireEvent.click(screen.getByRole("button", { name: /menyu/i }));
+    expect(screen.getByRole("link", { name: "Mening sinfim" })).toHaveAttribute("href", "/sinfim");
   });
 });

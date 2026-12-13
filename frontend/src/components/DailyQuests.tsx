@@ -26,6 +26,7 @@ import {
 } from "@/lib/api";
 import { countryQuery, useCountry } from "@/lib/country";
 import { formatDue, nextTeacherTask } from "@/lib/todo";
+import { PairStreakLine } from "@/components/PairStreak";
 
 /**
  * «Bugun» bloki — kunning uchta topshirig'i va sandiq (bosh sahifa va profil).
@@ -373,6 +374,9 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
             </ButtonLink>
           </div>
         )}
+
+        {/* Juft seriya (B89): faqat faol juftlikda; sandiq shartiga kirmaydi */}
+        <PairStreakLine />
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-zar/15 pt-5">
           {daily.chestOpened ? (

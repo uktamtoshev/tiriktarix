@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MyAssignment } from "@/lib/api";
-import { selectAssignments } from "@/lib/assignments";
+import {
+  ASSIGNMENT_KIND_LABEL, defaultGoal, GAME_GOAL_TXT, GAME_ROUND_POINTS, gameScope, goalPct, goalPresets,
+  MAX_GOAL_POINTS, parseGameScope, selectAssignments,
+} from "@/lib/assignments";
 import {
   assignmentCsv, AssignmentGrid, AssignmentView, ddmmyyyy, daysLeft, dateInputValue, endOfDayIso, extendedDue, gridName,
   notDoneRows, reminderText,
@@ -154,5 +157,91 @@ describe("selectAssignments", () => {
       mk(4, { dueAt: day(2) }),
     ], 3, now);
     expect(list.map((a) => a.id)).toEqual([4, 3, 1]);
+  });
+});
+
+describe("O'yin-topshiriq (B90)", () => {
+  it("ASSIGNMENT_KIND_LABEL — GAME ikki tilda", () => {
+    expect(ASSIGNMENT_KIND_LABEL.uz.GAME).toBe("O'yin");
+    expect(ASSIGNMENT_KIND_LABEL.ru.GAME).toBe("Игра");
+  });
+
+  it("gameScope: qaysi-davr doim «all»", () => {
+    expect(gameScope("qaysi-davr", "temuriylar")).toBe("game:qaysi-davr:all");
+    expect(gameScope("juftlash", "temuriylar")).toBe("game:juftlash:temuriylar");
+    expect(gameScope("tezkor", "all")).toBe("game:tezkor:all");
+  });
+
+  it("parseGameScope: to'g'ri, noto'g'ri va noma'lum o'yin", () => {
+    expect(parseGameScope("game:juftlash:temuriylar")).toEqual({ kind: "juftlash", era: "temuriylar" });
+    expect(parseGameScope("game:qaysi-davr:all")).toEqual({ kind: "qaysi-davr", era: "all" });
+    expect(parseGameScope("game:nope:temuriylar")).toBeNull();
+    expect(parseGameScope("game:juftlash")).toBeNull();
+    expect(parseGameScope("era:temuriylar")).toBeNull();
+    expect(parseGameScope("game:juftlash:a b")).toBeNull();
+    expect(parseGameScope(null)).toBeNull();
+    expect(parseGameScope("game:toString:x")).toBeNull();
+  });
+
+  it("presetlar, standart maqsad va server bilan bir xil raund ballari", () => {
+    expect(goalPresets("juftlash").map((p) => p.points)).toEqual([12, 18, 30]);
+    expect(goalPresets("tezkor").map((p) => p.points)).toEqual([20, 30, 50]);
+    expect(goalPresets("juftlash").map((p) => p.rounds)).toEqual([2, 3, 5]);
+    expect(defaultGoal("qaysi-davr")).toBe(24);
+    expect(defaultGoal("juftlash")).toBe(18);
+    expect(GAME_ROUND_POINTS).toEqual({ juftlash: 6, tartibla: 5, "qaysi-davr": 8, tezkor: 10, xaritada: 5, qachon: 5 });
+    expect(MAX_GOAL_POINTS).toBe(200);
+  });
+
+  it("goalPct: 0..100", () => {
+    expect(goalPct(15, 20)).toBe(75);
+    expect(goalPct(25, 20)).toBe(100);
+    expect(goalPct(5, 0)).toBe(0);
+    expect(goalPct(null, 20)).toBe(0);
+    expect(goalPct(5, null)).toBe(0);
+  });
+
+  it("GAME_GOAL_TXT: kalitlar bir xil, ruscha ko'plik", () => {
+    expect(Object.keys(GAME_GOAL_TXT.ru).sort()).toEqual(Object.keys(GAME_GOAL_TXT.uz).sort());
+    expect(GAME_GOAL_TXT.uz.points(12, 20)).toBe("12 / 20 ball");
+    expect(GAME_GOAL_TXT.ru.points(0, 1)).toBe("0 / 1 очко");
+    expect(GAME_GOAL_TXT.ru.points(1, 2)).toBe("1 / 2 очка");
+    expect(GAME_GOAL_TXT.ru.points(12, 20)).toBe("12 / 20 очков");
+    expect(GAME_GOAL_TXT.uz.goalShort(18)).toBe("maqsad 18 ball");
+    expect(GAME_GOAL_TXT.ru.goalShort(21)).toBe("цель 21 очко");
+  });
+});
+
+describe("Halol nazorat (B91)", () => {
+  it("canBeHonest: faqat davr va ajdod testlari", async () => {
+    const { canBeHonest } = await import("@/lib/assignments");
+    expect(canBeHonest("QUIZ_ERA")).toBe(true);
+    expect(canBeHonest("QUIZ_HERO")).toBe(true);
+    for (const k of ["FILM", "CARDS", "HERO_TALK", "QUESTIONS", "GAME"] as const) expect(canBeHonest(k)).toBe(false);
+  });
+
+  it("isHonest: istalgan bayroq yetadi", async () => {
+    const { isHonest } = await import("@/lib/assignments");
+    expect(isHonest({})).toBe(false);
+    expect(isHonest({ revealAfterDue: false, perPupilVariant: false })).toBe(false);
+    expect(isHonest({ revealAfterDue: true })).toBe(true);
+    expect(isHonest({ perPupilVariant: true })).toBe(true);
+  });
+
+  it("poolState: null — noma'lum, 14 — kam, 15 — yetarli", async () => {
+    const { poolState, MIN_VARIANT_POOL, VARIANT_SIZE } = await import("@/lib/assignments");
+    expect(MIN_VARIANT_POOL).toBe(15);
+    expect(VARIANT_SIZE).toBe(10);
+    expect(poolState(null)).toBe("unknown");
+    expect(poolState(undefined)).toBe("unknown");
+    expect(poolState(14)).toBe("small");
+    expect(poolState(15)).toBe("ok");
+  });
+
+  it("HONEST_TXT: uz va ru kalitlari bir xil", async () => {
+    const { HONEST_TXT } = await import("@/lib/assignments");
+    expect(Object.keys(HONEST_TXT.ru).sort()).toEqual(Object.keys(HONEST_TXT.uz).sort());
+    expect(HONEST_TXT.uz.sealedBadge("12.12, 18:00")).toBe("🔒 Yuborildi · natija 12.12, 18:00");
+    expect(HONEST_TXT.ru.seeAnswers).toBe("Посмотреть ответы →");
   });
 });

@@ -29,6 +29,14 @@ public class Notification {
     public static final String SHIELD = "SHIELD";
     public static final String TEACHER_NEW_PUPIL = "TEACHER_NEW_PUPIL";
     public static final String TEACHER_OVERDUE = "TEACHER_OVERDUE";
+    /** Halol nazorat (B91): javoblar ochildi. */
+    public static final String ASSIGNMENT_REVEALED = "ASSIGNMENT_REVEALED";
+    /** Juft seriya (B89): taklif. */
+    public static final String PAIR_INVITE = "PAIR_INVITE";
+    /** Juft seriya: taklif qabul qilindi. */
+    public static final String PAIR_ACCEPTED = "PAIR_ACCEPTED";
+    /** Juft seriya: «Turtki». */
+    public static final String PAIR_NUDGE = "PAIR_NUDGE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

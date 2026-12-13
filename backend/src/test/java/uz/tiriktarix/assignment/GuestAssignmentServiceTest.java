@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.security.SecureRandom;
@@ -189,6 +190,46 @@ class GuestAssignmentServiceTest {
         talk.setGuestCode("H3RN");
         when(assignments.findByGuestCode("H3RN")).thenReturn(Optional.of(talk));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> service.open("H3RN", null)).getStatusCode());
+    }
+
+    /** O'yin-topshiriq (B90) havola orqali yechilmaydi — ochish ham, topshirish ham 400. */
+    @Test
+    void gameAssignmentIsNotGuestSolvable() {
+        ClassroomAssignment game = new ClassroomAssignment(CLASS_ID, 100L, Kind.GAME, "game:juftlash:temuriylar",
+                "O'yin", null, due, null, null, 20, 20);
+        game.setGuestCode("G4ME");
+        when(assignments.findByGuestCode("G4ME")).thenReturn(Optional.of(game));
+
+        ResponseStatusException opened = status(() -> service.open("G4ME", null));
+        assertEquals(HttpStatus.BAD_REQUEST, opened.getStatusCode());
+        assertEquals("Bu topshiriq havola orqali yechilmaydi", opened.getReason());
+
+        ResponseStatusException sent = status(() -> service.submit("G4ME", request("Sanjar", CLIENT, answers), null));
+        assertEquals(HttpStatus.BAD_REQUEST, sent.getStatusCode());
+        assertEquals("Bu topshiriq havola orqali yechilmaydi", sent.getReason());
+        verifyNoInteractions(quizService);
+    }
+
+    /** Halol nazorat (B91) havola orqali yechilmaydi: mehmonda variant uchun profil yo'q. */
+    @Test
+    void honestAssignmentIsNotGuestSolvable() {
+        for (boolean reveal : new boolean[] {true, false}) {
+            ClassroomAssignment quiz = new ClassroomAssignment(CLASS_ID, 100L, Kind.QUIZ_ERA, "era:temuriylar",
+                    "Nazorat", null, due, 80, 1, 20);
+            quiz.setRevealAfterDue(reveal);
+            quiz.setPerPupilVariant(!reveal);
+            quiz.setGuestCode("H4NS");
+            when(assignments.findByGuestCode("H4NS")).thenReturn(Optional.of(quiz));
+
+            ResponseStatusException opened = status(() -> service.open("H4NS", null));
+            assertEquals(HttpStatus.BAD_REQUEST, opened.getStatusCode());
+            assertEquals("Bu topshiriq havola orqali yechilmaydi", opened.getReason());
+
+            ResponseStatusException sent = status(() -> service.submit("H4NS", request("Sanjar", CLIENT, answers), null));
+            assertEquals(HttpStatus.BAD_REQUEST, sent.getStatusCode());
+            assertEquals("Bu topshiriq havola orqali yechilmaydi", sent.getReason());
+        }
+        verifyNoInteractions(quizService);
     }
 
     @Test

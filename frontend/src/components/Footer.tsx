@@ -5,6 +5,7 @@ import Logo from "@/components/ui/Logo";
 import { Divider } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
 import { LiteSetting, useLite, useLiteSetting } from "@/lib/lite";
+import { useMyClass } from "@/lib/catalog";
 
 /** Ustunlar tuzilishi — yozuvlarsiz: ular TXT dan tilga qarab olinadi. */
 const COLUMNS: { key: "gates" | "knowledge"; hrefs: string[] }[] = [
@@ -87,6 +88,7 @@ export default function Footer() {
   const { setting, setSetting } = useLiteSetting();
   const lite = useLite();
   const LITE_OPTIONS: LiteSetting[] = ["auto", "on", "off"];
+  const { inClass } = useMyClass();
 
   return (
     <footer className="tt-girih tt-grain relative mt-24 border-t border-zar/25 bg-[linear-gradient(180deg,#0a0d13,#05070b)]">
@@ -109,7 +111,8 @@ export default function Footer() {
                 {t.columns[col.key]}
               </p>
               <ul className="mt-4 space-y-2.5">
-                {col.hrefs.map((href) => (
+                {/* «Mening sinfim» — faqat sinfdagi bolaga (maktabsiz hisobga kerak emas) */}
+                {col.hrefs.filter((href) => href !== "/sinfim" || inClass).map((href) => (
                   <li key={href}>
                     <Link
                       href={href}

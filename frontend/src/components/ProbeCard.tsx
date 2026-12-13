@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { answerProbe, ProbeQuestion, ProbeResult, startProbe, tellMascot } from "@/lib/api";
-import Button from "@/components/ui/Button";
+import Button, { ButtonLink } from "@/components/ui/Button";
 import type { MedallionAccent } from "@/components/ui/HeroMedallion";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
@@ -36,6 +36,8 @@ const TXT = {
     again: "Ещё вопрос",
     loadFail: "У этого предка пока мало карточек для проверки",
     connectionFail: "Не удалось загрузить вопрос. Попробуй ещё раз.",
+    signInFail: "Проверка привязана к аккаунту — войди, чтобы продолжить.",
+    signIn: "Войти",
     answerFail: "Ответ не отправился. Попробуй ещё раз.",
     loading: "Предок обдумывает вопрос…",
     mascotCorrect: "Верно! Предок гордится тобой!",
@@ -56,6 +58,8 @@ const TXT = {
     again: "Yana savol",
     loadFail: "Bu ajdodda sinov uchun kartochka yetarli emas",
     connectionFail: "Savol yuklanmadi. Yana urinib ko'r.",
+    signInFail: "Sinov hisobingga bog'langan — davom etish uchun hisobingga kir.",
+    signIn: "Kirish",
     answerFail: "Javob yuborilmadi. Yana urinib ko'r.",
     loading: "Ajdod savolni o'ylamoqda…",
     mascotCorrect: "To'g'ri! Ajdod sendan faxrlanadi!",
@@ -110,7 +114,7 @@ export default function ProbeCard({
   const [result, setResult] = useState<ProbeResult | null>(null);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
-  const [failed, setFailed] = useState<"load" | "connection" | null>(null);
+  const [failed, setFailed] = useState<"load" | "connection" | "signIn" | null>(null);
   const [answerFailed, setAnswerFailed] = useState(false);
   const [againUsed, setAgainUsed] = useState(false);
   // onDone har chizishda yangi bo'lishi mumkin — effektga bog'lamaymiz
@@ -131,9 +135,10 @@ export default function ProbeCard({
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        // 404 — kartochka yetarli emas; boshqa xato — aloqa
+        // 404 — kartochka yetarli emas; 403 — qurilma hisobga bog'langan, bola chiqib ketgan
+        // (qayta urinish yordam bermaydi, kirish kerak); boshqa xato — aloqa
         const status = (e as { status?: number } | null)?.status;
-        setFailed(status === 404 ? "load" : "connection");
+        setFailed(status === 404 ? "load" : status === 403 ? "signIn" : "connection");
         setPhase("error");
         failRef.current?.();
       });
@@ -190,8 +195,13 @@ export default function ProbeCard({
         <div className="relative max-w-[88%] rounded-md border border-dashed border-zar/40 bg-obsidian/50 px-5 py-4 text-center">
           <CornerFrame />
           <p role="status" className="font-quote text-lg italic leading-relaxed text-zar/85">
-            {failed === "load" ? t.loadFail : t.connectionFail}
+            {failed === "load" ? t.loadFail : failed === "signIn" ? t.signInFail : t.connectionFail}
           </p>
+          {failed === "signIn" && (
+            <ButtonLink href="/kirish" variant="zar" size="sm" className="mt-3 min-h-[44px]">
+              {t.signIn}
+            </ButtonLink>
+          )}
         </div>
       </div>
     );

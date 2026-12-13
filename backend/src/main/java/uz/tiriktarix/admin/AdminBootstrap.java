@@ -41,8 +41,7 @@ public class AdminBootstrap implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         String username = properties.admin().username();
-        String password = properties.admin().password();
-        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+        if (username == null || username.isBlank()) {
             log.warn("Учётная запись администратора не настроена — панель останется закрытой");
             return;
         }
@@ -54,6 +53,9 @@ public class AdminBootstrap implements ApplicationRunner {
                 log.info("Учётной записи «{}» выдана роль ADMIN", username);
             }
         }, () -> {
+            // Parol faqat yaratishda kerak: berilmagan/zaif bo'lsa — ilova ishga tushmaydi (SecretRules)
+            properties.admin().requireBootstrapPassword();
+            String password = properties.admin().password();
             userRepository.save(new User(username, passwordEncoder.encode(password), User.ROLE_ADMIN));
             log.info("Создана учётная запись администратора: {}", username);
         });

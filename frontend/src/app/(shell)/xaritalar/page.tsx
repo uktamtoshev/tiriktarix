@@ -1,20 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { api, MapFeature } from "@/lib/api";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import type { MapFeature } from "@/lib/api";
 import { NO_ERAS, useEras } from "@/lib/catalog";
 import CentralAsiaBase from "@/components/art/CentralAsiaBase";
+import EraTimeline from "@/components/maps/EraTimeline";
+import EraEventsStrip from "@/components/maps/EraEventsStrip";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { Star } from "@/components/ui/Ornament";
-import { formatYear } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
+import { useLite } from "@/lib/lite";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { useCountry } from "@/lib/country";
 import { eraName, mapFeature } from "@/lib/content.ru";
+import {
+  AUTO_STEP_MS,
+  autoStartIndex,
+  initialEraIndex,
+  nextAutoIndex,
+  prefetchEra,
+  useEraLayers,
+} from "@/lib/eraTimeline";
 
 const TXT = {
   ru: {
@@ -22,7 +32,7 @@ const TXT = {
     overline: "Врата III",
     title: "Карты эпох",
     subtitle:
-      "Выбери эпоху — границы сдвигаются, города загораются, прочерчиваются пути походов. Нажми на слой, чтобы прочитать его описание.",
+      "Двигай шкалу или нажми «Авто» — границы сдвигаются, города загораются, прочерчиваются пути походов. Нажми на слой, чтобы прочитать его описание.",
     mapAria: (era: string) => `Карта: ${era}`,
     era: "Эпоха",
     schematic: "Схематично",
@@ -30,9 +40,6 @@ const TXT = {
     pickLayer: "Нажми на территорию, город или путь на карте — описание появится здесь.",
     layersOf: (era: string) => `Слои: ${era}`,
     noLayers: "Для этой эпохи слои ещё не добавлены.",
-    noBaseTitle: "Карта для истории России ещё не нарисована.",
-    noBaseText:
-      "Основа карты в проекте — это Средняя Азия. Показывать русские эпохи поверх неё было бы неправдой, поэтому карта здесь пока не рисуется. Остальные врата — предки, лента времени и библиотека — уже работают.",
     draftTitle: "Схематичные границы.",
     draftText:
       "Точные границы средневековых государств в документах расходятся. Поэтому слои территорий и путей нарисованы приблизительно и ждут подтверждения методиста-историка. Города поставлены по настоящим координатам.",
@@ -42,7 +49,7 @@ const TXT = {
     overline: "Darvoza III",
     title: "Zamon xaritalari",
     subtitle:
-      "Davrni tanla — chegaralar siljiydi, shaharlar yonadi, yurishlar yo'li chiziladi. Qatlamga bosib, uning tavsifini ko'r.",
+      "Shkalani sur yoki «Avto»ni bos — chegaralar siljiydi, shaharlar yonadi, yurishlar yo'li chiziladi. Qatlamga bosib, uning tavsifini ko'r.",
     mapAria: (era: string) => `${era} xaritasi`,
     era: "Davr",
     schematic: "Sxematik",
@@ -50,9 +57,6 @@ const TXT = {
     pickLayer: "Xaritadagi hudud, shahar yoki yo'lga bos — tavsifi shu yerda chiqadi.",
     layersOf: (era: string) => `${era} qatlamlari`,
     noLayers: "Bu davr uchun qatlam hali qo'shilmagan.",
-    noBaseTitle: "Rossiya tarixi uchun xarita hali chizilmagan.",
-    noBaseText:
-      "Loyihadagi xarita asosi — O'rta Osiyo. Rus davrlarini uning ustiga qo'yish yolg'on bo'lardi, shuning uchun bu yerda xarita hozircha chizilmaydi. Qolgan darvozalar — ajdodlar, vaqt lentasi va kutubxona — allaqachon ishlaydi.",
     draftTitle: "Sxematik chegaralar.",
     draftText:
       "O'rta asr davlatlarining aniq chegarasi hujjatlarda bir xil emas. Shu sababli hudud va yo'l qatlamlari taqribiy chizilgan va metodist-tarixchi tasdig'ini kutmoqda. Shaharlar haqiqiy koordinatalarga qo'yilgan.",
@@ -62,7 +66,7 @@ const TXT = {
     overline: "Брама III",
     title: "Карти епох",
     subtitle:
-      "Обери епоху — кордони зсуваються, міста спалахують, прокладаються шляхи походів. Натисни на шар, щоб прочитати його опис.",
+      "Посунь шкалу або натисни «Авто» — кордони зсуваються, міста спалахують, прокладаються шляхи походів. Натисни на шар, щоб прочитати його опис.",
     mapAria: (era: string) => `Карта: ${era}`,
     era: "Епоха",
     schematic: "Схематично",
@@ -70,9 +74,6 @@ const TXT = {
     pickLayer: "Натисни на територію, місто або шлях на карті — опис з'явиться тут.",
     layersOf: (era: string) => `Шари: ${era}`,
     noLayers: "Для цієї епохи шари ще не додано.",
-    noBaseTitle: "Карту для історії Росії ще не намальовано.",
-    noBaseText:
-      "Основа карти в проєкті — Середня Азія. Показувати руські епохи поверх неї було б неправдою, тому карта тут поки не малюється. Решта брам — предки, стрічка часу й бібліотека — уже працюють.",
     draftTitle: "Схематичні кордони.",
     draftText:
       "Точні кордони середньовічних держав у документах розходяться. Тому шари територій і шляхів намальовано приблизно й вони чекають підтвердження методиста-історика. Міста поставлено за справжніми координатами.",
@@ -82,65 +83,141 @@ const TXT = {
 /** Hudud qatlamlari navbat bilan shu ranglarni oladi. */
 const TERRITORY_COLORS = ["#c8a247", "#2e8a87", "#5a7fbe"] as const;
 
+/* ?davr=<kod> — o'qituvchi proyektorda xaritani kerakli davrda ochishi uchun
+   (voqealar/page.tsx dagi kabi). Parametr yo'q — null. */
+const NO_SUBSCRIBE = () => () => {};
+
+function readEraFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("davr");
+}
+
+function serverEra(): string | null {
+  return null;
+}
+
+const NO_FEATURES: MapFeature[] = [];
+
+/** Ekranda turgan qatlamlar: yangi davr qatlamlari kelguncha eskisi qoladi (xarita bo'shab qolmasin). */
+type Shown = { code: string; features: MapFeature[] };
+
 export default function XaritalarPage() {
   const t = useT(TXT);
   const { lang } = useLang();
   const { country } = useCountry();
-  // Davrlar umumiy keshdan (lib/catalog.tsx); birinchi davr — boshlang'ich tanlov
+  const lite = useLite();
+  // Davrlar umumiy keshdan (lib/catalog.tsx)
   const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
   const eras = erasData ?? NO_ERAS;
-  const [pickedCode, setEraCode] = useState<string | null>(null);
-  const eraCode = pickedCode ?? erasData?.[0]?.code ?? null;
-  const [features, setFeatures] = useState<MapFeature[]>([]);
+  const last = eras.length - 1;
+
+  // Davr indeks bo'yicha tanlanadi: qo'lda tanlangan → ?davr= → birinchi davr
+  const urlEra = useSyncExternalStore(NO_SUBSCRIBE, readEraFromUrl, serverEra);
+  const [picked, setPicked] = useState<number | null>(null);
+  const index = Math.max(0, Math.min(picked ?? initialEraIndex(eras, urlEra), last));
+  const era = eras[index] ?? null;
+  const eraCode = era?.code ?? null;
+  const atEnd = index === last;
+
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // Fon: joriy davr manzarasi (lib/backdrop.tsx)
-  useBackdropEra(eraCode);
-  /* Qatlamlar yuklash holati: natija qaysi (davr, urinish) uchun kelganini eslaydi —
-     kalit o'zgarsa u o'zi «yuklanmoqda»ga qaytadi. */
-  const [reloadKey, setReloadKey] = useState(0);
-  const featKey = `${eraCode}|${reloadKey}`;
-  type Outcome = { key: string; ok: boolean; err?: unknown };
-  const [featOutcome, setFeatOutcome] = useState<Outcome | null>(null);
-  const featNow = featOutcome?.key === featKey ? featOutcome : null;
-  const erasNow = erasData ? { ok: true } : null;
-  const failedErr: { err?: unknown } | undefined = erasError
-    ? { err: erasError }
-    : featNow && !featNow.ok
-      ? featNow
-      : undefined;
+  const [auto, setAuto] = useState(false);
+  /** «Avto» boshlangan davr: aylanish paytida fon manzarasi shu davrda qotib turadi. */
+  const [autoFrom, setAutoFrom] = useState<string | null>(null);
+  // Fon: joriy davr manzarasi (lib/backdrop.tsx). «Avto» paytida har 3 soniyada
+  // og'ir manzara almashmasin — pauzadan keyin fon joriy davrga yetib oladi.
+  useBackdropEra(auto ? autoFrom : eraCode);
+
+  // Qatlamlar umumiy keshdan (10 daqiqa): davrga qaytilganda yangi so'rov ketmaydi
+  const layers = useEraLayers(eraCode);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [outgoing, setOutgoing] = useState<Shown | null>(null);
+  if (eraCode && layers.data && (shown?.code !== eraCode || shown.features !== layers.data)) {
+    // Hosila holat renderda (React: «storing information from previous renders»).
+    // Shart yangi qiymatdan keyin yolg'on bo'ladi — cheksiz qayta render yo'q.
+    setOutgoing(!lite && shown && shown.code !== eraCode ? shown : null);
+    setShown({ code: eraCode, features: layers.data });
+  }
+  const features = shown?.features ?? NO_FEATURES;
+  const layersReady = !!eraCode && layers.data !== undefined;
+  const layersErr = layers.error && !layers.data ? layers.error : undefined;
+  // Qatlamlar yuklanmasa «Avto» to'xtaydi (aks holda xato ustida aylanib turardi)
+  if (auto && layersErr) setAuto(false);
+
+  const failedErr: unknown = erasError ?? layersErr;
   const status: "loading" | "ready" | "error" = failedErr
     ? "error"
-    : erasNow && (eraCode === null || featNow)
+    : erasData && (eraCode === null || layersReady)
       ? "ready"
       : "loading";
 
-  useEffect(() => {
-    if (!eraCode) return;
-    // Davr tez-tez almashtirilsa, kech kelgan eski javob yangisini bosib ketmasin.
-    let live = true;
-    api<MapFeature[]>(`/api/maps?eraCode=${eraCode}`)
-      .then((list) => {
-        if (!live) return;
-        setFeatures(list);
-        setFeatOutcome({ key: featKey, ok: true });
-      })
-      .catch((err: unknown) => {
-        if (!live) return;
-        setFeatures([]);
-        setFeatOutcome({ key: featKey, ok: false, err });
-      });
-    return () => {
-      live = false;
-    };
-  }, [eraCode, featKey]);
+  /** Davrni tanlash. Qo'lda qilingan har qanday harakat «Avto»ni to'xtatadi. */
+  const pick = (i: number, fromAuto = false) => {
+    if (!fromAuto) setAuto(false);
+    if (i === index || i < 0 || i > last) return;
+    setSelectedId(null);
+    setPicked(i);
+  };
 
-  const era = eras.find((e) => e.code === eraCode) ?? null;
+  const toggleAuto = () => {
+    if (auto) {
+      setAuto(false);
+      return;
+    }
+    const start = autoStartIndex(index, eras.length);
+    if (start !== index) pick(start, true);
+    setAutoFrom(eras[start]?.code ?? null);
+    setAuto(true);
+  };
+
+  /** Qatlamni tanlash: «Avto» avval to'xtaydi, aks holda tanlov 3 soniyada yo'qolardi. */
+  const selectLayer = (id: number | null) => {
+    setAuto(false);
+    setSelectedId(id);
+  };
+
+  /* «Avto» taymeri: bitta setTimeout. Keyingi qadam joriy davr qatlamlari
+     TAYYOR bo'lgan paytdan sanaladi — sust aloqada xarita yuklanmagan
+     davrlardan sakrab o'tib ketmaydi. Keyingi davr oldindan yuklab qo'yiladi. */
+  useEffect(() => {
+    if (!auto || !layersReady) return;
+    const next = nextAutoIndex(index, eras.length);
+    if (next !== null) prefetchEra(eras[next].code);
+    const id = window.setTimeout(() => {
+      if (next === null) {
+        setAuto(false);
+        return;
+      }
+      setSelectedId(null);
+      setPicked(next);
+    }, AUTO_STEP_MS);
+    return () => window.clearTimeout(id);
+  }, [auto, layersReady, index, eras]);
+
+  // Boshqa varaqqa o'tilsa «Avto» pauzaga turadi
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) setAuto(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  // Sug'urta: animationend kelmasa ham (fon varaqda) ketayotgan qatlam olib tashlanadi
+  useEffect(() => {
+    if (!outgoing) return;
+    const id = window.setTimeout(() => setOutgoing(null), 800);
+    return () => window.clearTimeout(id);
+  }, [outgoing]);
+
   const territories = useMemo(() => features.filter((f) => f.kind === "TERRITORY"), [features]);
   const routes = useMemo(() => features.filter((f) => f.kind === "ROUTE"), [features]);
   const cities = useMemo(() => features.filter((f) => f.kind === "CITY"), [features]);
+  const outTerritories = outgoing?.features.filter((f) => f.kind === "TERRITORY") ?? NO_FEATURES;
+  const outRoutes = outgoing?.features.filter((f) => f.kind === "ROUTE") ?? NO_FEATURES;
   const selected = features.find((f) => f.id === selectedId) ?? null;
   const hasDraft = features.some((f) => !f.verified);
   const selectedFeature = selected ? mapFeature(selected, lang) : null;
+  /** «Avto»da kirish animatsiyalari tezlashadi — 3 soniyalik qadamga ulgursin. */
+  const pace = auto ? 0.5 : 1;
 
   return (
     <div className="space-y-10">
@@ -148,69 +225,56 @@ export default function XaritalarPage() {
 
       {status === "error" && (
         <OfflineNotice
-          error={failedErr?.err}
+          error={failedErr}
           onRetry={() => {
             if (erasError) void refreshEras();
-            setReloadKey((k) => k + 1);
+            if (eraCode) void layers.refresh();
           }}
         />
       )}
-      {!erasNow && eras.length === 0 && <SkeletonCards count={2} />}
-
-      {/* ======================= Davrlar tasmasi ======================= */}
-      <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        {eras.map((e) => {
-          const active = e.code === eraCode;
-          return (
-            <button
-              key={e.code}
-              onClick={() => {
-                if (e.code === eraCode) return;
-                setSelectedId(null);
-                setEraCode(e.code);
-              }}
-              aria-pressed={active}
-              aria-label={`${eraName(e, lang)}: ${formatYear(e.yearFrom, lang)} — ${formatYear(e.yearTo, lang)}`}
-              className={`shrink-0 rounded-sm border px-4 py-2.5 text-left transition-all duration-300 ease-tt ${
-                active
-                  ? "border-zar/60 bg-zar/12"
-                  : "border-steel-2 bg-steel/50 hover:border-zar/35"
-              }`}
-            >
-              <span
-                className={`block font-display text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                  active ? "text-zar-bright" : "text-dust"
-                }`}
-              >
-                {formatYear(e.yearFrom, lang)} — {formatYear(e.yearTo, lang)}
-              </span>
-              <span
-                className={`mt-1 block font-display text-xs font-bold uppercase tracking-[0.08em] ${
-                  active ? "text-marble" : "text-dust"
-                }`}
-              >
-                {eraName(e, lang)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {!erasData && eras.length === 0 && <SkeletonCards count={2} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         {/* ============================ Xarita ============================ */}
         <Panel corners className="overflow-hidden p-2 sm:p-3">
-          {/* Balandlik cheklangan: xarita bir ekranga sig'ishi kerak */}
+          {/* Balandlik cheklangan: xarita shkala bilan birga bir ekranga sig'ishi kerak */}
           <svg
             viewBox="0 0 1000 700"
             preserveAspectRatio="xMidYMid meet"
-            className="h-[min(64vh,700px)] w-full rounded-sm"
+            className="h-[min(56vh,640px)] w-full rounded-sm"
             role="img"
             aria-label={t.mapAria(era ? eraName(era, lang) : t.era)}
           >
             <CentralAsiaBase />
 
+            {/* Ketayotgan davr hududlari va yo'llari sekin so'nadi (faqat to'liq rejimda) */}
+            {!lite && outgoing && (
+              <g className="tt-map-out" aria-hidden onAnimationEnd={() => setOutgoing(null)}>
+                {outTerritories.map((f, i) => {
+                  const color = TERRITORY_COLORS[i % TERRITORY_COLORS.length];
+                  return (
+                    <path
+                      key={f.id}
+                      d={f.geometry}
+                      fill={color}
+                      fillOpacity={0.18}
+                      stroke={color}
+                      strokeOpacity={0.75}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                    />
+                  );
+                })}
+                <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  {outRoutes.map((f) => (
+                    <path key={f.id} d={f.geometry} stroke="#f3d98b" strokeOpacity={0.8} strokeWidth={3} />
+                  ))}
+                </g>
+              </g>
+            )}
+
             {/* Hududlar — davr almashganda qayta chiziladi */}
-            <g key={`terr-${eraCode}`}>
+            <g key={`terr-${shown?.code}`}>
               {territories.map((f, i) => {
                 const color = TERRITORY_COLORS[i % TERRITORY_COLORS.length];
                 const active = f.id === selectedId;
@@ -224,9 +288,9 @@ export default function XaritalarPage() {
                     strokeOpacity={active ? 1 : 0.75}
                     strokeWidth={active ? 3 : 2}
                     strokeLinejoin="round"
-                    className="tt-rise cursor-pointer transition-all duration-300"
-                    style={{ animationDelay: `${i * 120}ms` }}
-                    onClick={() => setSelectedId(active ? null : f.id)}
+                    className={`cursor-pointer ${lite ? "" : "tt-rise transition-all duration-300"}`}
+                    style={lite ? undefined : { animationDelay: `${i * 120 * pace}ms` }}
+                    onClick={() => selectLayer(active ? null : f.id)}
                   >
                     <title>{mapFeature(f, lang).name}</title>
                   </path>
@@ -234,12 +298,12 @@ export default function XaritalarPage() {
               })}
             </g>
 
-            {/* Yurish yo'llari — chizib chiqiladi */}
-            <g key={`route-${eraCode}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {/* Yurish yo'llari — chizib chiqiladi (engil rejimda darhol to'liq) */}
+            <g key={`route-${shown?.code}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
               {routes.map((f, i) => {
                 const active = f.id === selectedId;
                 return (
-                  <g key={f.id} className="cursor-pointer" onClick={() => setSelectedId(active ? null : f.id)}>
+                  <g key={f.id} className="cursor-pointer" onClick={() => selectLayer(active ? null : f.id)}>
                     {/* Qalin shaffof chiziq — bosish maydonini kengaytiradi */}
                     <path d={f.geometry} stroke="transparent" strokeWidth="22" />
                     <path
@@ -248,8 +312,15 @@ export default function XaritalarPage() {
                       stroke="#f3d98b"
                       strokeOpacity={active ? 1 : 0.8}
                       strokeWidth={active ? 4.5 : 3}
-                      className="tt-route"
-                      style={{ animationDelay: `${400 + i * 300}ms` }}
+                      className={lite ? undefined : "tt-route"}
+                      style={
+                        lite
+                          ? undefined
+                          : {
+                              animationDelay: `${(400 + i * 300) * pace}ms`,
+                              animationDuration: auto ? "1.2s" : undefined,
+                            }
+                      }
                     >
                       <title>{mapFeature(f, lang).name}</title>
                     </path>
@@ -258,8 +329,9 @@ export default function XaritalarPage() {
               })}
             </g>
 
-            {/* Shaharlar */}
-            <g key={`city-${eraCode}`}>
+            {/* Shaharlar — davr kaliti YO'Q: ikki davrda ham bor shahar (Samarqand,
+                Buxoro…) qayta yaratilmaydi va miltillamaydi, yangilari paydo bo'ladi */}
+            <g>
               {cities.map((f, i) => {
                 const [cx, cy] = f.geometry.split(",").map(Number);
                 if (Number.isNaN(cx) || Number.isNaN(cy)) return null;
@@ -267,9 +339,9 @@ export default function XaritalarPage() {
                 return (
                   <g
                     key={f.id}
-                    className="tt-rise cursor-pointer"
-                    style={{ animationDelay: `${300 + i * 60}ms` }}
-                    onClick={() => setSelectedId(active ? null : f.id)}
+                    className={`cursor-pointer ${lite ? "" : "tt-rise"}`}
+                    style={lite ? undefined : { animationDelay: `${(300 + i * 60) * pace}ms` }}
+                    onClick={() => selectLayer(active ? null : f.id)}
                   >
                     <circle cx={cx} cy={cy} r="16" fill="transparent" />
                     {active && (
@@ -282,7 +354,7 @@ export default function XaritalarPage() {
                       fill="#f3d98b"
                       stroke="#0a0d13"
                       strokeWidth="1.5"
-                      className="transition-all duration-300"
+                      className={lite ? undefined : "transition-all duration-300"}
                     />
                     <text
                       x={cx + 11}
@@ -302,10 +374,26 @@ export default function XaritalarPage() {
               })}
             </g>
           </svg>
+
+          {/* ===================== Davrlar shkalasi (B87) ===================== */}
+          {eras.length > 0 && (
+            <EraTimeline
+              eras={eras}
+              index={index}
+              onPick={pick}
+              auto={auto}
+              atEnd={atEnd}
+              onToggleAuto={toggleAuto}
+              lite={lite}
+            />
+          )}
         </Panel>
 
         {/* ========================= Yon panel ========================= */}
         <div className="space-y-4">
+          {/* Shu davr voqealari — mobilda shkaladan darhol keyin */}
+          {era && <EraEventsStrip era={era} />}
+
           {/* Tanlangan qatlam */}
           <Panel tone={selected ? "steel" : "hollow"} corners={!!selected} className="p-5">
             {selected ? (
@@ -331,7 +419,7 @@ export default function XaritalarPage() {
               </>
             ) : (
               <p className="text-sm leading-relaxed text-dust">
-                {!featNow ? t.loadingLayers : t.pickLayer}
+                {!layersReady ? t.loadingLayers : t.pickLayer}
               </p>
             )}
           </Panel>
@@ -342,15 +430,18 @@ export default function XaritalarPage() {
               {t.layersOf(era ? eraName(era, lang) : t.era)}
             </p>
             <ul className="mt-3 space-y-1">
-              {features.map((f) => {
+              {/* Yangi davr qatlamlari yuklanguncha ro'yxat bo'sh: sarlavha yangi davrniki, eski davr
+                  qatlamlari uning ostida ko'rinmasin (xaritaning o'zi silliq o'tish uchun eskisini saqlaydi) */}
+              {(layersReady && shown?.code === eraCode ? features : NO_FEATURES).map((f) => {
                 const active = f.id === selectedId;
                 return (
                   <li key={f.id}>
                     <button
-                      onClick={() => setSelectedId(active ? null : f.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm transition-colors ${
-                        active ? "bg-zar/12 text-marble" : "text-dust hover:bg-steel/60 hover:text-marble"
-                      }`}
+                      type="button"
+                      onClick={() => selectLayer(active ? null : f.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm ${
+                        lite ? "" : "transition-colors"
+                      } ${active ? "bg-zar/12 text-marble" : "text-dust hover:bg-steel/60 hover:text-marble"}`}
                     >
                       <span
                         aria-hidden

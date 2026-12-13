@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { fetchTodo, getClientId, getRole, getToken, isTeacherApplicant, logout, Role } from "@/lib/api";
-import { useAvatar, useProfile } from "@/lib/catalog";
+import { useAvatar, useMyClass, useProfile } from "@/lib/catalog";
 import { useMotionLevel } from "@/lib/lite";
 import { useOnline } from "@/lib/online";
 import { invalidate } from "@/lib/cache";
@@ -219,6 +219,13 @@ export default function Header() {
     }
   }, [online]);
 
+  /*
+    Sinfga bog'liq bo'limlar («Mening sinfim», «Vazifalar») faqat sinfdagi bolaga ko'rinadi:
+    maktabsiz, oddiy hisobga ular kerak emas. Sinfga qo'shilish — o'qituvchi havolasi/QR
+    (/sinfim?kod=…) orqali; sahifaning o'zi manzil bo'yicha ochiq qoladi.
+  */
+  const { inClass } = useMyClass(signedIn && role === "USER" && !applicant);
+
   /** Ochilmagan o'qituvchi xatlari (B30): profil javobidan; kirmagan mehmonda yo'q. */
   const unseenAwards = signedIn ? (profile?.unseenAwards ?? 0) : 0;
 
@@ -321,7 +328,8 @@ export default function Header() {
       if (alive) setTodoCount(n);
     };
     const load = (force: boolean) => {
-      if (!getToken() || getRole() !== "USER" || isTeacherApplicant()) {
+      // Sinfda bo'lmagan bolada «Vazifalar» yo'q — belgi uchun so'rov ham ketmaydi
+      if (!inClass || !getToken() || getRole() !== "USER" || isTeacherApplicant()) {
         apply(0);
         return;
       }
@@ -355,7 +363,7 @@ export default function Header() {
       window.removeEventListener("tirik-notify", reload);
       window.removeEventListener("tirik-vazifa", onCount);
     };
-  }, [pathname]);
+  }, [pathname, inClass]);
 
   /**
    * Chiqish. Token o'chadi, bola esa o'z clientId si bilan MEHMON bo'lib
@@ -538,9 +546,9 @@ export default function Header() {
             </Link>
           )}
 
-          {/* «Vazifalar» (B28): faqat kirgan bolaga; md (768) dan past joy yo'q —
+          {/* «Vazifalar» (B28): faqat sinfdagi bolaga; md (768) dan past joy yo'q —
               u yerda menyuda (belgi bilan) */}
-          {signedIn && role === "USER" && !applicant && (
+          {inClass && (
             <Link
               href="/vazifalar"
               aria-label={t.todoAria(todoCount)}
@@ -668,9 +676,8 @@ export default function Header() {
               { href: "/", label: t.home },
               ...NAV.map((href) => ({ href, label: t.nav[href] })),
               { href: "/profil", label: t.achievements },
-              ...(applicant ? [] : [{ href: "/sinfim", label: t.myClass }]),
-              // «Vazifalar» (B28): kirgan bolaga, son belgisi bilan
-              ...(signedIn && role === "USER" && !applicant ? [{ href: "/vazifalar", label: t.todo, count: todoCount }] : []),
+              // «Mening sinfim» va «Vazifalar» (B28, son belgisi bilan): faqat sinfdagi bolaga
+              ...(inClass ? [{ href: "/sinfim", label: t.myClass }, { href: "/vazifalar", label: t.todo, count: todoCount }] : []),
               // Ustoz xati (B30): ochilmagan maqtov bo'lsa, son belgisi bilan
               ...(signedIn && unseenAwards > 0 ? [{ href: "/profil#maqtovlar", label: t.letters, count: unseenAwards }] : []),
               // Panel havolasi faqat o'qituvchi/admin hisobida (B51)

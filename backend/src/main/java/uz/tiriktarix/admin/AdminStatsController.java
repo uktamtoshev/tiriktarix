@@ -206,7 +206,7 @@ public class AdminStatsController {
                 .map(p -> {
                     Levels.LevelInfo info = Levels.of(p.getXp());
                     return new LeaderRow(p.getId(), p.getClientId(), p.getDisplayName(), p.getXp(),
-                            info.level(), info.rankUz(), p.getStreakDays());
+                            info.level(), info.rankUz(), p.liveStreak(LocalDate.now(TASHKENT)));
                 })
                 .toList();
     }

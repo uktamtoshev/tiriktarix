@@ -275,7 +275,8 @@ public class GuestAssignmentService {
         if (a.getKind() == Kind.QUESTIONS) {
             return assignmentService.fixedQuestions(a).stream().map(QuizService.QuestionDto::from).toList();
         }
-        if (a.getKind() == Kind.HERO_TALK || a.getKind() == Kind.CARDS) {
+        // Halol nazorat (B91): mehmonda variant uchun profil yo'q, umumiy /v/ esa javobni darrov ko'rsatadi
+        if (a.getKind() == Kind.HERO_TALK || a.getKind() == Kind.CARDS || a.getKind() == Kind.GAME || a.isHonest()) {
             throw bad("Bu topshiriq havola orqali yechilmaydi");
         }
         return quizService.questionsFor(a.getScope());
@@ -297,7 +298,8 @@ public class GuestAssignmentService {
             List<Long> ids = assignmentService.fixedQuestions(a).stream().map(QuizQuestion::getId).toList();
             return quizService.submitAssignment(clientId, a.getId(), ids, answers);
         }
-        if (a.getKind() == Kind.HERO_TALK || a.getKind() == Kind.CARDS) {
+        // Halol nazorat (B91): mehmonda variant uchun profil yo'q, umumiy /v/ esa javobni darrov ko'rsatadi
+        if (a.getKind() == Kind.HERO_TALK || a.getKind() == Kind.CARDS || a.getKind() == Kind.GAME || a.isHonest()) {
             throw bad("Bu topshiriq havola orqali yechilmaydi");
         }
         return quizService.submit(clientId, a.getScope(), GUEST_DIFFICULTY, answers);

@@ -203,7 +203,24 @@ public class ClassroomService {
      * {@code titleRu} doim to'ldirilgan (o'qituvchi sarlavhasi bo'lsa — o'zbekchasi).
      */
     public record TodoItem(String id, String kind, String titleUz, String titleRu, OffsetDateTime dueAt,
-                           String link, String status, boolean soon, Integer scorePct, Long assignmentId) {
+                           String link, String status, boolean soon, Integer scorePct, Long assignmentId,
+                           /** Topshiriq turi (B90: «GAME» — o'yin-topshiriq) va o'yinda yig'ilgan ball / maqsad. */
+                           String assignmentKind, Integer points, Integer goalPoints,
+                           /** Halol nazorat (B91): yuborilgan, natija muddat tugagach ochiladi. */
+                           boolean answersHidden) {
+        /** Turi ko'rsatilmagan shakl (topishmoq va eski chaqiruvlar). */
+        public TodoItem(String id, String kind, String titleUz, String titleRu, OffsetDateTime dueAt,
+                        String link, String status, boolean soon, Integer scorePct, Long assignmentId) {
+            this(id, kind, titleUz, titleRu, dueAt, link, status, soon, scorePct, assignmentId, null, null, null);
+        }
+
+        /** Halol nazoratsiz shakl (B90). */
+        public TodoItem(String id, String kind, String titleUz, String titleRu, OffsetDateTime dueAt,
+                        String link, String status, boolean soon, Integer scorePct, Long assignmentId,
+                        String assignmentKind, Integer points, Integer goalPoints) {
+            this(id, kind, titleUz, titleRu, dueAt, link, status, soon, scorePct, assignmentId,
+                    assignmentKind, points, goalPoints, false);
+        }
     }
 
     public record StreakInfo(int days, boolean activeToday, boolean atRisk) {
@@ -469,19 +486,22 @@ public class ClassroomService {
         OffsetDateTime monthAgo = now.minusDays(30);
         Levels.LevelInfo lvl = Levels.of(p.getXp());
 
-        int asked = results.stream().mapToInt(QuizResult::getTotal).sum();
-        int correct = results.stream().mapToInt(QuizResult::getScore).sum();
+        // «Kim bu?» (urinish kodi) va halol nazorat (o'z jadvali bor) — test ko'rsatkichlariga kirmaydi
+        List<QuizResult> quizzes = results.stream().filter(AchievementService::countsAsQuiz).toList();
+        int asked = quizzes.stream().mapToInt(QuizResult::getTotal).sum();
+        int correct = quizzes.stream().mapToInt(QuizResult::getScore).sum();
         Integer avg = asked == 0 ? null : (int) Math.round(100.0 * correct / asked);
-        long perfect = results.stream().filter(r -> r.getTotal() > 0 && r.getScore() == r.getTotal()).count();
+        long perfect = quizzes.stream().filter(r -> r.getTotal() > 0 && r.getScore() == r.getTotal()).count();
         long heroesTalked = talks.stream().map(Conversation::getHeroId).distinct().count();
         long filmsDone = filmWatches.findByProfileId(p.getId()).stream()
                 .filter(fw -> fw.getCompletedAt() != null).count();
         List<AchievementService.Achievement> earned = achievements.compute(achievements.inputsFor(p, results, talks));
 
         return new PupilRow(p.getId(), p.getDisplayName(), p.getFirstName(), p.getLastName(),
-                p.getXp(), lvl.level(), lvl.rankUz(), lvl.rankRu(), p.getStreakDays(), p.getLastActiveDate(),
-                results.size(),
-                results.stream().filter(r -> after(r.getCreatedAt(), weekAgo)).count(),
+                p.getXp(), lvl.level(), lvl.rankUz(), lvl.rankRu(),
+                p.liveStreak(now.atZoneSameInstant(TASHKENT).toLocalDate()), p.getLastActiveDate(),
+                quizzes.size(),
+                quizzes.stream().filter(r -> after(r.getCreatedAt(), weekAgo)).count(),
                 heroesTalked,
                 talks.stream().filter(t -> after(t.getStartedAt(), weekAgo)).count(),
                 talks.size(),
@@ -625,9 +645,13 @@ public class ClassroomService {
                 .toList();
     }
 
-    /** «game:juftlash:qadimgi» va «starter» — baho ham, mavzu ham emas (o'yin va kirish sinovi). */
+    /**
+     * «game:juftlash:qadimgi», «starter» va «Kim bu?» (B47, «kimbu:amir-temur») — baho ham,
+     * mavzu ham emas (o'yin, kirish sinovi va kun jumbog'i).
+     */
     static boolean isGameOrStarter(String scope) {
-        return scope != null && (scope.startsWith("game:") || "starter".equals(scope));
+        return scope != null && (scope.startsWith("game:") || "starter".equals(scope)
+                || scope.startsWith("kimbu:"));
     }
 
     /**
@@ -676,8 +700,19 @@ public class ClassroomService {
             if (number <= 0 || topic.equals(scope)) return scope;
             return labelFor(topic, ru) + (ru ? " · урок " : " · dars ") + number;
         }
+        if (scope.startsWith("kimbu:")) {
+            // «Kim bu?» (B47): «kimbu:amir-temur» → «Kim bu? · Amir Temur»
+            return heroes.findBySlug(scope.substring("kimbu:".length()))
+                    .map(h -> "Kim bu? · " + (ru ? firstNonBlank(h.getNameRu(), h.getNameUz()) : h.getNameUz()))
+                    .orElse("Kim bu?");
+        }
         if (scope.startsWith("game:")) {
             return gameLabel(scope, ru);
+        }
+        if (scope.startsWith("assignment:")) {
+            // Topshiriq sahifasidagi natija (B57 «Xatolar ustida ish», B91 halol nazorat)
+            String id = scope.substring("assignment:".length());
+            return (ru ? "Задание №" : "Topshiriq №") + id;
         }
         if (scope.startsWith("hero:")) {
             return heroes.findBySlug(scope.substring(5))
@@ -832,19 +867,19 @@ public class ClassroomService {
                 p.getId(), "riddle", today.atStartOfDay(TASHKENT).toOffsetDateTime());
         StreakInfo streak = p == null
                 ? new StreakInfo(0, false, false)
-                : new StreakInfo(p.getStreakDays(), today.equals(p.getLastActiveDate()),
-                        streakAtRisk(p.getStreakDays(), p.getLastActiveDate(), today, local.getHour()));
+                : new StreakInfo(p.liveStreak(today), today.equals(p.getLastActiveDate()),
+                        streakAtRisk(p.getStreakDays(), p.getLastActiveDate(), p.getStreakShields(), today,
+                                local.getHour()));
         return buildTodo(mine == null ? List.of() : mine, riddleDone, streak, now);
     }
 
     /**
-     * Seriya xavf ostida: seriya bor, bola kecha faol edi (bugun hali yo'q) va kech tushdi.
-     * Kechadan oldin faol bo'lsa — seriya allaqachon uzilgan, xavf haqida gapirish noto'g'ri
-     * (ProfileController.ProfileDto bilan bir xil qoida, qo'shimcha: soat).
+     * Seriya xavf ostida: seriya tirik, bola bugun hali faol emas (kecha faol yoki faqat qalqon
+     * ushlab turibdi) va kech tushdi. Qoida bitta joyda — {@link LearnerProfile#streakAtRisk}
+     * (profil bilan bir xil), qo'shimcha: soat.
      */
-    static boolean streakAtRisk(int streakDays, LocalDate lastActive, LocalDate today, int hour) {
-        return streakDays > 0 && lastActive != null && lastActive.plusDays(1).equals(today)
-                && hour >= STREAK_WARN_HOUR;
+    static boolean streakAtRisk(int streakDays, LocalDate lastActive, int shields, LocalDate today, int hour) {
+        return LearnerProfile.streakAtRisk(streakDays, lastActive, shields, today) && hour >= STREAK_WARN_HOUR;
     }
 
     /** Sof guruhlash: holat muddatdan va bajarilganligidan; ro'yxatlar muddat bo'yicha o'sish tartibida. */
@@ -855,13 +890,17 @@ public class ClassroomService {
         List<TodoItem> done = new ArrayList<>();
         OffsetDateTime soonEdge = now.plusHours(SOON_HOURS);
         for (AssignmentService.MyAssignment a : mine) {
-            boolean finished = a.status() == AssignmentService.Status.DONE_THRESHOLD;
+            // Halol nazorat (B91): yuborilgan nazorat — «Bajarilgan» da (natijasi yopiq yoki tahlili tayyor);
+            // muddatdan keyin qayta yuborib bo'lmaydi, shuning uchun «Muddati o'tgan» ga tushmaydi
+            boolean finished = a.status() == AssignmentService.Status.DONE_THRESHOLD
+                    || a.answersHidden() || a.reviewReady();
             boolean late = !finished && a.dueAt() != null && a.dueAt().isBefore(now);
             String status = finished ? "DONE" : late ? "OVERDUE" : "ASSIGNED";
             boolean soon = !finished && !late && a.dueAt() != null && !a.dueAt().isAfter(soonEdge);
             String titleRu = a.titleRu() != null && !a.titleRu().isBlank() ? a.titleRu() : a.titleUz();
             TodoItem item = new TodoItem("a" + a.id(), "ASSIGNMENT", a.titleUz(), titleRu, a.dueAt(),
-                    a.href(), status, soon, finished ? a.bestScorePct() : null, a.id());
+                    a.href(), status, soon, finished && !a.answersHidden() ? a.bestScorePct() : null, a.id(),
+                    a.kind() == null ? null : a.kind().name(), a.points(), a.goalPoints(), a.answersHidden());
             (finished ? done : late ? overdue : assigned).add(item);
         }
         Comparator<TodoItem> byDue = Comparator.comparing(TodoItem::dueAt,

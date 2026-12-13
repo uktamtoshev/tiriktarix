@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Savollar bo'yicha javoblar (V335). Keyingi sprintlar o'z so'rovlarini qo'shadi. */
 public interface QuizAnswerRepository extends JpaRepository<QuizAnswer, Long> {
@@ -37,6 +39,20 @@ public interface QuizAnswerRepository extends JpaRepository<QuizAnswer, Long> {
     /** Bitta bolaning aynan shu savollarga javoblari (o'quvchi ro'yxati). */
     List<QuizAnswer> findByProfileIdAndQuestionIdInAndAnsweredAtAfter(
             Long profileId, Collection<Long> questionIds, OffsetDateTime after);
+
+    /**
+     * Albom (B48): har bir ajdod bo'yicha to'g'ri javob berilgan TURLI savollar soni.
+     * Halol nazorat (B91, scope «assignment:{id}») javoblari hisobga kirmaydi: aks holda
+     * muddatgacha yopiq test qaysi savolga to'g'ri javob berilganini karta orqali oshkor qilardi.
+     */
+    @Query("""
+            select q.heroId, count(distinct a.questionId) from QuizAnswer a, QuizQuestion q
+             where q.id = a.questionId and a.profileId = :profileId
+               and a.correct = true and q.heroId is not null
+               and (a.scope is null or a.scope not like 'assignment:%')
+             group by q.heroId
+            """)
+    List<Object[]> countCorrectQuestionsByHero(@Param("profileId") Long profileId);
 
     /** Profil o'chirilganda (bazada CASCADE ham bor — bu aniq chaqiruv uchun). */
     void deleteByProfileId(Long profileId);

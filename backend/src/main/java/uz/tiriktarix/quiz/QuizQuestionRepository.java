@@ -39,4 +39,8 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
              group by q.factCardId
             """)
     List<Object[]> countGroupedByFactCard();
+
+    /** Albom (B48): savoli bor ajdodlar — yopiq kartadagi «mini-test» maslahati uchun. */
+    @Query("select q.heroId, count(q) from QuizQuestion q where q.heroId is not null group by q.heroId")
+    List<Object[]> countGroupedByHero();
 }

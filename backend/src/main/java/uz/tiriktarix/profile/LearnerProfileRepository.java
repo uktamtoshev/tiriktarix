@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,11 @@ public interface LearnerProfileRepository extends JpaRepository<LearnerProfile, 
     Optional<LearnerProfile> findByClientId(String clientId);
 
     Optional<LearnerProfile> findByUserId(Long userId);
+
+    /** Qatorni qulflab o'qish (PESSIMISTIC_WRITE) — ProfileService.lockForUpdate. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from LearnerProfile p where p.id = :id")
+    Optional<LearnerProfile> lockById(@Param("id") Long id);
 
     // ===== Boshqaruv paneli =====
 

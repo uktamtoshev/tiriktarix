@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/lang";
-import { boardColumns, type Game } from "@/lib/sinfJangi";
+import { boardColumns, type Tile } from "@/lib/sinfJangi";
 
 const TXT = {
   uz: { tile: "Lavha", board: "Savollar doskasi", right: "to'g'ri", wrong: "noto'g'ri" },
@@ -13,15 +13,16 @@ const COLS = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" } as const;
 
 /**
  * Sinf jangi: medalyonlar doskasi (B62). Holatsiz — o'yin va `onPick` props
- * orqali keladi. Ochilgan plitka xiralashadi va bosilmaydi. Proyektor uchun
- * plitka balandligi kamida 96px.
+ * orqali keladi. Faqat plitkalar kerak, shuning uchun jamoaviy `Game` ham,
+ * qal'a qamali `Siege` (B88) ham beriladi. Ochilgan plitka xiralashadi va
+ * bosilmaydi. Proyektor uchun plitka balandligi kamida 96px.
  */
 export default function JangBoard({
   game,
   onPick,
   disabled = false,
 }: {
-  game: Game;
+  game: { tiles: Tile[] };
   onPick: (index: number) => void;
   /** Modal ochiq paytda doskaga fokus kirmasin. */
   disabled?: boolean;

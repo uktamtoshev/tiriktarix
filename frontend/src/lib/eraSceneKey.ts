@@ -1,7 +1,7 @@
 /**
  * Davr manzarasining KALITI — yengil modul (B44).
  *
- * `components/eraScenes.tsx` 1600+ qatorli SVG-sahnalar; uni sinxron import qilish har
+ * `components/eraScenes.tsx` 1000+ qatorli SVG-sahnalar; uni sinxron import qilish har
  * sahifaning birinchi JS bo'lagini shishirardi. Qaysi sahna tanlanishini bilish uchun esa
  * sahnalarning o'zi kerak emas — faqat kalit. Shu sabab ro'yxat va qoida shu yerda,
  * sahnalar esa EraSceneLazy orqali alohida bo'lakdan yuklanadi.
@@ -21,15 +21,6 @@ export const SCENE_KEYS = [
   "jadidlar",
   "xx-asr",
   "mustaqillik",
-  "rus-drevnyaya",
-  "rus-tsarstvo",
-  "rus-imperiya-18",
-  "rus-imperiya-19",
-  "rus-potryaseniya",
-  "rus-sssr-20-30",
-  "rus-vov",
-  "rus-sssr-sovremennaya",
-  "rus-federatsiya",
 ] as const;
 
 export type SceneKey = (typeof SCENE_KEYS)[number];

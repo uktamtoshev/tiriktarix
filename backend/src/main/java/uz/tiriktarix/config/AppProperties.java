@@ -54,6 +54,11 @@ public record AppProperties(Cors cors, Chat chat, Quiz quiz, Auth auth, Admin ad
      * ancha qisqa, chunki admin tokeni butun kontentga yozish huquqini beradi.
      */
     public record Auth(String jwtSecret, int tokenDays, int adminTokenHours) {
+
+        /** Sir berilmagan yoki zaif bo'lsa — ilova ishga tushmaydi (SecretRules). */
+        public Auth {
+            SecretRules.requireJwtSecret(jwtSecret);
+        }
     }
 
     /**
@@ -62,6 +67,20 @@ public record AppProperties(Cors cors, Chat chat, Quiz quiz, Auth auth, Admin ad
      * {@code secretsKey} — integratsiya kalitlarini shifrlash uchun (AES-GCM).
      */
     public record Admin(String username, String password, String secretsKey) {
+
+        /**
+         * Shifr kaliti majburiy: berilmasa — ilova ishga tushmaydi (SecretRules). Parol faqat
+         * birinchi admin yaratilayotganda kerak — {@link #requireBootstrapPassword} (AdminBootstrap):
+         * admin allaqachon bo'lsa, env da parolsiz ham ilova ishga tushadi.
+         */
+        public Admin {
+            SecretRules.requireSecretsKey(secretsKey);
+        }
+
+        /** Birinchi admin paroli: berilmagan, qisqa yoki eski ochiq qiymat — ishga tushmaydi. */
+        public void requireBootstrapPassword() {
+            SecretRules.requireAdminPassword(password);
+        }
     }
 
     /**

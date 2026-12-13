@@ -224,4 +224,13 @@ public class TeacherController {
         boolean again = "1".equals(shuffle) || "true".equalsIgnoreCase(shuffle);
         return lessonKits.kit(eraCode, hero, again);
     }
+
+    /**
+     * Davrda o'ynash mumkin bo'lgan o'yinlar (B90: o'yin-topshiriq mastyori), masalan
+     * ["juftlash","tartibla","qaysi-davr","tezkor","xaritada","qachon"]. Noma'lum davr — 404.
+     */
+    @GetMapping("/kit/{eraCode}/games")
+    public List<String> kitGames(@PathVariable String eraCode) {
+        return lessonKits.gamesFor(eraCode);
+    }
 }

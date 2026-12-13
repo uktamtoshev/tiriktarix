@@ -10,6 +10,7 @@ import { currentLang, Lang, Texts } from "@/lib/lang";
 import { suggestUsername } from "@/lib/username";
 import { gameHref, type GameKind } from "@/lib/games";
 import { printHref } from "@/lib/print";
+import { gameScope, parseGameScope } from "@/lib/assignments";
 
 const TOKEN_KEY = TEACHER_TOKEN_KEY;
 const NAME_KEY = TEACHER_NAME_KEY;
@@ -524,6 +525,13 @@ export type AssignmentView = {
   total: number;
   /** Kirishsiz qisqa havola kodi (B77), masalan K7P3; eski serverda yo'q. */
   guestCode?: string | null;
+  /** O'yin-topshiriq maqsadi (B90): jami ball; boshqa turlarda null. */
+  goalPoints?: number | null;
+  /** Halol nazorat (B91): javoblar muddatdan keyin / har kimga o'z varianti; eski serverda yo'q. */
+  revealAfterDue?: boolean;
+  perPupilVariant?: boolean;
+  /** «O'z varianti» bo'lsa — mavzu pulidagi savollar soni; aks holda null. */
+  variantPool?: number | null;
 };
 
 export type GridRow = {
@@ -536,6 +544,8 @@ export type GridRow = {
   attempts: number;
   completedAt: string | null;
   late: boolean;
+  /** O'yin-topshiriq (B90): yig'ilgan ballar; boshqa turlarda null. */
+  points?: number | null;
 };
 
 export type AssignmentGrid = { assignment: AssignmentView; rows: GridRow[] };
@@ -549,6 +559,11 @@ export type CreateAssignmentInput = {
   attempts?: number | null;
   /** Bo'sh yoki yo'q — butun sinf. */
   profileIds?: number[];
+  /** O'yin-topshiriq (B90): maqsad — jami ball (1..200); faqat GAME. */
+  goalPoints?: number | null;
+  /** Halol nazorat (B91): faqat QUIZ_ERA / QUIZ_HERO. */
+  revealAfterDue?: boolean;
+  perPupilVariant?: boolean;
 };
 
 export const fetchAssignments = (classId: number | string) =>
@@ -571,6 +586,12 @@ export const extendAssignment = (assignmentId: number, dueAt: string) =>
 
 export const closeAssignment = (assignmentId: number) =>
   teacherApi<void>(`/api/teacher/assignments/${assignmentId}/close`, { method: "POST" });
+
+/** Halol nazorat (B91): mavzu pulidagi savollar soni — «o'z varianti» mumkinmi. */
+export const fetchVariantPool = (scope: string) =>
+  teacherApi<{ pool: number; size: number; min: number }>(
+    `/api/teacher/assignments/pool?scope=${encodeURIComponent(scope)}`,
+  );
 
 // ===================== Kirishsiz havola (B77) =====================
 
@@ -612,8 +633,12 @@ export function guestUrl(code: string, origin?: string): string {
   return `${base}/v/${encodeURIComponent(code)}`;
 }
 
-/** Havola orqali yechish mumkin bo'lgan turlar (suhbat va kartalar — yo'q). */
-export const isGuestSolvable = (kind: AssignmentKind): boolean => kind !== "HERO_TALK" && kind !== "CARDS";
+/**
+ * Havola orqali yechish mumkin bo'lgan turlar (suhbat, kartalar va o'yin — yo'q).
+ * Halol nazorat (B91, `honest`) ham yo'q: mehmonda variant uchun profil yo'q, /v/ esa javobni darrov ko'rsatadi.
+ */
+export const isGuestSolvable = (kind: AssignmentKind, honest = false): boolean =>
+  kind !== "HERO_TALK" && kind !== "CARDS" && kind !== "GAME" && !honest;
 
 /** Mehmon ismi qoidasi (server bilan bir xil): 2–40 belgi, harf bilan, @ va faqat raqam yo'q. */
 const GUEST_NAME = /^[\p{L}\p{N}][\p{L}\p{N}'’‘ʻʼ`\- ]{1,39}$/u;
@@ -749,15 +774,26 @@ export function reminderText(grid: AssignmentGrid, lang: Lang = "uz"): string {
   return make(assignmentTitle(grid.assignment, lang), names.join(", "), ddmmyyyy(grid.assignment.dueAt));
 }
 
-const ASSIGNMENT_CSV: Texts<{ head: string[]; status: Record<AssignmentStatus, string>; late: string }> = {
+const ASSIGNMENT_CSV: Texts<{
+  head: string[];
+  headGame: string;
+  status: Record<AssignmentStatus, string>;
+  /** O'yin-topshiriq (B90): DONE — o'ynashni boshlagan, lekin maqsadga yetmagan. */
+  statusGame: Record<AssignmentStatus, string>;
+  late: string;
+}> = {
   uz: {
     head: ["Ism", "Familiya", "Holat", "Eng yaxshi %", "Bajarilgan sana", "Kech"],
+    headGame: "Ball",
     status: { DONE_THRESHOLD: "Bajardi", DONE: "Bajardi (chegaradan past)", NOT_STARTED: "Boshlamadi" },
+    statusGame: { DONE_THRESHOLD: "Bajardi", DONE: "O'ynamoqda (maqsadga yetmadi)", NOT_STARTED: "Boshlamadi" },
     late: "Ha",
   },
   ru: {
     head: ["Имя", "Фамилия", "Статус", "Лучший %", "Дата выполнения", "Опоздал"],
+    headGame: "Очки",
     status: { DONE_THRESHOLD: "Выполнил", DONE: "Выполнил (ниже порога)", NOT_STARTED: "Не начал" },
+    statusGame: { DONE_THRESHOLD: "Выполнил", DONE: "Играет (цель не достигнута)", NOT_STARTED: "Не начал" },
     late: "Да",
   },
 };
@@ -766,17 +802,20 @@ const ASSIGNMENT_CSV: Texts<{ head: string[]; status: Record<AssignmentStatus, s
 export function assignmentCsv(grid: AssignmentGrid, lang: Lang = "uz"): string {
   const q = csvCell;
   const l = ASSIGNMENT_CSV[lang] ?? ASSIGNMENT_CSV.uz;
+  // O'yin-topshiriq (B90): foiz o'rniga «ball/maqsad»
+  const game = grid.assignment.kind === "GAME";
+  const head = game ? l.head.map((h, i) => (i === 3 ? l.headGame : h)) : l.head;
   const rows = grid.rows.map((r) =>
     [
       r.firstName ?? r.displayName ?? "",
       r.lastName ?? "",
-      l.status[r.status] ?? r.status,
-      r.bestScorePct ?? "",
+      (game ? l.statusGame : l.status)[r.status] ?? r.status,
+      game ? `${r.points ?? 0}/${grid.assignment.goalPoints ?? ""}` : (r.bestScorePct ?? ""),
       ddmmyyyy(r.completedAt),
       r.late ? l.late : "",
     ].map(q).join(";"),
   );
-  return "\ufeff" + [l.head.map(q).join(";"), ...rows].join("\r\n");
+  return "\ufeff" + [head.map(q).join(";"), ...rows].join("\r\n");
 }
 
 // ============================ Savollar hisoboti (B57) ============================
@@ -1131,18 +1170,27 @@ export function filterErasByGrade<T extends { code: string }>(eras: T[], rows: C
 /** Topshiriq muddati standarti (kun). */
 export const KIT_DUE_DAYS = 7;
 
+/** Davrda o'ynash mumkin bo'lgan o'yinlar (B90: o'yin-topshiriq mastyori; «Bugungi dars» bilan bir xil hisob). */
+export const fetchKitGames = (eraCode: string) =>
+  teacherApi<string[]>(`/api/teacher/kit/${encodeURIComponent(eraCode)}/games`);
+
 /**
  * «Bugungi dars» havolalari — hammasi shu yerda, yo'llar o'zgarsa bitta joyda tuzatiladi.
- * Sinf jangi: /oqituvchi/jang (mavzu query'si sahifa tomonidan hali o'qilmaydi).
+ * Sinf jangi: /oqituvchi/jang — sahifa `?scope=` (mavzu oldindan tanlanadi) va `?mode=qala`
+ * (B88: «Qal'ani himoya qil» rejimi) query'larini o'qiydi.
  * Topshiriq: sinf sahifasining «Topshiriqlar» yorlig'i, mavzu va muddat query bilan.
  */
 export function kitLinks(eraCode: string) {
   const scope = `era:${eraCode}`;
   return {
     sinfJangi: `/oqituvchi/jang?scope=${encodeURIComponent(scope)}`,
+    /** «Qal'ani himoya qil» (B88): butun sinf qo'shinga qarshi, davr mavzusi tanlangan. */
+    qala: `/oqituvchi/jang?scope=${encodeURIComponent(scope)}&mode=qala`,
     games: (kind: GameKind) => gameHref(kind, eraCode, { projector: true }),
     print: printHref(scope, "packet"),
     assign: (classId?: number | string | null) => assignHref(classId, scope),
+    /** O'yin-topshiriq (B90): mastyor o'yin va davr tanlangan holda ochiladi. */
+    assignGame: (kind: GameKind, classId?: number | string | null) => assignHref(classId, gameScope(kind, eraCode)),
     film: (id: number) => `/filmlar?film=${id}`,
     hero: (slug: string) => `/qahramonlar/${slug}`,
     lesson: `/oqituvchi/dars/${eraCode}`,
@@ -1155,11 +1203,12 @@ export function assignHref(classId: number | string | null | undefined, scope: s
   return `/oqituvchi/sinf/${classId}?scope=${encodeURIComponent(scope)}&due=${days}#topshiriqlar`;
 }
 
-/** «scope=era:x&due=7» query'ini o'qiydi; noto'g'ri bo'lsa null. */
+/** «scope=era:x&due=7» (B90: «game:juftlash:temuriylar» ham) query'ini o'qiydi; noto'g'ri bo'lsa null. */
 export function parseAssignPrefill(search: string): { scope: string; days: number } | null {
   const q = new URLSearchParams(search);
   const scope = q.get("scope");
-  if (!scope || !/^(era|hero|film):.+/.test(scope)) return null;
+  if (!scope || !/^(era|hero|film):.+|^game:[a-z-]{2,20}:[A-Za-z0-9_-]{1,80}$/.test(scope)) return null;
+  if (scope.startsWith("game:") && parseGameScope(scope) === null) return null;
   const due = Number(q.get("due"));
   const days = Number.isInteger(due) && due >= 1 && due <= 60 ? due : KIT_DUE_DAYS;
   return { scope, days };

@@ -6,12 +6,18 @@ import {
   GAME_UI,
   gameHref,
   parsePoint,
+  qachonBigStep,
+  qachonStart,
+  qachonTotal,
   readRecord,
   recordKey,
+  saveHighScore,
   saveRecord,
+  type Verdict,
   tartiblaAnswers,
   tartiblaMove,
   toViewBox,
+  yearPct,
 } from "../games";
 
 afterEach(() => {
@@ -114,7 +120,12 @@ describe("matnlar va havolalar", () => {
         expect(GAME_TXT[lang][kind].desc.length).toBeGreaterThan(0);
       }
     }
-    expect(GAME_KINDS).toHaveLength(5);
+    expect(GAME_KINDS).toHaveLength(6);
+    expect(GAME_KINDS[5]).toBe("qachon");
+    expect(GAME_TXT.uz.qachon.title).toBe("Qachon?");
+    expect(GAME_TXT.ru.qachon.title).toBe("Когда?");
+    expect(GAME_UI.uz.subtitle).toContain("oltita o'yin");
+    expect(GAME_UI.ru.subtitle).toContain("шесть игр");
     expect(GAME_TXT.uz.juftlash.title).toBe("Juftlash");
     expect(GAME_TXT.ru.juftlash.title).toBe("Пары");
   });
@@ -130,5 +141,61 @@ describe("matnlar va havolalar", () => {
       "/oyinlar?kind=tartibla&era=temuriylar&projector=1",
     );
     expect(gameHref("tezkor", null)).toBe("/oyinlar?kind=tezkor");
+    expect(gameHref("qachon", "temuriylar", { projector: true })).toBe(
+      "/oyinlar?kind=qachon&era=temuriylar&projector=1",
+    );
+  });
+});
+
+describe("Qachon? yordamchilari (B86)", () => {
+  const verdict = (note: string | null): Verdict => ({ itemId: "e1", expected: "1370", got: null, ok: false, note });
+
+  it("yearPct shkala o'rnini beradi va chetga qisadi", () => {
+    expect(yearPct(1370, 1370, 1510)).toBe(0);
+    expect(yearPct(1510, 1370, 1510)).toBe(100);
+    expect(yearPct(1440, 1370, 1510)).toBe(50);
+    expect(yearPct(1000, 1370, 1510)).toBe(0);
+    expect(yearPct(2000, 1370, 1510)).toBe(100);
+    expect(yearPct(5, 10, 10)).toBe(0);
+  });
+
+  it("qachonBigStep shkala kengligiga qarab", () => {
+    expect(qachonBigStep(1370, 1510)).toBe(10);
+    expect(qachonBigStep(-1500, -300)).toBe(100);
+    expect(qachonBigStep(0, 600)).toBe(50);
+    expect(qachonBigStep(0, 200)).toBe(10);
+  });
+
+  it("qachonStart — shkala o'rtasi, butun son", () => {
+    expect(qachonStart(1370, 1510)).toBe(1440);
+    expect(Number.isInteger(qachonStart(-335, -250))).toBe(true);
+  });
+
+  it("qachonTotal note dagi ballarni qo'shadi, son emasini tashlaydi", () => {
+    expect(qachonTotal([verdict("100"), verdict("62"), verdict(null), verdict("abc"), verdict("0")])).toBe(162);
+    expect(qachonTotal([])).toBe(0);
+  });
+
+  it("saveHighScore: ko'p — yaxshi, 0 saqlanmaydi", () => {
+    const key = recordKey("qachon", "temuriylar");
+    expect(key).toBe("tirik-game-rec:qachon:temuriylar");
+    expect(saveHighScore(key, 0)).toBe(false);
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(saveHighScore(key, 300)).toBe(true);
+    expect(saveHighScore(key, 250)).toBe(false);
+    expect(saveHighScore(key, 300)).toBe(false);
+    expect(saveHighScore(key, 412)).toBe(true);
+    expect(readRecord(key)).toBe(412);
+  });
+
+  it("saveHighScore localStorage xatosida yiqilmaydi", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => saveHighScore(recordKey("qachon", "x"), 100)).not.toThrow();
+    expect(saveHighScore(recordKey("qachon", "x"), 100)).toBe(true);
   });
 });

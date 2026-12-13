@@ -54,17 +54,3 @@ export default function Logo({
     </span>
   );
 }
-
-/** To'liq lokap — belgi va «TIRIK TARIX» yozuvi birga (och fonli yuzalar uchun). */
-export function LogoLockup({ className = "" }: { className?: string }) {
-  return (
-    <Image
-      src="/logo/tirik-tarix-logo.png"
-      alt="Tirik tarix"
-      width={603}
-      height={694}
-      className={className}
-      sizes="(max-width: 640px) 60vw, 320px"
-    />
-  );
-}

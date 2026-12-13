@@ -143,7 +143,7 @@ public class DailyQuestService {
         boolean allDone = quests.stream().allMatch(Quest::done);
         boolean chestOpened = dailyChestRepository.existsByProfileIdAndDay(profileId, today);
         return new DailyState(today, quests, allDone, chestOpened, CHEST_XP,
-                profile.getStreakDays(), today.equals(profile.getLastActiveDate()));
+                profile.liveStreak(today), today.equals(profile.getLastActiveDate()));
     }
 
     private long progressOf(QuestKind kind, String clientId, Long profileId, OffsetDateTime start) {

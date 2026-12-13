@@ -25,4 +25,8 @@ public interface ClassroomAssignmentRepository extends JpaRepository<ClassroomAs
     /** Muddati [from, to) oralig'iga tushgan yopilmagan topshiriqlar — tungi bildirishnomalar (B29). */
     List<ClassroomAssignment> findByClosedAtIsNullAndDueAtGreaterThanEqualAndDueAtLessThan(
             java.time.OffsetDateTime from, java.time.OffsetDateTime to);
+
+    /** Halol nazorat (B91): muddati kelgan, javoblari hali ochilmagan topshiriqlar (RevealScheduler). */
+    List<ClassroomAssignment> findByRevealAfterDueTrueAndRevealedAtIsNullAndDueAtLessThanEqual(
+            java.time.OffsetDateTime now);
 }

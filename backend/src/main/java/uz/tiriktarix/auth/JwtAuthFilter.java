@@ -5,7 +5,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -13,14 +17,42 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Bearer tokenni o'qib, SecurityContext ga AuthPrincipal ni qo'yadi. */
+/**
+ * Bearer tokenni o'qib, SecurityContext ga AuthPrincipal ni qo'yadi.
+ *
+ * <p>O'qituvchi va admin tokenlari (rol USER emas) bazadagi joriy rol bilan solishtiriladi
+ * ({@value #ROLE_TTL_MS} ms kesh): admin o'qituvchini pasaytirsa yoki hisobni o'chirsa, eski
+ * token 30 kun davomida /api/teacher/** ga (bolalarning ismlari, parol tiklash) kirishda
+ * qolmaydi. Hisob o'chirilgan — token e'tiborga olinmaydi; rol o'zgargan — bazadagi rol ishlaydi.
+ */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    static final long ROLE_TTL_MS = 30_000L;
+
+    /** Bazadagi rol keshi: {@code role == null} — hisob yo'q. */
+    private record CachedRole(String role, long atMs) {
+    }
+
     private final JwtService jwtService;
+    /** null — eski sinovlar: rol tokendan olinadi. */
+    private final UserRepository users;
+    private final Clock clock;
+    private final ConcurrentHashMap<Long, CachedRole> roles = new ConcurrentHashMap<>();
 
     public JwtAuthFilter(JwtService jwtService) {
+        this(jwtService, null, Clock.systemUTC());
+    }
+
+    @Autowired
+    public JwtAuthFilter(JwtService jwtService, UserRepository users) {
+        this(jwtService, users, Clock.systemUTC());
+    }
+
+    JwtAuthFilter(JwtService jwtService, UserRepository users, Clock clock) {
         this.jwtService = jwtService;
+        this.users = users;
+        this.clock = clock;
     }
 
     @Override
@@ -30,15 +62,38 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             JwtService.Parsed parsed = jwtService.parse(header.substring(7));
-            if (parsed != null) {
-                var principal = new AuthPrincipal(parsed.userId(), parsed.clientId(), parsed.role());
+            String role = parsed == null ? null : effectiveRole(parsed);
+            if (role != null) {
+                var principal = new AuthPrincipal(parsed.userId(), parsed.clientId(), role);
                 // Spring Security «ROLE_» prefiksini o'zi qo'shmaydi — hasRole("ADMIN")
                 // aynan ROLE_ADMIN vakolatini qidiradi.
-                var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + parsed.role()));
+                var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * Amaldagi rol: oddiy (USER) token — o'zi; yuqori rol — bazadagi joriy rol (keshlangan).
+     * {@code null} — hisob o'chirilgan, token e'tiborga olinmaydi.
+     */
+    String effectiveRole(JwtService.Parsed parsed) {
+        String claimed = parsed.role();
+        if (users == null || User.ROLE_USER.equals(claimed) || parsed.userId() == null) {
+            return claimed;
+        }
+        long now = clock.millis();
+        CachedRole cached = roles.get(parsed.userId());
+        if (cached == null || now - cached.atMs() >= ROLE_TTL_MS) {
+            Optional<User> user = users.findById(parsed.userId());
+            cached = new CachedRole(user.map(User::getRole).orElse(null), now);
+            if (roles.size() > 10_000) {
+                roles.clear();
+            }
+            roles.put(parsed.userId(), cached);
+        }
+        return cached.role();
     }
 }

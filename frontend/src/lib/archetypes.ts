@@ -13,7 +13,7 @@
  *
  *   • `ArchetypeCode` — KODDA qoladi va shunday qolishi kerak. Har bir tipning
  *     qo'lda chizilgan tasviri bor (`Character.tsx` dagi LOOKS, `WarriorFigure`
- *     dagi REAL_LOOKS, `Avatar3D` dagi renderlar). Bu birlashma tipi shu
+ *     dagi REAL_LOOKS). Bu birlashma tipi shu
  *     jadvallarning KALITI: bazaga chizmasi yo'q yangi tip qo'shilsa,
  *     kompilyator darhol aytadi. Ro'yxatni bazadan olsak, bu himoya yo'qoladi
  *     va bola bo'sh figurani ko'rardi.
@@ -25,9 +25,7 @@ import { Lang } from "@/lib/lang";
 /**
  * Chizmasi bor tiplar — YAGONA ro'yxat.
  *
- * Tip birlashmasi shundan chiqariladi (pastda), va ish paytida tekshirish ham
- * shu yerdan ({@link hasArtwork}). Ilgari bu ro'yxat uchinchi marta
- * `Avatar3D.tsx` ichida `KNOWN` to'plami sifatida takrorlangan edi.
+ * Tip birlashmasi shundan chiqariladi (pastda).
  */
 export const ARCHETYPE_CODES = [
   "jangchi",
@@ -43,11 +41,6 @@ export const ARCHETYPE_CODES = [
 ] as const;
 
 export type ArchetypeCode = (typeof ARCHETYPE_CODES)[number];
-
-/** Bazadan kelgan kodning chizmasi bormi. */
-export function hasArtwork(code: string | null | undefined): code is ArchetypeCode {
-  return code != null && (ARCHETYPE_CODES as readonly string[]).includes(code);
-}
 
 /** Serverdan keladigan tip. `code` — kalit, u hech qachon tarjima qilinmaydi. */
 export type Archetype = {

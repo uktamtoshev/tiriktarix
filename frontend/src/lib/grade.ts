@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
-import { read, useResource } from "@/lib/cache";
+import { useResource } from "@/lib/cache";
 
 /**
  * O'quvchining sinfi (B34): «Nechinchi sinfdasan?» savoliga javob.
@@ -122,11 +122,6 @@ const CURRICULUM_TTL_MS = 3_600_000;
 export const EMPTY_CURRICULUM: CurriculumRow[] = [];
 
 const loadCurriculum = () => api<CurriculumRow[]>("/api/eras/curriculum");
-
-/** Jadval umumiy keshdan (`read("curriculum")`): sahifalar orasida qayta so'ralmaydi. */
-export function fetchCurriculum(): Promise<CurriculumRow[]> {
-  return read("curriculum", loadCurriculum, CURRICULUM_TTL_MS);
-}
 
 /** Jadval hook'i: yuklanguncha (yoki xato bo'lsa) bo'sh ro'yxat — tartib o'zgarmaydi. */
 export function useCurriculum(): CurriculumRow[] {

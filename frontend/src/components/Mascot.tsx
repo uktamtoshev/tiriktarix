@@ -121,9 +121,11 @@ export default function Mascot() {
         popOut("happy", txt.idle.happy, 5);
       } else {
         const shields = p.streakShields > 0 ? txt.withShields(p.streakShields) : "";
+        // Seriya haqida faqat u hali tirik bo'lsa (kecha faol — «xavf ostida»): uzilgan seriyaning
+        // eski soni bilan «davom ettiramizmi?» deyish noto'g'ri (server ham tirik qiymat beradi)
         popOut(
           "sad",
-          p.streakDays > 0 ? txt.streak(p.streakDays) + shields : txt.idle.sad,
+          p.streakDays > 0 && p.streakAtRisk ? txt.streak(p.streakDays) + shields : txt.idle.sad,
           7
         );
       }

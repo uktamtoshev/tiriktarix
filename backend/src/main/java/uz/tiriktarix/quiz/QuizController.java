@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.chat.ProbeService;
+import uz.tiriktarix.profile.ProfileService;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
 import uz.tiriktarix.quiz.QuizService.BestScore;
 import uz.tiriktarix.quiz.QuizService.Difficulty;
@@ -26,7 +27,7 @@ import uz.tiriktarix.quiz.QuizService.SubmitResult;
 @RequestMapping("/api/quiz")
 public class QuizController {
 
-    public record SubmitRequest(@NotBlank String clientId, @NotBlank String scope,
+    public record SubmitRequest(@NotBlank @Size(max = 64) String clientId, @NotBlank @Size(max = 200) String scope,
                                 Difficulty difficulty,
                                 @NotEmpty @Size(max = QuizService.MAX_ANSWERS) List<AnswerItem> answers) {
 
@@ -45,10 +46,12 @@ public class QuizController {
 
     private final QuizService quizService;
     private final ProbeService probeService;
+    private final ProfileService profileService;
 
-    public QuizController(QuizService quizService, ProbeService probeService) {
+    public QuizController(QuizService quizService, ProbeService probeService, ProfileService profileService) {
         this.quizService = quizService;
         this.probeService = probeService;
+        this.profileService = profileService;
     }
 
     @GetMapping("/hero/{slug}")
@@ -126,7 +129,10 @@ public class QuizController {
     }
 
     @PostMapping("/submit")
-    public SubmitResult submit(@Valid @RequestBody SubmitRequest request) {
+    public SubmitResult submit(@Valid @RequestBody SubmitRequest request,
+                               @AuthenticationPrincipal AuthPrincipal principal) {
+        // Hisobga bog'langan profilga natija (XP, seriya, topshiriq bajarilishi) faqat egasidan
+        profileService.requireOwnerIfLinked(request.clientId(), principal == null ? null : principal.clientId());
         return quizService.submit(request.clientId(), request.scope(),
                 request.difficultyOrDefault(), request.answers());
     }

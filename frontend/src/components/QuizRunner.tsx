@@ -22,6 +22,7 @@ import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
+import { httpStatus } from "@/lib/serverError";
 import { useLite } from "@/lib/lite";
 import QuestionFeedback from "@/components/QuestionFeedback";
 import NextSteps from "@/components/NextSteps";
@@ -77,6 +78,9 @@ const TXT = {
     reviewKeepGoing: "Продолжай — закроется в следующий раз",
     reviewAgain: "Повторить оставшиеся",
     reviewBack: "Вернуться к испытаниям",
+    sealedConfirm: "После отправки ответы изменить нельзя",
+    sealedMascot: "Ответы приняты! Результат увидишь после срока.",
+    sealedSend: "Да, отправить",
   },
   uz: {
     unlocked: (name: string) => `Yangi jihoz ochildi: ${name}!`,
@@ -126,6 +130,9 @@ const TXT = {
     reviewKeepGoing: "Davom et — keyingi safar yopiladi",
     reviewAgain: "Qolganlarini takrorlash",
     reviewBack: "Sinovlarga qaytish",
+    sealedConfirm: "Yuborgandan keyin javobni o'zgartirib bo'lmaydi",
+    sealedMascot: "Javoblaring qabul qilindi! Natijani muddat tugagach ko'rasan.",
+    sealedSend: "Ha, yuborish",
   },
   uk: {
     unlocked: (name: string) => `Відкрито нове спорядження: ${name}!`,
@@ -175,6 +182,9 @@ const TXT = {
     reviewKeepGoing: "Продовжуй — закриється наступного разу",
     reviewAgain: "Повторити решту",
     reviewBack: "Повернутися до випробувань",
+    sealedConfirm: "Після надсилання відповіді змінити не можна",
+    sealedMascot: "Відповіді прийнято! Результат побачиш після терміну.",
+    sealedSend: "Так, надіслати",
   },
 };
 
@@ -211,8 +221,18 @@ type Props = {
   /**
    * `review` — xatolar daftaridagi takrorlash: taymersiz, holat saqlanmaydi,
    * natijada «Yopildi: N ta xato» ko'rsatiladi (XP faqat yopilganlar uchun).
+   * `sealed` — halol nazorat (B91): darhol tekshiruv, maslahat va taymer yo'q, javobni
+   * yuborguncha o'zgartirish mumkin; natija ekranida faqat `renderSealed` (ball ko'rsatilmaydi).
    */
-  mode?: "quiz" | "review";
+  mode?: "quiz" | "review" | "sealed";
+  /** `sealed` rejimida yuborilgandan keyingi blok («Javoblaring qabul qilindi…»). */
+  renderSealed?: (result: SubmitResult) => ReactNode;
+  /**
+   * Server yuborishni 409 bilan rad etdi (nazorat yopildi yoki javoblar boshqa oynadan
+   * allaqachon yuborilgan). Berilsa, «aloqa xatosi va qayta yuborish» o'rniga shu chaqiriladi —
+   * sahifa holatni qayta so'raydi (LOCKED/SUBMITTED): takroriy yuborish baribir 409 olardi.
+   */
+  onSubmitConflict?: () => void;
   /**
    * Natijada xatolar bo'lsa «Xatolarni hozir takrorlash» tugmasi chiqadi va shu
    * funksiya noto'g'ri javob berilgan savollar id lari bilan chaqiriladi.
@@ -292,13 +312,17 @@ export default function QuizRunner({
   onExit,
   onStudy,
   onAskHero,
+  renderSealed,
+  onSubmitConflict,
 }: Props) {
   const isReview = mode === "review";
-  /* B22: savolma-savol tahlil va qulflangan javoblar. Xatolar daftarida (review) eski
-     tartib: javobni o'zgartirish, orqaga qaytish — tahlil faqat yakunda. */
-  const instant = !isReview;
-  // Daftardagi takrorlash doim taymersiz — bola shoshmasdan o'ylasin
-  const timerSeconds = isReview ? undefined : timerSecondsProp;
+  /* Halol nazorat (B91): javoblar muddatgacha yopiq — tahlil ham, ball ham ko'rsatilmaydi */
+  const isSealed = mode === "sealed";
+  /* B22: savolma-savol tahlil va qulflangan javoblar. Xatolar daftarida (review) va
+     nazoratda (sealed) eski tartib: javobni o'zgartirish, orqaga qaytish. */
+  const instant = mode === "quiz";
+  // Daftardagi takrorlash va nazorat doim taymersiz — bola shoshmasdan o'ylasin
+  const timerSeconds = isReview || isSealed ? undefined : timerSecondsProp;
   const t = useT(TXT);
   const { lang } = useLang();
   /* `submit` — taymer effektidagi barqaror `useCallback`. Til almashganda u
@@ -359,7 +383,7 @@ export default function QuizRunner({
      tahlilni (to'g'ri javob, izoh, karta) shoshilmay o'qishi uchun */
   const [paused, setPaused] = useState(false);
   const hintAllowed =
-    !isReview && difficulty !== "HARD" && (scope.startsWith("era:") || scope.startsWith("hero:"));
+    instant && difficulty !== "HARD" && (scope.startsWith("era:") || scope.startsWith("hero:"));
   /* Tiklashda taymer saqlangan joydan davom etadi (kamida 1 soniya: 0 bo'lsa darrov yakunlanadi). */
   const [secondsLeft, setSecondsLeft] = useState(
     restored && timerSeconds && restored.secondsLeft !== null
@@ -399,7 +423,15 @@ export default function QuizRunner({
                 answers: payload,
               }),
             });
-      } catch {
+      } catch (e) {
+        if (onSubmitConflict && httpStatus(e) === 409) {
+          // Qaror yakuniy: qayta yuborish yo'q, saqlangan holat kerak emas
+          clearQuiz(storageKey);
+          setSubmitting(false);
+          setConfirmFinish(false);
+          onSubmitConflict();
+          return;
+        }
         // Aloqa uzildi: yana yuborishga ruxsat, javoblar va saqlangan holat joyida
         submittedRef.current = false;
         setSubmitError(true);
@@ -415,6 +447,12 @@ export default function QuizRunner({
       clearQuiz(storageKey);
       // Yakunlangan sinov ham «oxirgi joy» — vaqt tamg'asi yangilanadi
       if (resumeRef.current) rememberLast({ kind: "quiz", ...resumeRef.current });
+      if (isSealed) {
+        // Nazorat: natija yopiq — salyut ham, ballga qarab gap ham yo'q
+        tellMascot("happy", tRef.current.sealedMascot);
+        onFinished?.(res);
+        return;
+      }
       if (res.score >= Math.ceil(res.total * 0.8)) {
         fireConfetti();
       }
@@ -453,7 +491,7 @@ export default function QuizRunner({
       }
       onFinished?.(res);
     },
-    [questions, scope, difficulty, onFinished, storageKey, clientId, submitter, isReview]
+    [questions, scope, difficulty, onFinished, storageKey, clientId, submitter, isReview, isSealed, onSubmitConflict]
   );
 
   useEffect(() => {
@@ -522,7 +560,7 @@ export default function QuizRunner({
 
   /* Natija kelganda savol → javob kolodasi sessiyaga yoziladi (faqat o'rganish
      tugmasi ulangan joyda): /testlar dagi «O'rganish (oxirgi sinov)» uni o'qiydi. */
-  const studyEnabled = !!onStudy && !isReview && scope !== "riddle";
+  const studyEnabled = !!onStudy && instant && scope !== "riddle";
   useEffect(() => {
     if (!studyEnabled || !result) return;
     saveQuizDeck(scope, quizToDeck(questions, result.reviews, lang));
@@ -530,6 +568,11 @@ export default function QuizRunner({
 
   if (questions.length === 0) {
     return <p className="text-sm text-dust">{t.noQuestions}</p>;
+  }
+
+  if (result && isSealed) {
+    // Halol nazorat: ball, tahlil, tavsiyalar yo'q — faqat «qabul qilindi»
+    return <div className="space-y-5">{renderSealed?.(result)}</div>;
   }
 
   if (result) {
@@ -725,7 +768,8 @@ export default function QuizRunner({
   const shown = quizQuestion(q, lang);
   const answeredCount = chosen.filter((c) => c !== null).length;
   const unansweredCount = questions.length - answeredCount;
-  const showConfirm = confirmFinish && unansweredCount > 0;
+  // Nazoratda yuborish qaytarib bo'lmaydi — javobsiz savol bo'lmasa ham so'raladi
+  const showConfirm = confirmFinish && (unansweredCount > 0 || isSealed);
   const timerRatio = timerSeconds ? secondsLeft / timerSeconds : 0;
   const urgent = secondsLeft <= 10;
   const review = reviews[current];
@@ -940,7 +984,7 @@ export default function QuizRunner({
             size="sm"
             className="min-h-[44px]"
             disabled={submitting || answeredCount === 0}
-            onClick={() => (unansweredCount > 0 ? setConfirmFinish(true) : submit(chosen))}
+            onClick={() => (unansweredCount > 0 || isSealed ? setConfirmFinish(true) : submit(chosen))}
           >
             {submitting ? t.submitting : t.finish}
           </Button>
@@ -969,7 +1013,8 @@ export default function QuizRunner({
       {showConfirm && (
         <div role="alert">
         <Panel tone="hollow" className="tt-reveal space-y-4 p-5">
-          <p className="text-sm text-parchment">{t.unansweredLeft(unansweredCount)}</p>
+          {unansweredCount > 0 && <p className="text-sm text-parchment">{t.unansweredLeft(unansweredCount)}</p>}
+          {isSealed && <p className="text-sm font-semibold text-zar-bright">{t.sealedConfirm}</p>}
           <div className="flex flex-wrap gap-3">
             <Button
               variant="zar"
@@ -978,7 +1023,7 @@ export default function QuizRunner({
               disabled={submitting}
               onClick={() => submit(chosen)}
             >
-              {submitting ? t.submitting : t.finishAnyway}
+              {submitting ? t.submitting : isSealed && unansweredCount === 0 ? t.sealedSend : t.finishAnyway}
             </Button>
             <Button
               variant="steel"

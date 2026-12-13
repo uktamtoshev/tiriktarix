@@ -31,6 +31,19 @@ const cinzel = Cinzel({
   weight: ["600", "700"],
 });
 
+/**
+ * Kirill sarlavhalar uchun — Cinzel kirillni bilmaydi, brauzer Georgia'ga
+ * tushardi: uning қ/ҳ/ў dumchalari uzun, qo'shni harf va qator tagiga kirib
+ * ketardi. Cormorant Garamond'da dumcha qisqa. Faqat kirill to'plami yuklanadi.
+ */
+const cormorantCyr = Cormorant_Garamond({
+  variable: "--font-display-cyr",
+  subsets: ["cyrillic", "cyrillic-ext"],
+  weight: ["600", "700"],
+  // Zaxira shrift butun Unicode'ni egallab, lotin harflarini Cinzel'dan tortib olardi.
+  adjustFontFallback: false,
+});
+
 /** Qahramon iqtiboslari — Cormorant Garamond, faqat kursiv 400. */
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
@@ -100,7 +113,7 @@ export default function RootLayout({
     */
     <html
       lang="uz"
-      className={`${inter.variable} ${cinzel.variable} ${cormorant.variable} h-full antialiased`}
+      className={`${inter.variable} ${cinzel.variable} ${cormorantCyr.variable} ${cormorant.variable} h-full antialiased`}
       // data-lite atributini brauzer gidratatsiyadan oldin qo'yadi (liteBoot) — bu kutilgan farq
       suppressHydrationWarning
     >

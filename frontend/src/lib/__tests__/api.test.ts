@@ -193,6 +193,93 @@ describe("authApi()", () => {
   });
 });
 
+/**
+ * Yaroqsiz token (muddati o'tgan yoki eski kalit bilan imzolangan): server 401 beradi —
+ * sessiya o'zi tozalanadi va sarlavha 'tirik-xp' orqali «mehmon» holatiga o'tadi.
+ */
+describe("401 — eskirgan sessiya", () => {
+  const TOKEN = "tirik-tarix-token";
+  const unauthorized = () =>
+    vi.fn().mockResolvedValue({ ok: false, status: 401, json: () => Promise.reject(new Error("no json")) });
+
+  async function signedIn() {
+    const mod = await load("uz");
+    mod.saveSession("eski-token", "cid-1", "USER");
+    return mod;
+  }
+
+  it("authApi: token bilan ketgan so'rovga 401 — chiqiladi va sarlavha xabardor qilinadi", async () => {
+    vi.stubGlobal("fetch", unauthorized());
+    const { authApi, getToken } = await signedIn();
+    const events = vi.fn();
+    window.addEventListener("tirik-xp", events);
+    try {
+      const err = await authApi("/api/me/notifications").catch((e: unknown) => e);
+      expect(err).toMatchObject({ kind: "http", status: 401 });
+      expect(getToken()).toBeNull();
+      expect(window.localStorage.getItem("tirik-tarix-role")).toBeNull();
+      expect(events).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("tirik-xp", events);
+    }
+  });
+
+  it("api(): egasi yo'lida token bilan 401 — ham chiqiladi", async () => {
+    vi.stubGlobal("fetch", unauthorized());
+    const { api, getToken } = await signedIn();
+    await api("/api/profile/cid-1/stats").catch(() => undefined);
+    expect(getToken()).toBeNull();
+  });
+
+  it("403 sessiyani o'chirmaydi (begona profil — token yaroqli)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 403, json: () => Promise.reject(new Error("no json")) }),
+    );
+    const { authApi, getToken } = await signedIn();
+    await authApi("/api/kimbu/today").catch(() => undefined);
+    expect(getToken()).toBe("eski-token");
+  });
+
+  it("kirish so'rovining 401 i — noto'g'ri parol, sessiyaga tegilmaydi", async () => {
+    vi.stubGlobal("fetch", unauthorized());
+    const { authApi, getToken } = await signedIn();
+    await authApi("/api/auth/login", { method: "POST", body: "{}" }).catch(() => undefined);
+    expect(getToken()).toBe("eski-token");
+  });
+
+  it("tokensiz (mehmon) so'rovning 401 i hech narsani o'zgartirmaydi", async () => {
+    vi.stubGlobal("fetch", unauthorized());
+    const { authApi } = await load("uz");
+    window.localStorage.setItem("tirik-tarix-client-id", "mehmon");
+    const events = vi.fn();
+    window.addEventListener("tirik-xp", events);
+    try {
+      await authApi("/api/me/notifications").catch(() => undefined);
+      expect(events).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem("tirik-tarix-client-id")).toBe("mehmon");
+    } finally {
+      window.removeEventListener("tirik-xp", events);
+    }
+  });
+
+  it("eski so'rovning kech 401 i yangi kirishni o'chirmaydi", async () => {
+    let answer: (r: unknown) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise((resolve) => (answer = resolve))),
+    );
+    const { authApi, getToken, saveSession } = await signedIn();
+    const pending = authApi("/api/me/notifications").catch(() => undefined);
+    // So'rov yo'lda — bola shu orada qaytadan kirdi
+    saveSession("yangi-token", "cid-1", "USER");
+    answer({ ok: false, status: 401, json: () => Promise.reject(new Error("no json")) });
+    await pending;
+    expect(window.localStorage.getItem(TOKEN)).toBe("yangi-token");
+    expect(getToken()).toBe("yangi-token");
+  });
+});
+
 describe("apiErrorText()", () => {
   it("har tur va har til uchun matn beradi", async () => {
     const { apiErrorText } = await load();
@@ -249,5 +336,29 @@ describe("fetchTodo()", () => {
     resetTodoCache();
     await fetchTodo();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("OWNER_PATHS — clientId bo'yicha yoziladigan yo'llarga token", () => {
+  it("sinov, o'yin, film va o'z kartalari yo'llari token oladi", async () => {
+    const { OWNER_PATHS } = await load();
+    for (const path of [
+      "/api/profile/abc",
+      "/api/chat/amir-temur",
+      "/api/quiz/hero/amir-temur?clientId=x",
+      "/api/quiz/submit",
+      "/api/games/qachon/submit",
+      "/api/films/3/watch/complete",
+      "/api/own-cards/abc",
+    ]) {
+      expect(OWNER_PATHS.test(path), path).toBe(true);
+    }
+  });
+
+  it("ochiq yo'llar (ota-ona kartasi, reyting, davr testi) token olmaydi", async () => {
+    const { OWNER_PATHS } = await load();
+    for (const path of ["/api/parent/tok", "/api/leaderboard", "/api/quiz/era/temuriylar", "/api/quiz/submitx"]) {
+      expect(OWNER_PATHS.test(path), path).toBe(false);
+    }
   });
 });

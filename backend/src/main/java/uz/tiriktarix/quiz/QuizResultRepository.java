@@ -119,6 +119,9 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
 
     long countByProfileIdAndCreatedAtAfter(Long profileId, OffsetDateTime since);
 
+    /** Ota-ona kartasi (B50): oynadagi natijalar. */
+    List<QuizResult> findByProfileIdAndCreatedAtAfterOrderByCreatedAtDesc(Long profileId, OffsetDateTime after);
+
     // ===== O'qituvchi topshiriqlari (V337) =====
 
     /**
@@ -131,4 +134,12 @@ public interface QuizResultRepository extends JpaRepository<QuizResult, Long> {
     /** film:{id} — scope aynan shu ko'rinishda saqlanadi. */
     List<QuizResult> findByProfileIdAndScopeAndCreatedAtAfter(Long profileId, String scope,
                                                               OffsetDateTime after);
+
+    // ===== «Kim bu?» kun jumbog'i (B47, indeks V352) =====
+
+    /** «Kim bu?» (B47): bugun shu jumboqni tugatganlar (yutgan va yutqazgan). */
+    long countByScopeAndCreatedAtAfter(String scope, OffsetDateTime since);
+
+    /** «Kim bu?» (B47): bugun topganlar (score &gt; 0). */
+    long countByScopeAndScoreGreaterThanAndCreatedAtAfter(String scope, int score, OffsetDateTime since);
 }

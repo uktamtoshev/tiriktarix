@@ -63,7 +63,9 @@ export default function SiteChrome({
   milestones?: boolean;
 }) {
   const pathname = usePathname();
-  if (pathname.startsWith("/admin") || pathname.startsWith("/oqituvchi")) {
+  // ota-ona sahifasi (B50) — kattalar uchun: bolalar sarlavhasi, maskot, o'rnatish banneri yo'q.
+  // Header ham chizilmaydi — ota-ona brauzeri o'ziga bolalar profilini ochmaydi.
+  if (pathname.startsWith("/admin") || pathname.startsWith("/oqituvchi") || pathname.startsWith("/ota-ona")) {
     return null;
   }
   return (

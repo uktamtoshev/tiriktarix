@@ -1,5 +1,6 @@
 package uz.tiriktarix.leaderboard;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -275,10 +276,16 @@ public class LeaderboardService {
         return row(rank, p, xp, clientId, null);
     }
 
+    /**
+     * Jadval qatori. Begonaning clientId si hech qachon berilmaydi (umumiy reytingda ham): u
+     * profil, sinov va kartalar endpointlarida «kalit» — faqat so'rovchining o'z qatorida qoladi.
+     */
     private RowDto row(int rank, LearnerProfile p, int xp, String clientId, AvatarLook avatar) {
         Levels.LevelInfo info = Levels.of(p.getXp());
-        return new RowDto(rank, p.getClientId(), nameOf(p), info.rankEmoji(), info.rankUz(),
-                info.rankRu(), info.level(), xp, p.getStreakDays(), p.getClientId().equals(clientId), avatar);
+        boolean me = p.getClientId().equals(clientId);
+        return new RowDto(rank, me ? p.getClientId() : "", nameOf(p), info.rankEmoji(), info.rankUz(),
+                info.rankRu(), info.level(), xp, p.liveStreak(LocalDate.now(TASHKENT)),
+                me, avatar);
     }
 
     /**

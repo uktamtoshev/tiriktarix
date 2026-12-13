@@ -1,8 +1,11 @@
 package uz.tiriktarix.config;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Clock;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,6 +24,9 @@ public class IpRateLimiter {
 
     private record Window(long startMs, int count) {
     }
+
+    private static final Pattern IPV4 = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}");
+    private static final Pattern IPV6 = Pattern.compile("[0-9a-fA-F:.]*:[0-9a-fA-F:.]*");
 
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock;
@@ -60,18 +66,59 @@ public class IpRateLimiter {
     }
 
     /**
-     * Mijoz IP si. Teskari proksi ortida {@code X-Forwarded-For} ning OXIRGI qiymati (proksi
-     * qo'shgani — soxtalashtirib bo'lmaydi), aks holda ulanish manzili.
+     * Mijoz IP si. {@code X-Forwarded-For} ning OXIRGI qiymati (proksi qo'shgani) faqat so'rov
+     * ishonchli proksidan — loopback yoki ichki tarmoq (Docker ko'prigi, nginx) manzilidan — kelganda
+     * olinadi. Port tashqaridan to'g'ridan-to'g'ri ochiq bo'lsa, begona sarlavha har so'rovni yangi
+     * «IP» ga aylantirib chegaralarni chetlab o'tardi — bunday holda ulanish manzili ishlatiladi.
      */
     public static String clientIp(HttpServletRequest request) {
+        String remote = request.getRemoteAddr();
         String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
+        if (forwarded != null && !forwarded.isBlank() && trustedProxy(remote)) {
             String[] parts = forwarded.split(",");
             String last = parts[parts.length - 1].trim();
             if (!last.isEmpty() && last.length() <= 64) {
                 return last;
             }
         }
-        return request.getRemoteAddr();
+        return remote;
+    }
+
+    /** Ishonchli proksi: loopback, ichki (10/8, 172.16/12, 192.168/16, fc00::/7) yoki link-local manzil. */
+    static boolean trustedProxy(String remoteAddr) {
+        if (remoteAddr == null || remoteAddr.isBlank()) {
+            return false;
+        }
+        String literal = remoteAddr.trim();
+        if (IPV4.matcher(literal).matches()) {
+            return trustedIpv4(literal.split("\\."));
+        }
+        // Faqat IPv6 literal: ':' li matnni getByName DNS ga yubormaydi (Java 17 — ofLiteral yo'q)
+        if (!IPV6.matcher(literal).matches()) {
+            return false;
+        }
+        try {
+            InetAddress a = InetAddress.getByName(literal);
+            if (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress()) {
+                return true;
+            }
+            // IPv6 unique local (fc00::/7) — isSiteLocalAddress uni qamramaydi
+            byte[] b = a.getAddress();
+            return b.length == 16 && (b[0] & 0xFE) == 0xFC;
+        } catch (UnknownHostException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static boolean trustedIpv4(String[] parts) {
+        int[] o = new int[4];
+        for (int i = 0; i < 4; i++) {
+            o[i] = Integer.parseInt(parts[i]);
+            if (o[i] > 255) {
+                return false;
+            }
+        }
+        return o[0] == 127 || o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31)
+                || (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254);
     }
 }

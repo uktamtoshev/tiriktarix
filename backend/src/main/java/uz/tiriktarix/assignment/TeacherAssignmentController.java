@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.auth.AuthPrincipal;
 
@@ -47,6 +48,12 @@ public class TeacherAssignmentController {
                                                    @PathVariable Long id,
                                                    @RequestBody AssignmentService.CreateRequest request) {
         return service.create(teacher, id, request);
+    }
+
+    /** Halol nazorat (B91): mavzu pulida nechta savol — «o'z varianti» mumkinmi. */
+    @GetMapping("/assignments/pool")
+    public AssignmentService.PoolInfo pool(@RequestParam String scope) {
+        return service.poolInfo(scope);
     }
 
     /** Ustun × ustoz jadvali: har bir o'quvchi uchun holat. */

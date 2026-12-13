@@ -143,3 +143,104 @@ describe("AssignmentCard", () => {
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
   });
 });
+
+describe("AssignmentCard — o'yin-topshiriq (B90)", () => {
+  const game: MyAssignment = {
+    ...base, id: 42, kind: "GAME", scope: "game:juftlash:temuriylar", titleUz: "O'yin · Juftlash · Temuriylar davri",
+    titleRu: "Игра · Пары · Эпоха Тимуридов", minScore: null, status: "DONE", bestScorePct: 60,
+    href: "/oyinlar?kind=juftlash&era=temuriylar&topshiriq=42", points: 12, goalPoints: 20,
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    switchLang("uz");
+    tokenMock.mockReturnValue("jwt");
+    fetchMock.mockReset();
+  });
+
+  it("boshlagan bola: ballar, polosa va «O'ynashni davom ettirish», «Natija pastroq» yo'q", async () => {
+    fetchMock.mockResolvedValue([game]);
+    render(<AssignmentCard />);
+
+    expect(await screen.findByText("12 / 20 ball")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "12 / 20 ball" });
+    expect(bar).toHaveAttribute("aria-valuenow", "60");
+    expect(screen.queryByText(/Natija pastroq/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kamida/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /O'ynashni davom ettirish/ })).toHaveAttribute(
+      "href",
+      "/oyinlar?kind=juftlash&era=temuriylar&topshiriq=42",
+    );
+  });
+
+  it("boshlamagan bola: «O'ynash»", async () => {
+    fetchMock.mockResolvedValue([{ ...game, status: "NOT_STARTED", points: 0, bestScorePct: null }]);
+    render(<AssignmentCard />);
+    expect(await screen.findByText("0 / 20 ball")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /O'ynash/ });
+    expect(within(link).getByText("O'ynash")).toBeInTheDocument();
+  });
+
+  it("ruscha: очки ko'pligi va «Продолжить игру»", async () => {
+    switchLang("ru");
+    fetchMock.mockResolvedValue([game]);
+    render(<AssignmentCard />);
+    expect(await screen.findByText("12 / 20 очков")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Продолжить игру/ })).toBeInTheDocument();
+  });
+});
+
+describe("AssignmentCard — halol nazorat (B91)", () => {
+  const honest: MyAssignment = {
+    ...base, id: 77, status: "DONE", bestScorePct: null, href: "/vazifalar/savollar/77",
+    revealAfterDue: true, answersHidden: true, reviewReady: false,
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    switchLang("uz");
+    tokenMock.mockReturnValue("jwt");
+    fetchMock.mockReset();
+  });
+
+  it("yuborilgan: «🔒 Yuborildi · natija …», «Natija pastroq» va «Qayta urinish» yo'q", async () => {
+    fetchMock.mockResolvedValue([honest]);
+    render(<AssignmentCard />);
+    expect(await screen.findByText(/^🔒 Yuborildi · natija \d{2}\.\d{2}, \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Natija pastroq/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kamida/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("muddatdan keyin: «Javoblarni ko'rish →» topshiriq sahifasiga", async () => {
+    fetchMock.mockResolvedValue([
+      { ...honest, answersHidden: false, reviewReady: true, status: "DONE_THRESHOLD", bestScorePct: 90,
+        completedAt: new Date().toISOString() },
+    ]);
+    render(<AssignmentCard />);
+    expect(await screen.findByRole("link", { name: /Javoblarni ko'rish →/ })).toHaveAttribute(
+      "href",
+      "/vazifalar/savollar/77",
+    );
+    expect(screen.getByText("Bajarildi ✓ +20 XP")).toBeInTheDocument();
+  });
+
+  it("muddatdan keyin, chegaradan past: «Muddat o'tdi» va «Natija pastroq» yo'q — «Javoblar ochildi»", async () => {
+    fetchMock.mockResolvedValue([
+      { ...honest, titleUz: "Nazorat", titleRu: null, answersHidden: false, reviewReady: true, status: "DONE",
+        bestScorePct: 60, dueAt: inDays(-2) },
+    ]);
+    render(<AssignmentCard />);
+    expect(await screen.findByText("Nazorat")).toBeInTheDocument();
+    expect(screen.getByText("Javoblar ochildi")).toBeInTheDocument();
+    expect(screen.queryByText(/Muddat o'tdi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Natija pastroq/)).not.toBeInTheDocument();
+  });
+
+  it("ruscha: «Отправлено · результат»", async () => {
+    switchLang("ru");
+    fetchMock.mockResolvedValue([honest]);
+    render(<AssignmentCard />);
+    expect(await screen.findByText(/🔒 Отправлено · результат/)).toBeInTheDocument();
+  });
+});

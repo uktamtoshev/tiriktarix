@@ -41,8 +41,6 @@ const STATIC_PREFIXES = [
   "/mascots/",
   "/logo/",
   "/portretlar/",
-  "/map3d/",
-  "/avatar3d/",
   "/film/",
 ];
 

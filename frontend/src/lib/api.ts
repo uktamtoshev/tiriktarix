@@ -593,7 +593,7 @@ export function submitReview(
 // ===================== O'qituvchi topshiriqlari (B27) =====================
 
 /** Topshiriq turi. Server ro'yxatni o'zi beradi — noma'lum tur chizilganda yiqilmasligi kerak. */
-export type AssignmentKind = "QUIZ_ERA" | "QUIZ_HERO" | "FILM" | "HERO_TALK" | "CARDS" | "QUESTIONS";
+export type AssignmentKind = "QUIZ_ERA" | "QUIZ_HERO" | "FILM" | "HERO_TALK" | "CARDS" | "QUESTIONS" | "GAME";
 
 /** Bola holati: talab bajarilgan / qisman (natija chegaradan past) / boshlanmagan. */
 export type AssignmentStatus = "DONE_THRESHOLD" | "DONE" | "NOT_STARTED";
@@ -616,6 +616,14 @@ export type MyAssignment = {
   late: boolean;
   /** «Boshlash» tugmasi olib boradigan sahifa. */
   href: string;
+  /** O'yin-topshiriq (B90): yig'ilgan ball va maqsad; boshqa turlarda null / eski serverda yo'q. */
+  points?: number | null;
+  goalPoints?: number | null;
+  /** Halol nazorat (B91); eski serverda yo'q. `answersHidden` — yuborilgan, natija muddatdan keyin. */
+  revealAfterDue?: boolean;
+  answersHidden?: boolean;
+  /** Muddat o'tdi va bola yuborgan: tahlil ochiq. */
+  reviewReady?: boolean;
 };
 
 /**
@@ -643,6 +651,13 @@ export type TodoItem = {
   soon: boolean;
   scorePct: number | null;
   assignmentId: number | null;
+  /** Topshiriq turi (B90): «GAME» — o'yin-topshiriq; eski serverda yo'q. */
+  assignmentKind?: AssignmentKind | null;
+  /** O'yin-topshiriq: yig'ilgan ball va maqsad. */
+  points?: number | null;
+  goalPoints?: number | null;
+  /** Halol nazorat (B91): yuborilgan, natija muddat tugagach ochiladi. */
+  answersHidden?: boolean;
 };
 
 export type StreakInfo = { days: number; activeToday: boolean; atRisk: boolean };
@@ -698,9 +713,42 @@ export function resetTodoCache(): void {
   todoShared = null;
 }
 
-/** «Xatolar ustida ish» topshirig'ining savollari (GET /api/classroom/assignments/{id}/questions). */
-export function fetchAssignmentQuestions(id: number): Promise<QuizQuestion[]> {
-  return authApi<QuizQuestion[]>(`/api/classroom/assignments/${id}/questions`);
+/** Topshiriq sahifasi holati (B91): yechish / yuborilgan (yopiq) / muddat o'tdi / tahlil tayyor. */
+export type SheetState = "OPEN" | "SUBMITTED" | "LOCKED" | "REVEALED";
+
+/** GET /api/classroom/assignments/{id}/sheet — savollar faqat OPEN da (to'g'ri javobsiz). */
+export type AssignmentSheet = {
+  id: number;
+  kind: AssignmentKind;
+  titleUz: string;
+  titleRu: string | null;
+  dueAt: string;
+  revealAfterDue: boolean;
+  perPupilVariant: boolean;
+  state: SheetState;
+  questions: QuizQuestion[];
+};
+
+/** GET /api/classroom/assignments/{id}/review — halol nazorat tahlili (muddatdan keyin). */
+export type AssignmentRevealView = {
+  id: number;
+  titleUz: string;
+  titleRu: string | null;
+  score: number;
+  total: number;
+  submittedAt: string | null;
+  questions: QuizQuestion[];
+  reviews: AnswerReview[];
+};
+
+/** Topshiriq sahifasi: holat va (OPEN da) bolaning savollari — o'z varianti bo'lsa, faqat uniki. */
+export function fetchAssignmentSheet(id: number): Promise<AssignmentSheet> {
+  return authApi<AssignmentSheet>(`/api/classroom/assignments/${id}/sheet`);
+}
+
+/** Halol nazorat tahlili: muddatgacha 409, natija yo'q — 404. */
+export function fetchAssignmentReveal(id: number): Promise<AssignmentRevealView> {
+  return authApi<AssignmentRevealView>(`/api/classroom/assignments/${id}/review`);
 }
 
 /** Topshiriq savollariga javoblar: XP yo'q, javoblar topshiriq hisobiga yoziladi. */
@@ -1013,10 +1061,23 @@ function afterWrite(path: string, init?: RequestInit): void {
   if (method === "GET" || method === "HEAD") return;
   if (path.startsWith("/api/avatar")) revalidate("avatar");
   else if (path.startsWith("/api/profile/")) revalidate("profile:");
+  // Sinfga qo'shilish/chiqish: sinfga bog'liq bo'limlar (menyu, «Vazifalar») darhol yangilansin
+  else if (path.startsWith("/api/classroom/join") || path.startsWith("/api/classroom/leave")) {
+    revalidate("sinf:");
+    // Juft seriya (B89): sinf almashsa juftlik yopilgan bo'lishi mumkin
+    revalidate("juft:");
+  }
+  // Juft seriya (B89): har amaldan keyin karta va «Bugun» qatori holatni qayta o'qiydi
+  else if (path.startsWith("/api/classroom/pair")) revalidate("juft:");
 }
 
-/** Egasini token bilan tekshiradigan yo'llar (public `api()` ham token yuboradi). */
-const OWNER_PATHS = /^\/api\/(profile|chat|quiz\/hero)\//;
+/**
+ * Egasini token bilan tekshiradigan yo'llar (public `api()` ham token yuboradi): server hisobga
+ * bog'langan profilga clientId bo'yicha yozishni faqat egasiga ruxsat beradi — sinov, o'yin va
+ * film natijalari, o'z kartalari ham shu yerda (aks holda bog'langan bola 403 olardi).
+ */
+export const OWNER_PATHS =
+  /^\/api\/(?:(?:profile|chat|quiz\/hero|games|films|own-cards)\/|quiz\/submit(?:$|\?))/;
 
 export async function api<T>(
   path: string,
@@ -1035,12 +1096,33 @@ export async function api<T>(
     },
     timeoutFor(init, opts),
     async (res) => {
-      if (!res.ok) throw new ApiError("http", res.status);
+      if (!res.ok) {
+        dropStaleSession(res.status, token, path);
+        throw new ApiError("http", res.status);
+      }
       const data = (await res.json()) as T;
       afterWrite(path, init);
       return data;
     },
   );
+}
+
+/**
+ * Token bilan yuborilgan so'rovga 401 keldi — token yaroqsiz (muddati o'tgan yoki eski
+ * kalit bilan imzolangan). Aks holda sayt «kirgan, lekin hammasi yiqiladi» holatida
+ * qolardi: sarlavhada «Chiqish», har so'rov xato. Oddiy chiqish kabi sessiya tozalanadi
+ * va sarlavha xabardor qilinadi (u 'tirik-xp' da kirish belgisini qayta o'qiydi).
+ *
+ * - token yuborilmagan so'rov tegilmaydi (mehmonning 401 i — «kirish kerak», sessiya yo'q);
+ * - kirish so'rovining 401 i — noto'g'ri parol, sessiya emas;
+ * - eski so'rovning kech javobi yangi kirishni o'chirmasin: token hali o'sha bo'lsagina.
+ */
+function dropStaleSession(status: number, sentToken: string | null, path: string): void {
+  if (status !== 401 || !sentToken || typeof window === "undefined") return;
+  if (path.startsWith("/api/auth/login")) return;
+  if (getToken() !== sentToken) return;
+  logout();
+  window.dispatchEvent(new Event("tirik-xp"));
 }
 
 /**
@@ -1404,6 +1486,7 @@ export function saveSession(
   // Boshqa hisob/clientId: oldingi profil va avatar keshda qolmasin
   invalidate("profile:");
   invalidate("avatar");
+  invalidate("sinf:");
 }
 
 const ROLE_KEY = "tirik-tarix-role";
@@ -1484,6 +1567,7 @@ export function logout() {
   }
   invalidate("profile:");
   invalidate("avatar");
+  invalidate("sinf:");
 }
 
 /**
@@ -1526,6 +1610,7 @@ export async function authApi<T>(
         } catch {
           // javob JSON emas — standart xabar qoladi
         }
+        dropStaleSession(res.status, token, path);
         // HTTP kodi — chaqiruvchi «topilmadi» (404) va server/tarmoq xatosini ajrata olishi uchun
         throw new ApiError("http", res.status, message);
       }

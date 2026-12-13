@@ -235,6 +235,25 @@ class LessonKitServiceTest {
         assertTrue(service.kit("temuriylar", null, 5L).games().contains("juftlash"));
     }
 
+    /** B86: «Qachon?» — voqea yillari + tug'ilish yillari, kamida 5 ta har xil. */
+    @Test
+    void qachonGameNeedsFiveDistinctDatedYears() {
+        era();
+        Hero a = hero(1, "amir-temur", "Sohibqiron");
+        a.setBirthYear(1336);
+        Hero b = hero(2, "ulugbek", "Olim");
+        b.setBirthYear(1394);
+        Hero c = hero(3, "navoiy", "Shoir");
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(a, b, c));
+        when(events.findByEraIdOrderByYearFrom(ERA_ID)).thenReturn(List.of(
+                event(1, 1370), event(2, 1405), event(3, 1409)));
+        assertTrue(service.kit("temuriylar", null, 5L).games().contains("qachon"));
+
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(a, c));
+        when(events.findByEraIdOrderByYearFrom(ERA_ID)).thenReturn(List.of(event(1, 1370), event(2, 1405)));
+        assertFalse(service.kit("temuriylar", null, 5L).games().contains("qachon"));
+    }
+
     @Test
     void publishedFilmGivesThreeQuestionsWithKey() {
         era();
@@ -254,6 +273,24 @@ class LessonKitServiceTest {
     void unknownEraIs404() {
         when(eras.findByCode("yoq")).thenReturn(Optional.empty());
         ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> service.kit("yoq", null, 1L));
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+    }
+
+    /** B90: o'yin-topshiriq mastyori uchun o'yinlar ro'yxati — to'plamdagi {@code games} bilan bir xil. */
+    @Test
+    void gamesForMatchesKitGames() {
+        era();
+        when(heroes.findByCountryOrderByFame("UZ")).thenReturn(List.of(hero(1, "a", "A"), hero(2, "b", "B"),
+                hero(3, "c", "C"), hero(4, "d", "D")));
+        when(mapFeatures.findForEra(anyLong(), anyString(), anyInt(), anyInt()))
+                .thenReturn(List.of(city(1), city(2), city(3), city(4), city(5)));
+        List<String> games = service.gamesFor(" temuriylar ");
+        assertEquals(service.kit("temuriylar", null, 5L).games(), games);
+        assertTrue(games.contains("juftlash"));
+        assertTrue(games.contains("xaritada"));
+
+        when(eras.findByCode("yoq")).thenReturn(Optional.empty());
+        ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> service.gamesFor("yoq"));
         assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
     }
 

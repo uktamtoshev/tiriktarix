@@ -376,11 +376,32 @@ JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn spring-boot:run
 
 Переменные окружения (опционально): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
 
-Для админ-панели (см. раздел ниже): `TIRIK_TARIX_ADMIN_USERNAME`,
-`TIRIK_TARIX_ADMIN_PASSWORD` — первый аккаунт (по умолчанию `admin` /
-`tirik-tarix-dev-admin-change-me`); `TIRIK_TARIX_SECRETS_KEY` — ключ шифрования для ключей TTS/STT;
-`TIRIK_TARIX_JWT_SECRET`. **В продакшене все три обязательны** — значения по
-умолчанию годятся только для локальной работы.
+Перед запуском задайте `TIRIK_TARIX_ADMIN_PASSWORD` для первого аккаунта,
+`TIRIK_TARIX_SECRETS_KEY` для шифрования ключей TTS/STT и
+`TIRIK_TARIX_JWT_SECRET` для подписи токенов. У приложения нет встроенных
+значений для этих секретов; без них оно не запустится. Это проверяется при
+старте (`config/SecretRules`): приложение отказывается запускаться, если секрет
+не задан, пуст, слишком короткий (JWT — меньше 32 байт, ключ шифрования — меньше
+16 символов, пароль — меньше 8) или равен старому значению по умолчанию из
+истории репозитория. В сообщении об ошибке названа переменная, само значение не
+выводится. Для локального запуска также задайте `TIRIK_TARIX_ADMIN_USERNAME`
+(если нужен логин, отличный от `admin`).
+
+Локально удобно держать секреты в `backend/.env` (файл в `.gitignore`):
+
+```bash
+cd backend
+{
+  echo "TIRIK_TARIX_JWT_SECRET=$(openssl rand -hex 32)"
+  echo "TIRIK_TARIX_SECRETS_KEY=$(openssl rand -hex 32)"
+  echo "TIRIK_TARIX_ADMIN_PASSWORD=$(openssl rand -hex 12)"
+} > .env
+set -a && . ./.env && set +a
+```
+
+`tools/serve.sh` подхватывает этот файл сам. При смене `TIRIK_TARIX_JWT_SECRET`
+все выданные токены перестают действовать (нужно войти заново), при смене
+`TIRIK_TARIX_SECRETS_KEY` — сохранённые в панели ключи TTS/STT нужно ввести заново.
 
 **LLM-режим диалогов (RAG).** Если перед запуском бэкенда задать ключ Anthropic:
 
@@ -599,8 +620,8 @@ salla, sarkarda-qalpoq, tillakosh, olima-qalpoq — рисуется тольк�
 таблицы админов нет намеренно: проверка пароля, BCrypt и JWT уже написаны для
 `users`, второй экземпляр был бы только источником ошибок. Первый аккаунт
 создаётся при старте (`AdminBootstrap`), логин и пароль — из
-`TIRIK_TARIX_ADMIN_USERNAME` / `TIRIK_TARIX_ADMIN_PASSWORD` (по умолчанию
-`admin` / `tirik-tarix-dev-admin-change-me`). **Если аккаунт уже существует, пароль не трогается** —
+`TIRIK_TARIX_ADMIN_USERNAME` / `TIRIK_TARIX_ADMIN_PASSWORD` (логин по умолчанию
+`admin`, пароль необходимо задать до запуска). **Если аккаунт уже существует, пароль не трогается** —
 смена пароля через панель переживает перезапуск. У администратора нет
 ученического профиля, поэтому вход отдельный: `POST /api/admin/auth/login`, а
 `/api/auth/login` для такого аккаунта отвечает 403 с подсказкой. Токен админа

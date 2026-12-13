@@ -51,21 +51,21 @@ tirik-tarix:
     # LLM (RAG): ANTHROPIC_API_KEY o'rnatilganda ishlaydi, aks holda kalit so'z rejimi
     llm-model: ${TIRIK_TARIX_LLM_MODEL:claude-opus-4-8}
   auth:
-    # Ishlab chiqarishda TIRIK_TARIX_JWT_SECRET albatta o'rnatilsin.
-    # Quyidagi qiymat faqat lokal ishlash uchun.
-    jwt-secret: ${TIRIK_TARIX_JWT_SECRET:tirik-tarix-dev-secret-key-change-me-in-production-0123456789}
+    # Har bir muhitda alohida va tasodifiy qiymat bilan berilsin.
+    # Standart kalit yo'q: sozlanmasa, ilova xavfsiz ishlay olmaydi va ishga tushmaydi.
+    jwt-secret: ${TIRIK_TARIX_JWT_SECRET}
     token-days: 30
     # Panel sessiyasi — bir ish kuni
     admin-token-hours: ${TIRIK_TARIX_ADMIN_TOKEN_HOURS:12}
   admin:
-    # Birinchi ishga tushirishda shu hisob yaratiladi. Keyin parolni paneldan
-    # almashtirish mumkin — qayta ishga tushirish uni tiklamaydi.
+    # Birinchi ishga tushirishda shu hisob yaratiladi. Parol majburiy ravishda
+    # tashqi muhitdan beriladi; xavfsiz standart parol mavjud emas.
     username: ${TIRIK_TARIX_ADMIN_USERNAME:admin}
-    password: ${TIRIK_TARIX_ADMIN_PASSWORD:tirik-tarix-dev-admin-change-me}
+    password: ${TIRIK_TARIX_ADMIN_PASSWORD}
     # Integratsiya kalitlarini (TTS/STT/LLM) shifrlash kaliti. Ishlab
-    # chiqarishda albatta o'zgartirilsin: kalit almashsa, bazadagi shifrlangan
+    # majburiy ravishda muhitdan berilsin. Kalit almashsa, bazadagi shifrlangan
     # qiymatlarni o'qib bo'lmaydi va ularni paneldan qayta kiritish kerak.
-    secrets-key: ${TIRIK_TARIX_SECRETS_KEY:tirik-tarix-dev-secrets-key-change-me}
+    secrets-key: ${TIRIK_TARIX_SECRETS_KEY}
   quiz:
     micro-quiz-size: 10
     era-test-size: 20

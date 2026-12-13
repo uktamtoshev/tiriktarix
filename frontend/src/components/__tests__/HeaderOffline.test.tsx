@@ -20,6 +20,8 @@ const profile = {
 vi.mock("@/lib/catalog", () => ({
   useProfile: () => ({ data: profile, error: undefined, refresh: vi.fn() }),
   useAvatar: () => ({ data: undefined, error: undefined, refresh: vi.fn() }),
+  // Mehmon sinfda emas
+  useMyClass: () => ({ mine: undefined, inClass: false, error: undefined, refresh: vi.fn() }),
 }));
 
 vi.mock("@/lib/api", () => ({

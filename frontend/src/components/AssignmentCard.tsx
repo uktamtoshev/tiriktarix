@@ -8,7 +8,15 @@ import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
 import { fetchMyAssignments, getToken, MyAssignment } from "@/lib/api";
-import { ASSIGNMENT_KIND_LABEL, daysLeft, selectAssignments } from "@/lib/assignments";
+import {
+  ASSIGNMENT_KIND_LABEL,
+  daysLeft,
+  GAME_GOAL_TXT,
+  goalPct,
+  HONEST_TXT,
+  selectAssignments,
+} from "@/lib/assignments";
+import { formatDue } from "@/lib/todo";
 
 /**
  * «Ustoz topshirig'i» kartasi (B27) — bosh sahifada va /sinfim da.
@@ -61,6 +69,8 @@ const TXT = {
 export default function AssignmentCard({ compact = false }: { compact?: boolean }) {
   const t = useT(TXT);
   const kindLabel = useT(ASSIGNMENT_KIND_LABEL);
+  const goalTxt = useT(GAME_GOAL_TXT);
+  const honestTxt = useT(HONEST_TXT);
   const { lang } = useLang();
   const lite = useLite();
   const signedIn = useSyncExternalStore(NO_SUBSCRIBE, hasToken, noToken);
@@ -98,6 +108,20 @@ export default function AssignmentCard({ compact = false }: { compact?: boolean 
             const title = lang === "ru" && a.titleRu ? a.titleRu : a.titleUz;
             const done = a.status === "DONE_THRESHOLD";
             const xp = a.late ? Math.floor(a.bonusXp / 2) : a.bonusXp;
+            // O'yin-topshiriq (B90): foiz chegarasi o'rniga ballar yig'indisi va polosa; «yiqilish» yo'q
+            const game = a.kind === "GAME";
+            const goal = game && a.goalPoints ? a.goalPoints : null;
+            const pointsText = goal !== null ? goalTxt.points(a.points ?? 0, goal) : null;
+            const pct = goal !== null ? goalPct(a.points, goal) : 0;
+            // Halol nazorat (B91): yuborilgan — natija muddatgacha yopiq, qayta urinish yo'q;
+            // muddatdan keyin — «Javoblarni ko'rish»
+            const hidden = !!a.answersHidden;
+            const reviewReady = !!a.reviewReady;
+            const action = reviewReady
+              ? honestTxt.seeAnswers
+              : game
+                ? a.status === "DONE" ? goalTxt.keepPlaying : goalTxt.play
+                : a.status === "DONE" ? t.retry : t.start;
             return (
               <li
                 key={a.id}
@@ -106,24 +130,45 @@ export default function AssignmentCard({ compact = false }: { compact?: boolean 
                 <div className="min-w-0">
                   <p className="text-sm font-semibold leading-relaxed text-marble sm:text-base">
                     {/* Bajarilganda muddat qatori chalg'itadi («Muddat o'tdi» + «Bajarildi») */}
-                    {done ? title : `${title} — ${t.left(left)}`}
+                    {/* Nazorat tahlili ochilgan — ish topshirilgan, «Muddat o'tdi» qarzdek ko'rinmasin */}
+                    {done || hidden || reviewReady ? title : `${title} — ${t.left(left)}`}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-dust">
                     <Badge tone="dust">{kindLabel[a.kind] ?? a.kind}</Badge>
-                    {a.minScore !== null && !done && <span>{t.minScore(a.minScore)}</span>}
+                    {!game && a.minScore !== null && !done && !hidden && <span>{t.minScore(a.minScore)}</span>}
+                    {pointsText !== null && <Badge tone="zar">{pointsText}</Badge>}
                     {done && <Badge tone="feruza">{a.late ? t.doneLate(xp) : t.doneOnTime(xp)}</Badge>}
-                    {a.status === "DONE" && <Badge tone="qon">{t.lower(a.bestScorePct)}</Badge>}
+                    {hidden && <Badge tone="dust">{honestTxt.sealedBadge(formatDue(a.dueAt))}</Badge>}
+                    {reviewReady && <Badge tone="dust">{honestTxt.reviewReady}</Badge>}
+                    {!game && !hidden && !reviewReady && a.status === "DONE" && (
+                      <Badge tone="qon">{t.lower(a.bestScorePct)}</Badge>
+                    )}
                   </div>
+                  {pointsText !== null && (
+                    <div
+                      role="progressbar"
+                      aria-label={pointsText}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                      className="mt-2 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-steel-2/70"
+                    >
+                      <div
+                        className={`h-full rounded-full ${done ? "bg-feruza" : "bg-zar"} ${lite ? "" : "transition-[width] duration-500"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
-                {!done && (
+                {((!done && !hidden) || reviewReady) && (
                   <ButtonLink
                     href={a.href}
-                    variant="zar"
+                    variant={reviewReady ? "steel" : "zar"}
                     size="md"
                     className="min-h-[44px] shrink-0"
-                    aria-label={`${a.status === "DONE" ? t.retry : t.start}: ${title}`}
+                    aria-label={`${action}: ${title}`}
                   >
-                    {a.status === "DONE" ? t.retry : t.start}
+                    {action}
                   </ButtonLink>
                 )}
               </li>

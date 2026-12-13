@@ -12,6 +12,7 @@ import Button, { ButtonLink } from "@/components/ui/Button";
 import { Star } from "@/components/ui/Ornament";
 import AssignmentCard from "@/components/AssignmentCard";
 import ClassLeaderboard from "@/components/ClassLeaderboard";
+import PairStreakCard from "@/components/PairStreak";
 
 const TXT = {
   ru: {
@@ -548,6 +549,8 @@ export default function SinfimPage() {
           )}
           {/* Ustoz topshirig'i (B27): sinfdagi bolaga muddatli topshiriq, bo'lmasa karta chizilmaydi */}
           <AssignmentCard />
+          {/* Juft seriya (B89): sinfdosh bilan umumiy olov */}
+          <PairStreakCard inClass />
           {/* Sinf reytingi (B25): o'rin, haftalik podium va sinf ro'yxati */}
           <ClassLeaderboard />
           </>

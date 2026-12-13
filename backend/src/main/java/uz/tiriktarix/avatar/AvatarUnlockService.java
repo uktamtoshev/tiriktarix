@@ -113,6 +113,10 @@ public class AvatarUnlockService {
                 }
                 continue;
             }
+            // Halol nazorat (B91) muddatgacha yopiq, «Kim bu?» (B47) — urinish kodi: xatosiz test emas
+            if (scope.startsWith("assignment:") || scope.startsWith("kimbu:")) {
+                continue;
+            }
             if (flawless) {
                 perfect++;
             }

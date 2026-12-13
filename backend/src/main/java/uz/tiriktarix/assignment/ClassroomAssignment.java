@@ -16,6 +16,13 @@ import java.time.OffsetDateTime;
  * ({@code quiz_results}, {@code film_watches}, {@code conversations},
  * {@code card_sessions}) topshiriq berilgan paytdan keyingisi bo'yicha
  * hisoblanadi ({@link AssignmentService}).
+ *
+ * <p>HALOL NAZORAT (B91, V353). Sinov topshirig'ida ({@link Kind#isQuiz()}) ikki bayroq:
+ * {@code revealAfterDue} — javoblar va natija muddat tugagach ochiladi (bitta urinish,
+ * muddatdan keyin yuborib bo'lmaydi); {@code perPupilVariant} — har bola puldan o'z
+ * deterministik variantini oladi. Ikkalasidan biri yoqilgan topshiriq umumiy /testlar da
+ * emas, o'z sahifasida yechiladi (scope {@code assignment:{id}}). {@code revealedAt} —
+ * RevealScheduler javoblarni ochgan payt (bildirishnoma va xatolar daftari bir marta).
  */
 @Entity
 @Table(name = "classroom_assignments")
@@ -25,7 +32,9 @@ public class ClassroomAssignment {
     public enum Kind {
         QUIZ_ERA, QUIZ_HERO, FILM, HERO_TALK, CARDS,
         /** Aniq savollar ro'yxati (B57: «Shu savollardan topshiriq»), scope doim {@code questions}. */
-        QUESTIONS;
+        QUESTIONS,
+        /** O'yin-topshiriq (B90): scope game:{tur}:{davr}, maqsad — goalPoints. */
+        GAME;
 
         /** Sinov turlari — natijaga ({@code minScore}) qaraladi. */
         public boolean isQuiz() {
@@ -35,6 +44,11 @@ public class ClassroomAssignment {
         /** Natija foizi (chegara) mazmunli turlar: sinov, film testi va savollar ro'yxati. */
         public boolean hasScore() {
             return isQuiz() || this == FILM || this == QUESTIONS;
+        }
+
+        /** O'yin-topshiriq (B90): bajarilgani ballar yig'indisi bo'yicha. */
+        public boolean isGame() {
+            return this == GAME;
         }
     }
 
@@ -75,12 +89,30 @@ public class ClassroomAssignment {
     /** Kirishsiz qisqa havola kodi (V349): tiriktarix.uz/v/K7P3; 4 belgi, yagona. */
     private String guestCode;
 
+    /** Maqsad (B90, V351): jami ball; faqat GAME, boshqalarida null. */
+    private Integer goalPoints;
+
+    /** Halol nazorat (B91, V353): javoblar muddat tugagach ochiladi. */
+    private boolean revealAfterDue;
+
+    /** Halol nazorat (B91, V353): har bir o'quvchiga o'z varianti. */
+    private boolean perPupilVariant;
+
+    /** Javoblar ochilgan payt (RevealScheduler); null — hali ochilmagan. */
+    private OffsetDateTime revealedAt;
+
     protected ClassroomAssignment() {
     }
 
     public ClassroomAssignment(Long classroomId, Long teacherUserId, Kind kind, String scope,
                                String titleUz, String titleRu, OffsetDateTime dueAt,
                                Integer minScore, Integer attempts, int bonusXp) {
+        this(classroomId, teacherUserId, kind, scope, titleUz, titleRu, dueAt, minScore, attempts, bonusXp, null);
+    }
+
+    public ClassroomAssignment(Long classroomId, Long teacherUserId, Kind kind, String scope,
+                               String titleUz, String titleRu, OffsetDateTime dueAt,
+                               Integer minScore, Integer attempts, int bonusXp, Integer goalPoints) {
         this.classroomId = classroomId;
         this.teacherUserId = teacherUserId;
         this.kind = kind;
@@ -91,6 +123,7 @@ public class ClassroomAssignment {
         this.minScore = minScore;
         this.attempts = attempts;
         this.bonusXp = bonusXp;
+        this.goalPoints = goalPoints;
         this.createdAt = OffsetDateTime.now();
     }
 
@@ -160,5 +193,43 @@ public class ClassroomAssignment {
 
     public void setGuestCode(String guestCode) {
         this.guestCode = guestCode;
+    }
+
+    public Integer getGoalPoints() {
+        return goalPoints;
+    }
+
+    public boolean isRevealAfterDue() {
+        return revealAfterDue;
+    }
+
+    public void setRevealAfterDue(boolean revealAfterDue) {
+        this.revealAfterDue = revealAfterDue;
+    }
+
+    public boolean isPerPupilVariant() {
+        return perPupilVariant;
+    }
+
+    public void setPerPupilVariant(boolean perPupilVariant) {
+        this.perPupilVariant = perPupilVariant;
+    }
+
+    public OffsetDateTime getRevealedAt() {
+        return revealedAt;
+    }
+
+    public void setRevealedAt(OffsetDateTime revealedAt) {
+        this.revealedAt = revealedAt;
+    }
+
+    /** Halol nazorat (B91): topshiriq o'z sahifasida yechiladi (scope assignment:{id}). */
+    public boolean isHonest() {
+        return kind != null && kind.isQuiz() && (revealAfterDue || perPupilVariant);
+    }
+
+    /** Javoblar hali yopiq: «muddatdan keyin» rejimi va muddat kelmagan. */
+    public boolean isSealedAt(OffsetDateTime now) {
+        return revealAfterDue && dueAt != null && now.isBefore(dueAt);
     }
 }

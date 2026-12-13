@@ -98,17 +98,20 @@ function fireConfetti() {
 
 /**
  * Umumiy natija lavhasi: hisob, «+N XP», mashq eslatmasi, tugmalar. Salyut va maskot
- * xabari faqat yengil rejim O'CHIQ bo'lganda.
+ * xabari faqat yengil rejim O'CHIQ bo'lganda. `headline` (B86 «Qachon?») — katta son o'rniga
+ * boshqa o'lchov («412 / 500 ball»); benuqson/yaxshi baholash baribir `score/total` bo'yicha.
  */
 export default function GameResultPanel({
   result,
   onAgain,
   onOther,
+  headline,
   children,
 }: {
   result: GameResult;
   onAgain: () => void;
   onOther: () => void;
+  headline?: { value: number; max: number; unit: string };
   children?: ReactNode;
 }) {
   const ui = useT(GAME_UI);
@@ -152,8 +155,10 @@ export default function GameResultPanel({
         {ui.result}
       </p>
       <p className="tt-gold-text mt-4 font-display text-6xl font-bold">
-        {result.score}
-        <span className="text-3xl text-zar/75"> / {result.total}</span>
+        {headline ? headline.value : result.score}
+        <span className="text-3xl text-zar/75">
+          {headline ? ` / ${headline.max} ${headline.unit}` : ` / ${result.total}`}
+        </span>
       </p>
       <p className="mt-3 font-quote text-lg italic text-parchment">
         {perfect ? ui.perfect : good ? ui.good : ui.tryMore}

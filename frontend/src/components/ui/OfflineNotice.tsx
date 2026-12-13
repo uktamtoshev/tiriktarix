@@ -4,18 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, apiErrorText, isOffline } from "@/lib/api";
 import { useLang, useT, type Texts } from "@/lib/lang";
 import Panel from "./Panel";
-import Button from "./Button";
+import Button, { ButtonLink } from "./Button";
 
-const TXT: Texts<{ retry: string; retrying: string; back: string }> = {
+const TXT: Texts<{ retry: string; retrying: string; back: string; denied: string; signIn: string }> = {
   uz: {
     retry: "Qayta urinish",
     retrying: "Urinilmoqda…",
     back: "Internet qaytdi — qayta yuklanmoqda",
+    denied: "Bu ma'lumot hisobga bog'langan — ko'rish uchun hisobingga kir.",
+    signIn: "Kirish",
   },
   ru: {
     retry: "Попробовать снова",
     retrying: "Пробуем…",
     back: "Интернет вернулся — загружаем",
+    denied: "Эти данные привязаны к аккаунту — войди, чтобы их увидеть.",
+    signIn: "Войти",
   },
 };
 
@@ -44,6 +48,8 @@ function BrokenChain() {
  *
  * `error` — api() tashlagan ApiError bo'lsa, uning turiga qarab matn
  * tanlanadi; boshqa xato yoki bo'sh bo'lsa — «aloqa yo'q» matni.
+ * 401/403 — aloqa emas, ruxsat: kod va «Qayta urinish» o'rniga kirish havolasi
+ * (qayta urinish baribir yordam bermaydi).
  */
 export default function OfflineNotice({
   error,
@@ -77,25 +83,34 @@ export default function OfflineNotice({
   }, []);
 
   const apiErr = error instanceof ApiError ? error : null;
-  const message = apiErr
+  const denied = apiErr?.status === 401 || apiErr?.status === 403;
+  const message = denied
+    ? t.denied
+    : apiErr
     ? apiErrorText(apiErr.kind, lang, apiErr.status)
     : apiErrorText("offline", lang);
   // Brauzer hozir ham «offline» desa — sababi aniq: internet yo'q.
-  const text = isOffline() ? apiErrorText("offline", lang) : message;
+  const text = isOffline() && !denied ? apiErrorText("offline", lang) : message;
 
   return (
     <div role="alert">
       <Panel tone="hollow" corners className="space-y-4 p-6 text-center">
-        <BrokenChain />
-        <p className="text-sm leading-relaxed text-[#e8a99f]">{text}</p>
+        {!denied && <BrokenChain />}
+        <p className={`text-sm leading-relaxed ${denied ? "text-dust" : "text-[#e8a99f]"}`}>{text}</p>
         {auto && (
           <p className="text-xs text-dust" role="status">
             {t.back}
           </p>
         )}
-        <Button variant="zar" size="sm" onClick={onRetry} disabled={retrying} className="min-h-[44px]">
-          {retrying ? t.retrying : t.retry}
-        </Button>
+        {denied ? (
+          <ButtonLink href="/kirish" variant="zar" size="sm" className="min-h-[44px]">
+            {t.signIn}
+          </ButtonLink>
+        ) : (
+          <Button variant="zar" size="sm" onClick={onRetry} disabled={retrying} className="min-h-[44px]">
+            {retrying ? t.retrying : t.retry}
+          </Button>
+        )}
       </Panel>
     </div>
   );

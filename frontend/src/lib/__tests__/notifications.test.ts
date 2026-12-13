@@ -91,6 +91,8 @@ describe("matn va emoji", () => {
   it("emoji: tur bo'yicha, noma'lumi uchun qo'ng'iroq", () => {
     expect(emojiFor("ACHIEVEMENT")).toBe("🏆");
     expect(emojiFor("SOMETHING_NEW")).toBe("🔔");
+    // Halol nazorat (B91): javoblar ochildi
+    expect(emojiFor("ASSIGNMENT_REVEALED")).toBe("🔓");
   });
 
   it("belgi: 99 dan ko'p — 99+", () => {
