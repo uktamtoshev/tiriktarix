@@ -78,6 +78,10 @@ public class KimBuService {
     private final Clock clock;
 
     private final Map<String, Progress> progress = new ConcurrentHashMap<>();
+    /** Portret fayl nomi javob ismini ochib qo'yadi — mijozga faqat tasodifiy ishora beriladi. */
+    private final Map<String, String> portraitByRef = new ConcurrentHashMap<>();
+    private final Map<String, String> refByPortrait = new ConcurrentHashMap<>();
+    private final java.security.SecureRandom secureRandom = new java.security.SecureRandom();
     private volatile Puzzle cached;
     private volatile StatsCache statsCache;
 
@@ -372,7 +376,27 @@ public class KimBuService {
                 .toList();
     }
 
-    private static Hints hintsOf(Puzzle puzzle, int open) {
+    /** Portret uchun tasodifiy ishora: «/kim-bu/portret/{ref}» — fayl nomi mijozga chiqmaydi. */
+    String portraitRef(String portraitUrl) {
+        if (portraitUrl == null) {
+            return null;
+        }
+        String ref = refByPortrait.computeIfAbsent(portraitUrl, u -> {
+            byte[] b = new byte[12];
+            secureRandom.nextBytes(b);
+            String r = java.util.HexFormat.of().formatHex(b);
+            portraitByRef.put(r, u);
+            return r;
+        });
+        return "/kim-bu/portret/" + ref;
+    }
+
+    /** Frontend marshruti uchun: ishora → haqiqiy portret yo'li. */
+    public Optional<String> resolvePortrait(String ref) {
+        return Optional.ofNullable(portraitByRef.get(ref));
+    }
+
+    private Hints hintsOf(Puzzle puzzle, int open) {
         Hero a = puzzle.answer();
         Era era = puzzle.era();
         return new Hints(open,
@@ -382,7 +406,7 @@ public class KimBuService {
                 open >= 2 && a.getBirthYear() != null ? centuryOf(a.getBirthYear()) : null,
                 open >= 3 ? a.getTitleUz() : null,
                 open >= 3 ? a.getTitleRu() : null,
-                open >= 4 ? a.getPortraitUrl() : null);
+                open >= 4 ? portraitRef(a.getPortraitUrl()) : null);
     }
 
     private Optional<LearnerProfile> requireOwnerIfLinked(String clientId, String principalClientId) {

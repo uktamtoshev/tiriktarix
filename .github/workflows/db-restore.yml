@@ -1,0 +1,188 @@
+name: Restore production DB (manual, DESTRUCTIVE)
+
+# QO'LDA ishga tushiriladigan vazifa: serverdagi nusxadan bazani TIKLAYDI (joriy ma'lumot ustiga yoziladi).
+# Tartib: (1) joriy bazaning xavfsizlik nusxasi `before_restore_*.dump`; (2) backend to'xtatiladi;
+# (3) pg_restore --clean; (4) backend qayta yoqiladi. Nusxa GitHub'ga chiqmaydi.
+# DIQQAT: tiklangan baza eski Flyway versiyasida bo'lsa, backend obrazi (`latest`) yangi migratsiyalarni
+# qayta qo'llaydi. SINALMAGAN: birinchi marta ishga tushirishdan oldin nusxa nomini `ls` bilan tekshiring.
+#
+# Ishga tushirish: Actions → "Restore production DB" → Run workflow, confirm = RESTORE.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dump_file:
+        description: "Serverdagi nusxa fayli nomi (masalan tirik_tarix_before_ux6_20261113_164924.dump)"
+        required: true
+      confirm:
+        description: "Tasdiqlash uchun RESTORE deb yozing"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-restore
+  cancel-in-progress: false
+
+env:
+  BACKEND_SERVICE_NAME: tirik-tarix-backend
+  SSH_USER: root
+  SSH_PORT: 22
+  BACKUP_DIR: /root/tirik-tarix-backups
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: ${{ github.event.inputs.confirm == 'RESTORE' }}
+
+    env:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      BACKEND_ENV_FILE: ${{ secrets.BACKEND_ENV_FILE }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      DUMP_FILE: ${{ github.event.inputs.dump_file }}
+
+    steps:
+      - name: Validate input
+        run: |
+          case "$DUMP_FILE" in
+            *[!A-Za-z0-9._-]*|""|.*) echo "XATO: fayl nomi noto'g'ri"; exit 1;;
+            *.dump) ;;
+            *) echo "XATO: fayl .dump bilan tugashi kerak"; exit 1;;
+          esac
+
+      - name: Prepare SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Restore database on the server
+        run: |
+          ssh \
+            -i ~/.ssh/id_rsa \
+            -o StrictHostKeyChecking=no \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 \
+            -p "${SSH_PORT}" \
+            "${SSH_USER}@${SERVER_HOST}" \
+            bash -s -- "${BACKEND_ENV_FILE}" "${BACKEND_SERVICE_NAME}" "${BACKUP_DIR}" "${DUMP_FILE}" <<'REMOTE'
+          main() {
+            set -euo pipefail
+            umask 077
+            ENVF="$1"; BACKEND="$2"; DIR="$3"; FILE="$4"
+
+            say() { printf '== %s\n' "$*"; }
+            die() { printf 'XATO: %s\n' "$*" >&2; exit 1; }
+
+            [ -r "$ENVF" ] || die "env-fayl o'qilmadi (BACKEND_ENV_FILE siri noto'g'ri bo'lishi mumkin)"
+            command -v docker >/dev/null || die "serverda docker yo'q"
+
+            # Docker env-fayli: KEY=QIYMAT, qo'shtirnoqsiz — qiymat aynan shunday o'qiladi.
+            val() { { grep -E "^$1=" "$ENVF" || true; } | tail -n1 | cut -d= -f2- | tr -d '\r'; }
+
+            DB_HOST=$(val DB_HOST); DB_PORT=$(val DB_PORT); DB_NAME=$(val DB_NAME)
+            DB_USER=$(val DB_USER); DB_PASSWORD=$(val DB_PASSWORD)
+            if [ -z "$DB_HOST" ]; then
+              url=$(val SPRING_DATASOURCE_URL)
+              if [ -n "$url" ]; then
+                rest=${url#jdbc:postgresql://}
+                hostport=${rest%%/*}
+                dbq=${rest#*/}
+                DB_NAME=${dbq%%\?*}
+                DB_HOST=${hostport%%:*}
+                case "$hostport" in *:*) DB_PORT=${hostport##*:} ;; esac
+                DB_USER=$(val SPRING_DATASOURCE_USERNAME)
+                DB_PASSWORD=$(val SPRING_DATASOURCE_PASSWORD)
+              fi
+            fi
+            DB_PORT=${DB_PORT:-5432}
+            DB_NAME=${DB_NAME:-tirik_tarix}
+            if [ -z "$DB_HOST" ] || [ -z "$DB_USER" ]; then
+              echo "env-fayldagi kalitlar (faqat nomlari):"
+              cut -d= -f1 "$ENVF" | grep -E '^[A-Za-z_][A-Za-z0-9_]*$' | sort -u | tr '\n' ' ' || true
+              echo
+              die "bazaga ulanish sozlamalari topilmadi (DB_HOST/DB_USER yoki SPRING_DATASOURCE_*)"
+            fi
+
+            # Jurnal ochiq: ulanish xatosida psql bazaning manzilini yozib yuboradi. Runner'dan
+            # bu qiymatlarni butun jurnalda yashirishni so'raymiz (::add-mask::).
+            for v in "$DB_HOST" "$DB_USER" "$DB_PASSWORD"; do
+              if [ -n "$v" ]; then printf '::add-mask::%s\n' "$v"; fi
+            done
+
+            export PGPASSWORD="$DB_PASSWORD"
+            PGA=(-h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER")
+
+            # Dump ilova konteyneri bilan BIR XIL tarmoqdan olinadi: ilova bazaga qanday
+            # yetib borsa (IP, host, port), pg_dump ham shunday yetib boradi.
+            if [ "$(docker inspect -f '{{.State.Running}}' "$BACKEND" 2>/dev/null || true)" = "true" ]; then
+              NET="container:$BACKEND"
+            else
+              NET=host
+            fi
+            say "tarmoq: $NET"
+
+            # stdin'ga tegmaymiz (-i yo'q): skript oqimini buzmasligi uchun.
+            run() { local img=$1; shift; docker run --rm --network "$NET" -e PGPASSWORD "$img" "$@"; }
+
+            pulled=""
+            PARTIAL=""
+            ensure_image() {
+              if ! docker image inspect "$1" >/dev/null 2>&1; then
+                docker pull -q "$1" >/dev/null
+                pulled="$pulled $1"
+              fi
+            }
+            cleanup() {
+              [ -n "$PARTIAL" ] && rm -f "$PARTIAL"
+              for i in $pulled; do docker rmi "$i" >/dev/null 2>&1 || true; done
+            }
+            trap cleanup EXIT
+
+            [ -s "$DIR/$FILE" ] || die "nusxa topilmadi: $FILE (mavjudlari: $(ls "$DIR" | tr '\n' ' '))"
+
+            if [ "$(docker inspect -f '{{.State.Running}}' "$BACKEND" 2>/dev/null || true)" = "true" ]; then
+              NET="container:$BACKEND"
+            else
+              NET=host
+            fi
+            run() { local img=$1; shift; docker run --rm --network "$NET" -e PGPASSWORD "$img" "$@"; }
+            BASE=postgres:17-alpine
+            major=$(run "$BASE" psql "${PGA[@]}" -d "$DB_NAME" -tAc \
+              "select current_setting('server_version_num')::int / 10000" | tr -d '[:space:]')
+            case "$major" in ''|*[!0-9]*) die "bazaga ulanib bo'lmadi" ;; esac
+            IMG=$BASE
+            [ "$major" -gt 17 ] && IMG="postgres:${major}-alpine"
+            docker image inspect "$IMG" >/dev/null 2>&1 || docker pull -q "$IMG" >/dev/null
+
+            ts=$(date -u +%Y%m%d_%H%M%S)
+            SAFE="$DIR/tirik_tarix_before_restore_${ts}.dump"
+            say "1/4 xavfsizlik nusxasi: $(basename "$SAFE")"
+            run "$IMG" pg_dump "${PGA[@]}" -d "$DB_NAME" -Fc > "$SAFE"
+            [ -s "$SAFE" ] || die "xavfsizlik nusxasi bo'sh — tiklash to'xtatildi"
+
+            say "2/4 backend to'xtatiladi"
+            docker stop "$BACKEND" >/dev/null
+
+            # Konteyner to'xtagach uning tarmog'i yo'qoladi — qolgani host tarmog'idan.
+            NET=host
+            say "3/4 pg_restore"
+            if docker run --rm --network "$NET" -e PGPASSWORD -v "$DIR:/backups:ro" "$IMG" \
+                 pg_restore "${PGA[@]}" -d "$DB_NAME" --clean --if-exists --no-owner --no-privileges \
+                 "/backups/$FILE"; then
+              say "pg_restore tugadi"
+            else
+              echo "OGOHLANTIRISH: pg_restore xato qaytardi (ba'zi ogohlantirishlar normal). Joriy bazani tekshiring;"
+              echo "avvalgi holat $SAFE da."
+            fi
+
+            say "4/4 backend yoqiladi"
+            docker start "$BACKEND" >/dev/null
+            say "TAYYOR. Backend jurnalini tekshiring; xavfsizlik nusxasi: $SAFE"
+          }
+          main "$@"
+          REMOTE

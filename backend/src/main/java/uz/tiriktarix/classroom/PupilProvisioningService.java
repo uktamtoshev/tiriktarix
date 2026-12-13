@@ -198,6 +198,7 @@ public class PupilProvisioningService {
         }
         String password = wordPassword(random);
         user.setPasswordHash(passwordEncoder.encode(password));
+        user.revokeTokens();
         users.save(user);
         return new Credential(p.getId(), p.getFirstName(), p.getLastName(), user.getUsername(), password);
     }

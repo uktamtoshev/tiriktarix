@@ -45,6 +45,14 @@ public class KimBuController {
         return service.today(clientId, principal == null ? null : principal.clientId());
     }
 
+    /** Portret ishorasi → fayl yo'li (faqat Next marshruti chaqiradi). */
+    @GetMapping("/portrait/{ref}")
+    public java.util.Map<String, String> portrait(@org.springframework.web.bind.annotation.PathVariable @Size(max = 64) String ref) {
+        String url = service.resolvePortrait(ref).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        return java.util.Map.of("url", url);
+    }
+
     @PostMapping("/guess")
     public KimBu.DayState guess(@Valid @RequestBody GuessRequest request,
                                 @AuthenticationPrincipal AuthPrincipal principal,

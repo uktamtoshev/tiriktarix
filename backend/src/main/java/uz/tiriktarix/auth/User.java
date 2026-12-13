@@ -45,6 +45,9 @@ public class User {
 
     private OffsetDateTime teacherReviewedAt;
 
+    /** V356: shu paytdan oldin berilgan tokenlar yaroqsiz (parol boshqa kishi tomonidan tiklanganda). */
+    private OffsetDateTime tokensValidAfter;
+
     protected User() {
     }
 
@@ -69,6 +72,15 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public OffsetDateTime getTokensValidAfter() {
+        return tokensValidAfter;
+    }
+
+    /** Eski tokenlarni bekor qiladi: parolni o'qituvchi/admin tiklaganda chaqiriladi. */
+    public void revokeTokens() {
+        this.tokensValidAfter = OffsetDateTime.now();
     }
 
     public void setPasswordHash(String passwordHash) {

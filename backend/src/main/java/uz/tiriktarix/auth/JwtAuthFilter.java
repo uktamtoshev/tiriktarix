@@ -30,8 +30,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     static final long ROLE_TTL_MS = 30_000L;
 
-    /** Bazadagi rol keshi: {@code role == null} — hisob yo'q. */
-    private record CachedRole(String role, long atMs) {
+    /** Bazadagi rol keshi: {@code role == null} — hisob yo'q; validAfterSec — tokenlar bekor qilingan vaqt. */
+    private record CachedRole(String role, long atMs, Long validAfterSec) {
     }
 
     private final JwtService jwtService;
@@ -76,24 +76,32 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Amaldagi rol: oddiy (USER) token — o'zi; yuqori rol — bazadagi joriy rol (keshlangan).
-     * {@code null} — hisob o'chirilgan, token e'tiborga olinmaydi.
+     * Amaldagi rol: yuqori rol — bazadagi joriy rol (keshlangan); hamma tokenlar uchun —
+     * parol boshqa kishi tomonidan tiklangandan keyin berilmagan token rad etiladi.
+     * {@code null} — hisob o'chirilgan yoki token bekor qilingan, e'tiborga olinmaydi.
      */
     String effectiveRole(JwtService.Parsed parsed) {
         String claimed = parsed.role();
-        if (users == null || User.ROLE_USER.equals(claimed) || parsed.userId() == null) {
+        if (users == null || parsed.userId() == null) {
             return claimed;
         }
         long now = clock.millis();
         CachedRole cached = roles.get(parsed.userId());
         if (cached == null || now - cached.atMs() >= ROLE_TTL_MS) {
             Optional<User> user = users.findById(parsed.userId());
-            cached = new CachedRole(user.map(User::getRole).orElse(null), now);
+            cached = new CachedRole(user.map(User::getRole).orElse(null), now,
+                    user.map(User::getTokensValidAfter).map(t -> t.toEpochSecond()).orElse(null));
             if (roles.size() > 10_000) {
                 roles.clear();
             }
             roles.put(parsed.userId(), cached);
         }
-        return cached.role();
+        if (cached.validAfterSec() != null
+                && (parsed.issuedAtSec() == null || parsed.issuedAtSec() < cached.validAfterSec())) {
+            return null;
+        }
+        // Oddiy (USER) token hisob o'chirilgan bo'lsa ham eskicha ishlayveradi (guruh o'yinlari va h.k.),
+        // faqat bekor qilingan bo'lsa rad etiladi; yuqori rol — bazadagi joriy rol.
+        return User.ROLE_USER.equals(claimed) ? claimed : cached.role();
     }
 }

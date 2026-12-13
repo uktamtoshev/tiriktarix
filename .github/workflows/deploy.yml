@@ -104,6 +104,36 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
 
+      # Backend sirlar yo'q bo'lsa ishga tushmaydi (SecretRules). Eski konteyner to'xtatilgandan
+      # KEYIN buni bilish — sayt uzilishi; shuning uchun env-fayl serverda OLDINDAN tekshiriladi.
+      # Jurnalga faqat o'zgaruvchi nomi chiqadi, qiymatning o'zi — hech qachon.
+      - name: Check backend env file on server
+        run: |
+          ssh \
+            -i ~/.ssh/id_rsa \
+            -o StrictHostKeyChecking=no \
+            -p ${SSH_PORT} \
+            ${SSH_USER}@${SERVER_HOST} \
+            bash -s -- "${BACKEND_ENV_FILE}" <<'REMOTE'
+          main() {
+            ENVF="$1"
+            [ -r "$ENVF" ] || { echo "XATO: env-fayl o'qilmadi"; exit 1; }
+            val() { { grep -E "^$1=" "$ENVF" || true; } | tail -n1 | cut -d= -f2- | tr -d '\r'; }
+            bad=0
+            check() {
+              v=$(val "$1")
+              len=$(printf '%s' "$v" | wc -c | tr -d ' ')
+              case "$v" in *'${'*) echo "XATO: $1 — hal qilinmagan \${...} o'rinbosari"; bad=1; return;; esac
+              if [ "$len" -lt "$2" ]; then echo "XATO: $1 berilmagan yoki juda qisqa (kerak kamida $2 belgi)"; bad=1; fi
+            }
+            check TIRIK_TARIX_JWT_SECRET 32
+            check TIRIK_TARIX_SECRETS_KEY 16
+            [ "$bad" = 0 ] || { echo "Deploy to'xtatildi: eski konteyner tegilmadi."; exit 1; }
+            echo "env-fayl: sirlar joyida"
+          }
+          main "$@"
+          REMOTE
+
       - name: Login GHCR on server
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | ssh \

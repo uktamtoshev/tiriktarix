@@ -66,12 +66,17 @@ public class JwtService {
             return new Parsed(Long.valueOf(claims.getSubject()),
                     claims.get(CLAIM_CLIENT_ID, String.class),
                     // V37 gacha berilgan tokenlarda rol yo'q — ular oddiy foydalanuvchi
-                    role == null ? User.ROLE_USER : role);
+                    role == null ? User.ROLE_USER : role,
+                    claims.getIssuedAt() == null ? null : claims.getIssuedAt().getTime() / 1000);
         } catch (Exception e) {
             return null;
         }
     }
 
-    public record Parsed(Long userId, String clientId, String role) {
+    /** issuedAtSec — tokenning berilgan vaqti (soniya); eski sinovlarda null. */
+    public record Parsed(Long userId, String clientId, String role, Long issuedAtSec) {
+        public Parsed(Long userId, String clientId, String role) {
+            this(userId, clientId, role, null);
+        }
     }
 }

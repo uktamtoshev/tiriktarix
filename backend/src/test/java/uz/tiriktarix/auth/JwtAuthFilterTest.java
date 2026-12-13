@@ -3,7 +3,6 @@ package uz.tiriktarix.auth;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,9 +44,22 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void pupilTokenIsNotCheckedAgainstDatabase() {
-        assertEquals(User.ROLE_USER, filter.effectiveRole(new JwtService.Parsed(1L, "c", User.ROLE_USER)));
-        verify(users, never()).findById(1L);
+    void pupilTokenWithoutRevocationPasses() {
+        when(users.findById(1L)).thenReturn(Optional.of(user(User.ROLE_USER)));
+        assertEquals(User.ROLE_USER, filter.effectiveRole(new JwtService.Parsed(1L, "c", User.ROLE_USER, 1L)));
+    }
+
+    @Test
+    void tokenIssuedBeforePasswordResetIsRejectedNewOneAccepted() {
+        User u = user(User.ROLE_USER);
+        u.revokeTokens();
+        long resetSec = u.getTokensValidAfter().toEpochSecond();
+        when(users.findById(2L)).thenReturn(Optional.of(u));
+        assertNull(filter.effectiveRole(new JwtService.Parsed(2L, "c", User.ROLE_USER, resetSec - 60)));
+        assertNull(filter.effectiveRole(new JwtService.Parsed(2L, "c", User.ROLE_USER, null)),
+                "iat yo'q token bekor qilingan hisobda rad etiladi");
+        assertEquals(User.ROLE_USER,
+                filter.effectiveRole(new JwtService.Parsed(2L, "c", User.ROLE_USER, resetSec + 1)));
     }
 
     @Test

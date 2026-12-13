@@ -247,6 +247,12 @@ class KimBuServiceTest {
         assertEquals(answer(), s.answerSlug());
         assertEquals(4, s.hints().open());
         assertNotNull(s.hints().portraitUrl());
+        // Fayl nomi javob ismini ochmasin: faqat tasodifiy ishora, u esa haqiqiy yo'lga yechiladi
+        assertTrue(s.hints().portraitUrl().startsWith("/kim-bu/portret/"));
+        assertFalse(s.hints().portraitUrl().contains(answer()));
+        String ref = s.hints().portraitUrl().substring("/kim-bu/portret/".length());
+        assertTrue(service.resolvePortrait(ref).isPresent());
+        assertTrue(service.resolvePortrait("ffffffffffffffffffffffff").isEmpty());
         assertNotNull(s.stats());
         verify(profiles, never()).getOrCreate(any());
     }

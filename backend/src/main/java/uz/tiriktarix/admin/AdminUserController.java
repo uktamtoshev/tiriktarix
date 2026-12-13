@@ -260,6 +260,7 @@ public class AdminUserController {
                     "Пароль должен быть не короче " + MIN_PASSWORD + " символов");
         }
         user.setPasswordHash(passwordEncoder.encode(next));
+        user.revokeTokens();
         userRepository.save(user);
         audit.log(principal, AdminAuditService.UPDATE, "USER", id,
                 "Пароль сброшен: " + user.getUsername());
