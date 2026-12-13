@@ -13,7 +13,8 @@
 import Link from "next/link";
 import { use, useEffect } from "react";
 import { rememberLastEra } from "@/lib/api";
-import { NO_ERAS, useEras } from "@/lib/catalog";
+import { NO_ERAS, useEras, useHeroes } from "@/lib/catalog";
+import EraPath from "@/components/EraPath";
 import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import Panel from "@/components/ui/Panel";
@@ -90,6 +91,7 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   // Davrlar umumiy keshdan (lib/catalog.tsx). Xato bo'lsa — bo'sh ro'yxat («topilmadi» matni)
   const { data: erasData, error: erasError } = useEras(country);
   const eras = erasData ?? (erasError ? NO_ERAS : null);
+  const { data: heroesData } = useHeroes(country);
   // Fon: shu davrning manzarasi (lib/backdrop.tsx)
   useBackdropEra(code);
 
@@ -161,6 +163,8 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
           {t.microStart}
         </ButtonLink>
       </Panel>
+
+      <EraPath eraCode={era.code} heroes={(heroesData ?? []).filter((h) => h.eraId === era.id)} />
 
       <SectionTitle overline={t.overline} title={eraName(era, lang)} />
 
