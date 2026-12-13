@@ -31,6 +31,9 @@ const TXT = {
     print: "Chop etish",
     printHint: "Test, kartochkalar va dars paketi",
     printOpen: "Chop etish →",
+    slides: "Slaydlar",
+    slidesHint: "Proyektor uchun: voqealar, ajdodlar va savollar",
+    slidesOpen: "Slaydlarni ochish →",
     assign: "Topshiriq berish",
     assignHint: (d: number) => `Mavzu to'ldirilgan, muddat — ${d} kun`,
     assignOpen: "Topshiriq yaratish →",
@@ -75,6 +78,9 @@ const TXT = {
     print: "Распечатать",
     printHint: "Тест, карточки и пакет к уроку",
     printOpen: "Распечатать →",
+    slides: "Слайды",
+    slidesHint: "Для проектора: события, предки и вопросы",
+    slidesOpen: "Открыть слайды →",
     assign: "Дать задание",
     assignHint: (d: number) => `Тема заполнена, срок — ${d} дн.`,
     assignOpen: "Создать задание →",
@@ -210,6 +216,13 @@ export default function LessonKitCard({
               {/* B88: butun sinf qo'shinga qarshi */}
               <Link href={links.qala} className={LINK}>{t.qalaOpen}</Link>
             </div>
+          </div>
+
+          {/* B92. Slaydlar */}
+          <div className={`${TILE} min-w-0 rounded-sm border border-zar/20 bg-steel/40 p-3`}>
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-marble">🖥 {t.slides}</p>
+            <p className="mt-1 text-[11px] text-dust">{t.slidesHint}</p>
+            <Link href={`${links.lesson}/slaydlar`} className={LINK}>{t.slidesOpen}</Link>
           </div>
 
           {/* 2. O'yinlar */}
