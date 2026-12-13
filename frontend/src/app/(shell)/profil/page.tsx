@@ -359,9 +359,12 @@ function PupilProfile() {
           title={t.title}
           subtitle={t.subtitle}
         />
-        <Button variant={demo ? "zar" : "steel"} size="sm" onClick={() => setDemo(!demo)}>
-          {demo ? t.demoOn : t.demoOff}
-        </Button>
+        {/* Demo — faqat xodimga: o'quvchida uydirma statistika ko'rinmasin */}
+        {role !== "USER" && (
+          <Button variant={demo ? "zar" : "steel"} size="sm" onClick={() => setDemo(!demo)}>
+            {demo ? t.demoOn : t.demoOff}
+          </Button>
+        )}
       </div>
 
       {/* ===================== Unvon lavhasi ===================== */}

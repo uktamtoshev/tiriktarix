@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { Divider } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
 import { LiteSetting, useLite, useLiteSetting } from "@/lib/lite";
 import { useMyClass } from "@/lib/catalog";
+import { getRole } from "@/lib/api";
 
 /** Ustunlar tuzilishi — yozuvlarsiz: ular TXT dan tilga qarab olinadi. */
 const COLUMNS: { key: "gates" | "knowledge"; hrefs: string[] }[] = [
   { key: "gates", hrefs: ["/qahramonlar", "/voqealar", "/xaritalar", "/filmlar"] },
-  { key: "knowledge", hrefs: ["/testlar", "/kutubxona", "/profil", "/sinfim"] },
+  { key: "knowledge", hrefs: ["/testlar", "/oyinlar", "/kim-bu", "/albom", "/kutubxona", "/profil", "/sinfim"] },
 ];
 
 const TXT = {
@@ -22,6 +24,9 @@ const TXT = {
       "/xaritalar": "Карты эпох",
       "/filmlar": "Документальные фильмы",
       "/testlar": "Испытания",
+      "/oyinlar": "Игры",
+      "/kim-bu": "Загадка дня",
+      "/albom": "Альбом предков",
       "/kutubxona": "Сокровищница — библиотека",
       "/profil": "Зал достижений",
       "/sinfim": "Мой класс",
@@ -44,6 +49,9 @@ const TXT = {
       "/xaritalar": "Zamon xaritalari",
       "/filmlar": "Hujjatli filmlar",
       "/testlar": "Sinovlar",
+      "/oyinlar": "O'yinlar",
+      "/kim-bu": "Kun jumboqi",
+      "/albom": "Ajdodlar albomi",
       "/kutubxona": "Xazina — kutubxona",
       "/profil": "Yutuqlar zali",
       "/sinfim": "Mening sinfim",
@@ -66,6 +74,9 @@ const TXT = {
       "/xaritalar": "Карти епох",
       "/filmlar": "Документальні фільми",
       "/testlar": "Випробування",
+      "/oyinlar": "Ігри",
+      "/kim-bu": "Загадка дня",
+      "/albom": "Альбом предків",
       "/kutubxona": "Скарбниця — бібліотека",
       "/profil": "Зала досягнень",
       "/sinfim": "Мій клас",
@@ -89,6 +100,19 @@ export default function Footer() {
   const lite = useLite();
   const LITE_OPTIONS: LiteSetting[] = ["auto", "on", "off"];
   const { inClass } = useMyClass();
+  // Boshqaruv paneli havolasi — faqat xodimga (bola ko'rmasin); panelga to'g'ridan /admin dan kiriladi.
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => {
+      let adminToken = false;
+      try {
+        adminToken = !!window.localStorage.getItem("tirik-tarix-admin-token");
+      } catch {
+        /* xotira yopiq */
+      }
+      setStaff(getRole() === "ADMIN" || adminToken);
+    });
+  }, []);
 
   return (
     <footer className="tt-girih tt-grain relative mt-24 border-t border-zar/25 bg-[linear-gradient(180deg,#0a0d13,#05070b)]">
@@ -134,14 +158,16 @@ export default function Footer() {
             {t.social}
           </p>
           {/* Xodimlar uchun kirish. Sahifa oxirida turadi — bu bolalar uchun
-              emas, lekin topib bo'lmaydigan darajada yashirin ham emas.
-              Havolaning o'zi hech narsa ochmaydi: panel parol so'raydi. */}
-          <Link
-            href="/admin"
-            className="mt-3 inline-flex items-center gap-2 rounded-sm border border-zar/30 bg-zar/[0.06] px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90 transition-colors hover:border-zar/60 hover:bg-zar/12 hover:text-zar-bright"
-          >
-            {t.admin}
-          </Link>
+                emas, lekin topib bo'lmaydigan darajada yashirin ham emas.
+                Havolaning o'zi hech narsa ochmaydi: panel parol so'raydi. */}
+          {staff && (
+            <Link
+              href="/admin"
+              className="mt-3 inline-flex items-center gap-2 rounded-sm border border-zar/30 bg-zar/[0.06] px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90 transition-colors hover:border-zar/60 hover:bg-zar/12 hover:text-zar-bright"
+            >
+              {t.admin}
+            </Link>
+          )}
 
           {/* Engil rejim — sust telefon uchun bezaklarni o'chirish (lib/lite.tsx).
               Sozlama sahifa pastida turadi: har sahifadan topiladi, lekin
