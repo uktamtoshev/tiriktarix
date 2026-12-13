@@ -108,3 +108,18 @@ describe("XaritadaTop — klaviatura", () => {
     expect(checkMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("XaritadaTop — «qiyin» rejim (B94)", () => {
+  it("server attempts=1 yuborsa birinchi urinishning o'zi oxirgi: reveal=true ketadi", async () => {
+    render(<XaritadaTop round={{ ...ROUND, tolerance: 25, attempts: 1 }} onAgain={vi.fn()} onOther={vi.fn()} onExpired={vi.fn()} />);
+    expect(screen.getByText("1 ta urinish qoldi")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("application"), { key: "Enter" });
+    await waitFor(() => expect(checkMock).toHaveBeenCalledTimes(1));
+    expect(checkMock.mock.calls[0][4]).toBe(true);
+  });
+
+  it("attempts yo'q (eski raund) — oddiy 2 urinish", () => {
+    setup();
+    expect(screen.getByText("Urinishlar: 2")).toBeInTheDocument();
+  });
+});

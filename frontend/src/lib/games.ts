@@ -13,7 +13,8 @@ import type { Lang, Texts } from "@/lib/lang";
 export type GameKind = "juftlash" | "tartibla" | "qaysi-davr" | "tezkor" | "xaritada" | "qachon";
 
 /** Juftlash varianti: ajdod ↔ unvon yoki voqea ↔ yil. */
-export type GameMode = "hero" | "event";
+/** Juftlash: ajdod ↔ unvon (hero) yoki voqea ↔ yil (event). Xaritada: oddiy (hero) yoki «qiyin» (B94). */
+export type GameMode = "hero" | "event" | "qiyin";
 
 export const GAME_KINDS: GameKind[] = ["juftlash", "tartibla", "qaysi-davr", "tezkor", "xaritada", "qachon"];
 
@@ -44,6 +45,8 @@ export type RoundDto = {
   /** Faqat qachon: yil shkalasi chegaralari (server har doim yuboradi, boshqalarda 0). */
   yearMin?: number;
   yearMax?: number;
+  /** Faqat xaritada: bir shaharga urinishlar soni (oddiy 2, «qiyin» 1). */
+  attempts?: number;
 };
 
 export type Verdict = {
@@ -89,7 +92,7 @@ export const GAMES: GameInfo[] = [
   { kind: "tartibla", emoji: "⏳", needsEra: true, allowAll: false },
   { kind: "qaysi-davr", emoji: "🗂️", needsEra: false, allowAll: true, allOnly: true },
   { kind: "tezkor", emoji: "⚡", needsEra: false, allowAll: true },
-  { kind: "xaritada", emoji: "📍", needsEra: true, allowAll: false },
+  { kind: "xaritada", emoji: "📍", needsEra: true, allowAll: false, modes: ["hero", "qiyin"] },
   { kind: "qachon", emoji: "📅", needsEra: true, allowAll: false },
 ];
 
@@ -124,6 +127,8 @@ export type GameUi = {
   pickEra: string;
   allEras: string;
   juftlashMode: { hero: string; event: string };
+  /** Xaritada top rejimlari (B94): oddiy / qiyin. */
+  mapMode: { hero: string; qiyin: string };
   start: string;
   loading: string;
   notEnough: string;
@@ -157,6 +162,7 @@ export const GAME_UI: Texts<GameUi> = {
     pickEra: "Davrni tanla",
     allEras: "Barcha davrlar",
     juftlashMode: { hero: "Ajdod ↔ ishi", event: "Voqea ↔ yil" },
+    mapMode: { hero: "Oddiy", qiyin: "Qiyin: 1 urinish" },
     start: "Boshlash",
     loading: "Raund tayyorlanmoqda…",
     notEnough: "Bu davr uchun ma'lumot kam — boshqasini tanla",
@@ -187,6 +193,7 @@ export const GAME_UI: Texts<GameUi> = {
     pickEra: "Выбери эпоху",
     allEras: "Все эпохи",
     juftlashMode: { hero: "Предок ↔ дело", event: "Событие ↔ год" },
+    mapMode: { hero: "Обычный", qiyin: "Сложный: 1 попытка" },
     start: "Начать",
     loading: "Готовим раунд…",
     notEnough: "Для этой эпохи мало данных — выбери другую",

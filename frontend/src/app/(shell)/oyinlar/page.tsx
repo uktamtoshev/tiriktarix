@@ -79,7 +79,10 @@ function GamesInner() {
   const rawKind = params.get("kind");
   const kind: GameKind | null = isGameKind(rawKind) ? rawKind : null;
   const info = kind ? gameInfo(kind) : null;
-  const mode: GameMode = params.get("mode") === "event" ? "event" : "hero";
+  const rawMode = params.get("mode");
+  // Rejim faqat o'z o'yinida ma'noli: juftlash — event, xaritada — qiyin
+  const mode: GameMode =
+    kind === "juftlash" && rawMode === "event" ? "event" : kind === "xaritada" && rawMode === "qiyin" ? "qiyin" : "hero";
   // «Qaysi davr?» davr tanlamaydi — doim barcha davrlar
   const era = info?.allOnly ? "all" : params.get("era");
   // Davrlar ro'yxati yuklanguncha havoladagi davrga ishonamiz (server baribir tekshiradi)
@@ -100,7 +103,7 @@ function GamesInner() {
     // Raund kechikib kelsa, yangi tanlovni bosib ketmasin
     let live = true;
     gameApi
-      .round(kind, era, kind === "juftlash" ? mode : undefined)
+      .round(kind, era, kind === "juftlash" || (kind === "xaritada" && mode === "qiyin") ? mode : undefined)
       .then((round) => {
         if (live) setOutcome({ key: roundKey, round });
       })
@@ -201,7 +204,7 @@ function GamesInner() {
                 active={mode === m}
                 onClick={() => go({ kind, era: params.get("era"), mode: m })}
               >
-                {ui.juftlashMode[m]}
+                {kind === "xaritada" ? ui.mapMode[m as "hero" | "qiyin"] : ui.juftlashMode[m as "hero" | "event"]}
               </FilterChip>
             ))}
           </div>

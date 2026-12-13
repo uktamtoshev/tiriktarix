@@ -63,12 +63,13 @@ public final class GameRound {
      * Mijozga beriladigan raund. {@code targets}: juftlashda o'ng ustun, qaysi-davrda davrlar
      * ({@code id}=kod); {@code questions} — faqat tezkor (to'g'ri javobsiz);
      * {@code tolerance} — xaritada viewBox 1000×700 birligida; qachon'da «aniq» dopuski, yil
-     * (shkala kengligining ±5 %); boshqalarda 0. {@code yearMin}/{@code yearMax} — faqat qachon:
+     * (shkala kengligining ±5 %); boshqalarda 0. {@code attempts} — faqat xaritada: bir shaharga urinishlar
+     * soni (oddiy 2, «qiyin» 1); boshqalarda 0. {@code yearMin}/{@code yearMax} — faqat qachon:
      * yil surgichi shkalasining chegaralari (o'nlikka yaxlitlangan); boshqalarda 0/0.
      */
     public record RoundDto(String roundId, String kind, String era, List<RoundItem> items,
                            List<RoundItem> targets, List<QuizService.QuestionDto> questions,
-                           int tolerance, int yearMin, int yearMax) {
+                           int tolerance, int yearMin, int yearMax, int attempts) {
     }
 
     /** Bitta javob: {@code itemId} → {@code value} (juftlash: target id; tartibla: o'rin; xarita: «x,y»). */

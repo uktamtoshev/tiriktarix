@@ -77,6 +77,10 @@ public class GameService {
     static final int MAX_ROUNDS = 5000;
     /** Xaritada bir shaharga urinishlar: shuncha xatodan keyin to'g'ri nuqta ochiladi (va ball sanalmaydi). */
     static final int MAP_ATTEMPTS = 2;
+    /** «Qiyin» xarita rejimi (B94): bitta urinish va torroq doira. Ball/XP hisobi o'zgarmaydi — faqat qiyinroq. */
+    public static final String MODE_HARD = "qiyin";
+    public static final int HARD_TOLERANCE = 25;
+    static final int HARD_ATTEMPTS = 1;
 
     // ---- B86 «Qachon?» ----
     /** Raunddagi faktlar soni (= GameXp.MIN_TOTAL). */
@@ -107,16 +111,31 @@ public class GameService {
     record StoredRound(GameKind kind, String era, Map<String, String> solution,
                        Map<String, String> notes, Instant createdAt,
                        Map<String, Integer> misses, AtomicInteger mistakes,
-                       Map<String, String> guesses, int yearMin, int yearMax) {
+                       Map<String, String> guesses, int yearMin, int yearMax, boolean hard) {
         StoredRound(GameKind kind, String era, Map<String, String> solution,
                     Map<String, String> notes, Instant createdAt) {
             this(kind, era, solution, notes, createdAt, 0, 0);
         }
 
+        /** Xarita: {@code hard} — «qiyin» rejim. */
+        StoredRound(GameKind kind, String era, Map<String, String> solution,
+                    Map<String, String> notes, Instant createdAt, boolean hard) {
+            this(kind, era, solution, notes, createdAt, new ConcurrentHashMap<>(), new AtomicInteger(),
+                    new ConcurrentHashMap<>(), 0, 0, hard);
+        }
+
+        int attempts() {
+            return hard ? HARD_ATTEMPTS : MAP_ATTEMPTS;
+        }
+
+        int tolerance() {
+            return hard ? HARD_TOLERANCE : TOLERANCE;
+        }
+
         StoredRound(GameKind kind, String era, Map<String, String> solution,
                     Map<String, String> notes, Instant createdAt, int yearMin, int yearMax) {
             this(kind, era, solution, notes, createdAt, new ConcurrentHashMap<>(), new AtomicInteger(),
-                    new ConcurrentHashMap<>(), yearMin, yearMax);
+                    new ConcurrentHashMap<>(), yearMin, yearMax, false);
         }
     }
 
@@ -189,13 +208,18 @@ public class GameService {
             case QACHON -> qachon(era);
         };
         evictOldestIfFull();
-        rounds.put(roundId, kind == GameKind.QACHON
+        boolean hard = kind == GameKind.XARITADA && MODE_HARD.equals(mode);
+        StoredRound stored = kind == GameKind.QACHON
                 ? new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant(),
                         draft.yearMin, draft.yearMax)
-                : new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant()));
-        int tolerance = kind == GameKind.XARITADA ? TOLERANCE : kind == GameKind.QACHON ? draft.tolerance : 0;
+                : kind == GameKind.XARITADA
+                        ? new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant(), hard)
+                        : new StoredRound(kind, eraKey, draft.solution, draft.notes, clock.instant());
+        rounds.put(roundId, stored);
+        int tolerance = kind == GameKind.XARITADA ? stored.tolerance()
+                : kind == GameKind.QACHON ? draft.tolerance : 0;
         return new RoundDto(roundId, kind.code(), eraKey, draft.items, draft.targets, draft.questions,
-                tolerance, draft.yearMin, draft.yearMax);
+                tolerance, draft.yearMin, draft.yearMax, kind == GameKind.XARITADA ? stored.attempts() : 0);
     }
 
     /** Tuzilgan raund: mijozga boradigan qism va yashirin yechim. */
@@ -569,12 +593,12 @@ public class GameService {
             int points = qachonPoints(first, Integer.parseInt(expected), stored.yearMin(), stored.yearMax());
             return new Check(points >= QACHON_CLOSE, expected, points);
         }
-        boolean ok = matches(kind, expected, value);
+        boolean ok = matches(kind, expected, value, stored.tolerance());
         if (!ok) {
             stored.misses().merge(itemId, 1, Integer::sum);
             stored.mistakes().incrementAndGet();
         }
-        boolean show = kind == GameKind.XARITADA && (ok || stored.misses().getOrDefault(itemId, 0) >= MAP_ATTEMPTS);
+        boolean show = kind == GameKind.XARITADA && (ok || stored.misses().getOrDefault(itemId, 0) >= stored.attempts());
         return new Check(ok, show ? expected : null, null);
     }
 
@@ -608,9 +632,9 @@ public class GameService {
                 continue;
             }
             String got = byItem.get(e.getKey());
-            boolean ok = got != null && matches(kind, e.getValue(), got);
+            boolean ok = got != null && matches(kind, e.getValue(), got, stored.tolerance());
             // Xaritada: nuqtasi ochib berilgan shahar (urinishlar tugagan) ball bermaydi
-            if (kind == GameKind.XARITADA && stored.misses().getOrDefault(e.getKey(), 0) >= MAP_ATTEMPTS) {
+            if (kind == GameKind.XARITADA && stored.misses().getOrDefault(e.getKey(), 0) >= stored.attempts()) {
                 ok = false;
             }
             if (ok) {
@@ -703,6 +727,10 @@ public class GameService {
 
     /** To'g'rimi: xaritada nuqta masofasi ≤ {@link #TOLERANCE}, boshqalarda aynan teng. */
     static boolean matches(GameKind kind, String expected, String value) {
+        return matches(kind, expected, value, TOLERANCE);
+    }
+
+    static boolean matches(GameKind kind, String expected, String value, int tolerance) {
         if (value == null) {
             return false;
         }
@@ -710,7 +738,7 @@ public class GameService {
             double[] want = parsePoint(expected);
             double[] got = parsePoint(value);
             return want != null && got != null
-                    && Math.hypot(want[0] - got[0], want[1] - got[1]) <= TOLERANCE;
+                    && Math.hypot(want[0] - got[0], want[1] - got[1]) <= tolerance;
         }
         return expected.equals(value.trim());
     }

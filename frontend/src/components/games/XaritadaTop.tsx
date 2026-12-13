@@ -18,7 +18,8 @@ import { useLite } from "@/lib/lite";
 import GameResultPanel, { GameSubmitStatus, useGameFinish } from "@/components/games/GameResult";
 
 /** Har shahar uchun urinishlar. */
-const ATTEMPTS = 2;
+/** Oddiy rejimda bir shaharga urinishlar (server har raundda `attempts` yuboradi: qiyinda 1). */
+const DEFAULT_ATTEMPTS = 2;
 
 /** Klaviatura: belgi qadami (viewBox birligida; server 45 gacha masofani qabul qiladi) va Shift bilan tez qadam. */
 const KEY_STEP = 20;
@@ -72,6 +73,7 @@ export default function XaritadaTop({
 }) {
   const ui = useT(GAME_UI);
   const t = useT(TXT);
+  const ATTEMPTS = round.attempts && round.attempts > 0 ? round.attempts : DEFAULT_ATTEMPTS;
   const { lang } = useLang();
   const lite = useLite();
   const { result, submitting, error, finish, retry } = useGameFinish("xaritada", round, onExpired);

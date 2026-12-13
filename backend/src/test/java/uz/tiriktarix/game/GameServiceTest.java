@@ -339,6 +339,37 @@ class GameServiceTest {
     }
 
     @Test
+    void xaritadaHardModeHasOneAttemptAndNarrowerCircle() {
+        era(3, "temuriylar", 5);
+        when(features.findForEra(eq(3L), eq("UZ"), anyInt(), anyInt())).thenReturn(List.of(
+                city(1, "Samarqand", "500,300", true), city(2, "Buxoro", "300,320", true),
+                city(3, "Shahrisabz", "480,380", false)));
+
+        RoundDto normal = service.round(GameKind.XARITADA, "temuriylar", null);
+        assertEquals(45, normal.tolerance());
+        assertEquals(2, normal.attempts());
+        RoundDto other = service.round(GameKind.XARITADA, "temuriylar", "hero");
+        assertEquals(2, other.attempts(), "boshqa rejim nomi oddiy rejimga teng");
+
+        RoundDto hard = service.round(GameKind.XARITADA, "temuriylar", "qiyin");
+        assertEquals(25, hard.tolerance());
+        assertEquals(1, hard.attempts());
+        String id = hard.items().stream().filter(i -> i.labelUz().equals("Samarqand")).findFirst().orElseThrow().id();
+        assertTrue(service.check(GameKind.XARITADA, hard.roundId(), id, "524,300", false).ok());
+        // 30 birlik: oddiyda to'g'ri, qiyinda xato — va bitta xatodan keyin nuqta ochiladi
+        assertFalse(service.check(GameKind.XARITADA, hard.roundId(), id, "530,300", false).ok());
+        assertEquals("500,300", service.check(GameKind.XARITADA, hard.roundId(), id, "530,300", false).expected());
+        // ochilgan shahar ball bermaydi; qolgan ikkitasi aniq nuqta bilan ball beradi
+        GameResult result = service.submit(GameKind.XARITADA, "c", hard.roundId(), List.of(
+                new Answer(id, "500,300"), new Answer("c2", "300,320"), new Answer("c3", "480,380")));
+        assertEquals(2, result.score());
+        assertEquals(3, result.total());
+        // oddiy raundda xuddi shu 30 birlik to'g'ri hisoblanadi
+        String nid = normal.items().stream().filter(i -> i.labelUz().equals("Samarqand")).findFirst().orElseThrow().id();
+        assertTrue(service.check(GameKind.XARITADA, normal.roundId(), nid, "530,300", false).ok());
+    }
+
+    @Test
     void checkIsOnlyForJuftlashAndXaritada() {
         era(3, "temuriylar", 5);
         when(events.findByEraIdOrderByYearFrom(3L)).thenReturn(List.of(
