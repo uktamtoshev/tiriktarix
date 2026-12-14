@@ -714,7 +714,9 @@ export default function DuelPage() {
       {backButton(reset, t.leaveDuel)}
 
       {/* Jang maydoni: ikki jangchi, ustunlik chizig'i va vaqt tasmasi */}
-      <Panel corners girih className="relative overflow-hidden p-5 sm:p-6">
+      {/* Telefonda raund paytida (M8 / 360×740): figuralarsiz ixcham tablo — savol va
+          to'rtala javob aylantirmasdan bitta ekranga sig'adi */}
+      <Panel corners girih className={`relative overflow-hidden p-5 sm:p-6 ${duel.phase === "RUNNING" ? "max-sm:p-3" : ""}`}>
         <div className="flex items-start justify-between gap-2 sm:gap-4">
           <Fighter
             name={duel.me.nickname}
@@ -735,6 +737,7 @@ export default function DuelPage() {
             advantageLabel={t.advantage}
             levelLabel={t.levelShort}
             mine
+            compact={duel.phase === "RUNNING"}
           />
           <Fighter
             name={duel.opponent?.nickname ?? t.waitingOpponent}
@@ -754,11 +757,12 @@ export default function DuelPage() {
             }
             advantageLabel={t.advantage}
             levelLabel={t.levelShort}
+            compact={duel.phase === "RUNNING"}
           />
         </div>
 
         {/* Ustunlik chizig'i: ikki tomon hisobi ulushiga qarab o'rtadan siljiydi */}
-        <div className="mt-4">
+        <div className={`mt-4 ${duel.phase === "RUNNING" ? "max-sm:mt-2" : ""}`}>
           <div className="flex items-center justify-center gap-3">
             <span className="font-display text-2xl font-bold tracking-[0.04em] text-zar sm:text-3xl">
               {duel.me.score}
@@ -843,7 +847,7 @@ export default function DuelPage() {
       )}
 
       {duel.phase === "RUNNING" && duel.question && (
-        <Panel corners girih className="p-6 sm:p-8">
+        <Panel corners girih className="p-6 max-sm:p-4 sm:p-8">
           {streak >= 3 && (
             <div className="mb-3 flex flex-wrap items-center gap-2" aria-live="polite">
               {/* key — har yangi javobda nishon qayta "ko'tariladi" (lite rejimda animatsiyasiz) */}
@@ -856,7 +860,7 @@ export default function DuelPage() {
           <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {t.yourQuestion}
           </p>
-          <h2 className="mt-3 text-lg leading-relaxed text-marble sm:text-xl">
+          <h2 className="mt-3 text-lg leading-relaxed text-marble max-sm:mt-2 max-sm:leading-snug sm:text-xl">
             {quizQuestion(duel.question, lang).question}
           </h2>
           <Options
@@ -969,6 +973,7 @@ function Fighter({
   advantageLabel,
   levelLabel,
   mine = false,
+  compact = false,
 }: {
   name: string;
   rating: number | null;
@@ -984,7 +989,10 @@ function Fighter({
   advantageLabel: string;
   levelLabel: string;
   mine?: boolean;
+  /** Raund paytida telefonda: figura va qo'shimcha qatorlar yashiriladi. */
+  compact?: boolean;
 }) {
+  const phoneHidden = compact ? "max-sm:hidden" : "";
   const badge = advantage && (
     <span title={advantageLabel} aria-label={advantageLabel}>
       ⚔️
@@ -992,7 +1000,7 @@ function Fighter({
   );
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
-      <div className={`relative ${hit ? "tt-lunge" : ""}`}>
+      <div className={`relative ${hit ? "tt-lunge" : ""} ${phoneHidden}`}>
         <div className={mine ? "" : "scale-x-[-1]"}>
           <WarriorFigure gender={gender} archetype={archetype} equipped={equipped} size={76} />
         </div>
@@ -1014,13 +1022,13 @@ function Fighter({
         {badge}
         <span className="max-w-[6.5rem] truncate sm:max-w-[9rem]">{name}</span>
       </p>
-      <p className="truncate text-[11px] text-dust">
+      <p className={`truncate text-[11px] text-dust ${phoneHidden}`}>
         {rating !== null && <span className="text-marble">{rating}</span>}
         {rating !== null && " · "}
         {topic}
       </p>
       {rankLevel !== null && (
-        <p className="truncate text-[10px] text-dust/70">
+        <p className={`truncate text-[10px] text-dust/70 ${phoneHidden}`}>
           {levelLabel} {rankLevel}
           {rareEquipped > 0 ? ` · 💎×${rareEquipped}` : ""}
         </p>
@@ -1051,7 +1059,7 @@ function Options({
 
   return (
     /* Telefonda (M8.3) 2×2: to'rtala javob bosh barmoq zonasida, aylantirmasdan */
-    <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3">
+    <div className="mt-6 grid grid-cols-2 gap-2.5 max-sm:mt-4 sm:gap-3">
       {order.map((originalIndex, displayIndex) => (
         <button
           key={originalIndex}
