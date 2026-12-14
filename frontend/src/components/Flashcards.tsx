@@ -14,8 +14,9 @@
  * Animatsiya — sof CSS 3D (`.tt-flip`, globals.css), npm bog'liqligi yo'q.
  */
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FactCard, reportCardSession, tellMascot } from "@/lib/api";
+import { swipeVerdict } from "@/lib/swipe";
 import {
   addOwnCard,
   clearDeckSession,
@@ -76,6 +77,7 @@ const TXT = {
     showAnswer: "Показать ответ",
     keys: "Пробел — перевернуть, 1 — не знаю, 2 — знаю, ← → — листать.",
     unknownBtn: "Не знаю",
+    swipeHint: "← не знаю · смахни карту · знаю →",
     knownBtn: "Знаю",
     counter: (i: number, n: number, k: number, u: number) => `${i} / ${n} · ✓ ${k} · ✗ ${u}`,
     resume: (i: number, n: number) => `Продолжить (${i}/${n})`,
@@ -120,6 +122,7 @@ const TXT = {
     showAnswer: "Javobni ko'rish",
     keys: "Probel — ag'darish, 1 — bilmadim, 2 — bilaman, ← → — varaqlash.",
     unknownBtn: "Bilmadim",
+    swipeHint: "← bilmadim · kartani sur · bilaman →",
     knownBtn: "Bilaman",
     counter: (i: number, n: number, k: number, u: number) => `${i} / ${n} · ✓ ${k} · ✗ ${u}`,
     resume: (i: number, n: number) => `Davom ettirish (${i}/${n})`,
@@ -226,6 +229,11 @@ export default function Flashcards({
   }, [saved]);
 
   const flip = useCallback(() => setFlipped((f) => !f), []);
+  /* Surish (M8.5): barmoq bilan karta chetga suriladi; qaror lib/swipe.ts da.
+     Surishdan keyin keladigan «click» kartani ag'darmasin — swiped bayrog'i. */
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const [dragX, setDragX] = useState(0);
 
   /** Mashq tugadi: yakun ekrani, maskot va (tokeni bo'lsa) o'qituvchi uchun fakt. */
   const finish = useCallback(
@@ -666,10 +674,46 @@ export default function Flashcards({
       </div>
 
       {/* Kartaning o'zi — bosilsa ag'dariladi */}
-      <div className="tt-flip h-[340px] w-full sm:h-[380px]" data-flipped={flipped}>
+      <div
+        className="tt-flip h-[340px] w-full touch-pan-y sm:h-[380px]"
+        data-flipped={flipped}
+        data-testid="flashcard"
+        style={dragX ? { transform: `translateX(${dragX}px) rotate(${dragX / 24}deg)`, transition: "none" } : undefined}
+        onPointerDown={(e) => {
+          swipeStart.current = { x: e.clientX, y: e.clientY };
+          swiped.current = false;
+        }}
+        onPointerMove={(e) => {
+          const s = swipeStart.current;
+          if (!s) return;
+          const dx = e.clientX - s.x;
+          if (Math.abs(dx) > Math.abs(e.clientY - s.y)) setDragX(dx);
+        }}
+        onPointerUp={(e) => {
+          const s = swipeStart.current;
+          swipeStart.current = null;
+          setDragX(0);
+          if (!s) return;
+          const verdict = swipeVerdict(e.clientX - s.x, e.clientY - s.y);
+          if (verdict) {
+            swiped.current = true;
+            answer(verdict);
+          }
+        }}
+        onPointerCancel={() => {
+          swipeStart.current = null;
+          setDragX(0);
+        }}
+      >
         <button
           type="button"
-          onClick={flip}
+          onClick={() => {
+            if (swiped.current) {
+              swiped.current = false;
+              return;
+            }
+            flip();
+          }}
           aria-label={
             flipped
               ? t.flipToQuestionAria(current.backUz)
@@ -756,7 +800,8 @@ export default function Flashcards({
         </Button>
       </div>
 
-      <p className="text-center text-[11px] text-dust/80">{t.keys}</p>
+      <p className="text-center text-[11px] text-dust/80 max-md:hidden">{t.keys}</p>
+      <p className="text-center text-[11px] text-dust/80 md:hidden">{t.swipeHint}</p>
     </div>
   );
 }

@@ -29,7 +29,7 @@ export default function Panel({
 }) {
   return (
     <div
-      className={`relative overflow-hidden ${TONES[tone]} ${girih ? "tt-girih tt-girih-fine" : ""} ${className}`}
+      className={`relative overflow-hidden supports-[overflow:clip]:overflow-clip ${TONES[tone]} ${girih ? "tt-girih tt-girih-fine" : ""} ${className}`}
     >
       {corners && <CornerFrame />}
       <div className="relative z-10">{children}</div>

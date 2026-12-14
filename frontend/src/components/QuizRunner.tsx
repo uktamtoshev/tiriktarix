@@ -24,6 +24,7 @@ import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { httpStatus } from "@/lib/serverError";
 import { useLite } from "@/lib/lite";
+import { buzz } from "@/lib/haptics";
 import QuestionFeedback from "@/components/QuestionFeedback";
 import NextSteps from "@/components/NextSteps";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
@@ -533,7 +534,11 @@ export default function QuizRunner({
             hintUsed: !!hintUsedRef.current[idx],
           }),
         });
-        if (review) setReviews((prev) => prev.map((r, i) => (i === idx ? review : r)));
+        if (review) {
+          setReviews((prev) => prev.map((r, i) => (i === idx ? review : r)));
+          // Telefonda xato javob qisqa titraydi (M8.4); qo'llamaydigan qurilmada jim
+          if (!review.correct) buzz([30, 40, 30]);
+        }
       } catch {
         // aloqa uzildi: tahlilsiz davom etiladi
       }
@@ -813,8 +818,8 @@ export default function QuizRunner({
 
   return (
     <div className="space-y-5">
-      {/* Yuqori qator: qadamlar va qum soati */}
-      <div className="flex items-center justify-between gap-4">
+      {/* Yuqori qator: qadamlar va qum soati. Telefonda (M8.2) yopishqoq — uzun savolda ham ko'rinadi */}
+      <div className="flex items-center justify-between gap-4 max-md:sticky max-md:top-0 max-md:z-20 max-md:-my-1 max-md:bg-obsidian/90 max-md:py-1 max-md:backdrop-blur-sm">
         <div className="flex items-center gap-1.5">
           {questions.map((_, i) => (
             <span
@@ -958,8 +963,11 @@ export default function QuizRunner({
         )}
       </div>
 
-      {/* Navigatsiya: javoblar qayd etilgan — orqaga qaytish yo'q */}
-      <div className={`flex items-center gap-3 ${instant ? "justify-end" : "justify-between"}`}>
+      {/* Navigatsiya: javoblar qayd etilgan — orqaga qaytish yo'q.
+          Telefonda (M8.1) pastga yopishadi: izoh uzun bo'lsa ham «Keyingi» ko'rinib turadi */}
+      <div
+        className={`flex items-center gap-3 ${instant ? "justify-end" : "justify-between"} max-md:sticky max-md:bottom-[calc(var(--bottom-nav,0px)+0.5rem)] max-md:z-20 max-md:rounded-md max-md:border max-md:border-zar/25 max-md:bg-obsidian/95 max-md:p-2 max-md:shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.9)] max-md:backdrop-blur-sm`}
+      >
         {!instant && (
           <button
             disabled={current === 0}

@@ -1050,13 +1050,14 @@ function Options({
   );
 
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-2">
+    /* Telefonda (M8.3) 2×2: to'rtala javob bosh barmoq zonasida, aylantirmasdan */
+    <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3">
       {order.map((originalIndex, displayIndex) => (
         <button
           key={originalIndex}
           onClick={() => onPick(displayIndex, originalIndex)}
           disabled={picked !== null}
-          className={`min-h-[56px] rounded-md border px-4 py-3 text-left text-sm transition-colors ${
+          className={`min-h-[72px] rounded-md border px-3 py-3 text-left text-sm leading-snug transition-colors sm:min-h-[56px] sm:px-4 ${
             picked === displayIndex
               ? "border-zar/70 bg-zar/15 text-marble"
               : "border-steel-2 text-dust hover:border-zar/50 hover:text-marble disabled:opacity-60"
