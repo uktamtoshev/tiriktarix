@@ -1272,8 +1272,9 @@ label {
 /* ============================ Jadval → karta (M11.3) ============================
    components/admin/ui.tsx Table: telefonda (< md) har qator — karta, katak oldida
    ustun nomi (data-label). Sarlavha qatori ko'rinmaydi, lekin ekran o'quvchi
-   uchun joyida qoladi (sr-only kabi). */
-@media (max-width: 767px) {
+   uchun joyida qoladi (sr-only kabi). Faqat ekranda: chop etishda (A4 ~720 px)
+   o'qituvchi odatiy jadvalni oladi. */
+@media screen and (max-width: 767px) {
   .tt-rtable,
   .tt-rtable tbody,
   .tt-rtable tr,
@@ -1323,11 +1324,13 @@ label {
   }
 }
 /* Gorizontal jadval: birinchi ustun yopishqoq — ism aylantirganda ham ko'rinadi */
-.tt-rtable-scroll th:first-child,
-.tt-rtable-scroll td:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--tt-obsidian);
-  box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.8);
+@media screen {
+  .tt-rtable-scroll th:first-child,
+  .tt-rtable-scroll td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--tt-obsidian);
+    box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.8);
+  }
 }
