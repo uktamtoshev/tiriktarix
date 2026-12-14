@@ -65,3 +65,38 @@ export function useKeyboardInset(): number {
   }, []);
   return inset;
 }
+
+/** Ekranda ko'rinadigan qismdan (visualViewport) tashqarida qolganmi. */
+export function hiddenByKeyboard(rect: { top: number; bottom: number }, vv: { height: number; offsetTop: number }): boolean {
+  const top = vv.offsetTop;
+  const bottom = vv.offsetTop + vv.height;
+  return rect.bottom > bottom - 8 || rect.top < top;
+}
+
+/**
+ * Maydon fokusga olinganda (M5.5) klaviatura ochilib bo'lgach uni ko'rinadigan
+ * qism o'rtasiga suradi. Android Chrome buni o'zi qiladi, lekin yopishqoq sarlavha
+ * va pastki joylar maydonni yarim to'sib qo'yishi mumkin; iOS esa ba'zan
+ * maydonni klaviatura ortida qoldiradi.
+ */
+export function useFocusIntoView(): void {
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    let timer = 0;
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.matches("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select")) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (document.activeElement !== el) return;
+        if (hiddenByKeyboard(el.getBoundingClientRect(), vv)) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 350);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("focusin", onFocus);
+    };
+  }, []);
+}

@@ -191,6 +191,9 @@ export default function QuickRegister({
             maxLength={20}
             autoComplete="off"
             autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             placeholder={t.usernamePlaceholder}
             aria-invalid={taken === true || badChars}
             className={`${FIELD} ${taken === true || badChars ? "border-qon/70 focus:border-qon" : "border-zar/25 focus:border-zar/70"}`}
@@ -216,6 +219,7 @@ export default function QuickRegister({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
+            enterKeyHint="go"
             className={`${FIELD} border-zar/25 focus:border-zar/70`}
           />
           <p className="mt-2 text-xs text-dust">{t.passwordHint}</p>

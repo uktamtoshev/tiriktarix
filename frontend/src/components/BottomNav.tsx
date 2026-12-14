@@ -8,7 +8,7 @@ import { useMyClass } from "@/lib/catalog";
 import { useT } from "@/lib/lang";
 import { useOnline } from "@/lib/online";
 import { readBadgeCache } from "@/lib/todo";
-import { useKeyboardInset } from "@/lib/viewport";
+import { useFocusIntoView, useKeyboardInset } from "@/lib/viewport";
 import { bottomTabs, isTabActive, MORE_LINKS, type TabKey } from "@/lib/bottomNav";
 import BottomSheet from "@/components/ui/BottomSheet";
 import LangSwitch from "@/components/ui/LangSwitch";
@@ -129,6 +129,8 @@ export default function BottomNav() {
   const pathname = usePathname();
   const online = useOnline();
   const keyboard = useKeyboardInset();
+  // Fokusdagi maydon klaviatura ortida qolmasin (M5.5) — panel har sahifada turadi
+  useFocusIntoView();
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<{ signedIn: boolean; role: Role | null; applicant: boolean }>({
     signedIn: false,
@@ -174,7 +176,7 @@ export default function BottomNav() {
   const tabs = bottomTabs(inClass && pupil && !session.applicant);
   const tabHrefs = new Set(tabs.map((tab) => tab.href));
   const more = MORE_LINKS.filter((href) => !tabHrefs.has(href) && (inClass || (href !== "/sinfim" && href !== "/vazifalar")));
-  const showTodoOnMenu = todo > 0 && !tabHrefs.has("/vazifalar");
+  const showTodoOnMenu = inClass && todo > 0 && !tabHrefs.has("/vazifalar");
   const signUpHref = "/royxat";
 
   function signOut() {

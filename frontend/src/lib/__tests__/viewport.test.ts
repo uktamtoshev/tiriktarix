@@ -59,3 +59,18 @@ describe("useKeyboardInset", () => {
     expect(document.documentElement.style.getPropertyValue("--kb")).toBe("");
   });
 });
+
+describe("hiddenByKeyboard (M5.5)", () => {
+  it("klaviatura ortidagi maydon — yashirin", async () => {
+    const { hiddenByKeyboard } = await import("@/lib/viewport");
+    expect(hiddenByKeyboard({ top: 500, bottom: 548 }, { height: 420, offsetTop: 0 })).toBe(true);
+  });
+  it("ko'rinadigan qismdagi maydon — yo'q", async () => {
+    const { hiddenByKeyboard } = await import("@/lib/viewport");
+    expect(hiddenByKeyboard({ top: 200, bottom: 248 }, { height: 420, offsetTop: 0 })).toBe(false);
+  });
+  it("yuqoriga chiqib ketgan maydon — yashirin", async () => {
+    const { hiddenByKeyboard } = await import("@/lib/viewport");
+    expect(hiddenByKeyboard({ top: 40, bottom: 88 }, { height: 420, offsetTop: 100 })).toBe(true);
+  });
+});

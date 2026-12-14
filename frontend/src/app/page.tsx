@@ -266,6 +266,9 @@ export default function Home() {
   const signedIn = useSyncExternalStore(() => () => {}, () => Boolean(getToken()), () => false);
   const profileData = useProfile().data;
   const newGuest = !signedIn && profileData !== undefined && profileData.xp === 0;
+  /* Qaytgan bola (M5.1): telefonda sarlavha ekranning yarmicha — «davom etish»
+     kartasi birinchi ekranda ko'rinsin. Yangi mehmonga to'liq ekranli kirish qoladi. */
+  const returning = signedIn || (profileData?.xp ?? 0) > 0;
 
   useEffect(() => {
     /* Bayroq almashtirilganda IKKALA so'rov ham yo'lda bo'ladi va keyin
@@ -288,10 +291,14 @@ export default function Home() {
   return (
     <>
       {/* ============================ HERO «SARHAD» ============================ */}
-      <section className="relative flex min-h-[92svh] items-center justify-center overflow-hidden">
+      <section
+        className={`relative flex items-center justify-center overflow-hidden ${
+          returning ? "min-h-[58svh] sm:min-h-[92svh]" : "min-h-[92svh]"
+        }`}
+      >
         <HeroScene />
 
-        <Container className="relative z-10 py-28 text-center">
+        <Container className={`relative z-10 text-center ${returning ? "py-16 sm:py-28" : "py-28"}`}>
           <motion.p
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -329,7 +336,7 @@ export default function Home() {
           </div>
 
           <p
-            className="tt-reveal mt-14 font-quote text-lg italic text-zar/90 sm:text-xl"
+            className={`tt-reveal mt-14 font-quote text-lg italic text-zar/90 sm:text-xl ${returning ? "max-sm:hidden" : ""}`}
             style={{ animationDelay: "560ms" }}
           >
             {t.quote}
@@ -341,7 +348,7 @@ export default function Home() {
           aria-hidden
           animate={{ y: [0, 10, 0], opacity: [0.4, 1, 0.4] }}
           transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-7 left-1/2 z-10 -translate-x-1/2 text-zar"
+          className={`absolute bottom-7 left-1/2 z-10 -translate-x-1/2 text-zar ${returning ? "max-sm:hidden" : ""}`}
         >
           <svg viewBox="0 0 24 40" className="h-9 w-6" fill="none" stroke="currentColor" strokeWidth="1.2">
             <rect x="4" y="1" width="16" height="26" rx="8" />
@@ -391,7 +398,7 @@ export default function Home() {
       )}
 
       {/* ============================= DARVOZALAR ============================= */}
-      <section id="darvozalar" className="relative scroll-mt-24 py-24">
+      <section id="darvozalar" className="relative scroll-mt-24 py-14 sm:py-24">
         <Container width="wide">
           <SectionTitle
             overline={t.menuOverline}
@@ -399,7 +406,7 @@ export default function Home() {
             subtitle={t.menuSubtitle}
           />
 
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-5 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
             {gates.map((gate, i) => (
               <GateCard key={gate.href} gate={gate} delay={i * 90} />
             ))}
@@ -419,7 +426,7 @@ export default function Home() {
 
       {/* ============================== SALNOMA ============================== */}
       {eras.length > 0 && (
-        <section className="relative py-20">
+        <section className="relative py-12 sm:py-20">
           <Container width="wide">
             <SectionTitle
               overline={t.chronicleOverline}
@@ -429,12 +436,13 @@ export default function Home() {
 
             <div className="relative mt-14">
               <span aria-hidden className="tt-timeline-axis absolute left-0 right-0 top-[42px] h-px" />
-              <div className="tt-no-scrollbar flex gap-4 overflow-x-auto pb-4">
+              {/* Telefonda barmoq bilan varaqlanadi va har karta chetga «yopishadi» (M5.2) */}
+              <div className="tt-no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-4 sm:mx-0 sm:px-0">
                 {orderedEras.map((era, i) => (
                   <a
                     key={era.code}
                     href={`/voqealar?davr=${era.code}`}
-                    className="tt-reveal group relative w-56 shrink-0"
+                    className="tt-reveal group relative w-56 shrink-0 snap-start"
                     style={{ animationDelay: `${i * 70}ms` }}
                   >
                     {/* O'q ustidagi tugun */}

@@ -208,6 +208,10 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               className="mt-2 w-full rounded-md border border-zar/25 bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors focus:border-zar/70"
             />
           </div>
@@ -224,6 +228,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
+              enterKeyHint="go"
               className="mt-2 w-full rounded-md border border-zar/25 bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors focus:border-zar/70"
             />
           </div>
@@ -231,7 +236,7 @@ export default function LoginPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/royxat"
-              className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-zar"
+              className="inline-flex min-h-11 items-center font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-zar"
             >
               {t.noAccount}
             </Link>

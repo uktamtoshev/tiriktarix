@@ -12,7 +12,7 @@ export default function ShellLayout({ children }: { children: ReactNode }) {
     <>
       {/* Davr manzarasi — butun ekran orqasida; sahifa qaysi davrni aytsa, shu (lib/backdrop.tsx) */}
       <ShellBackdrop />
-      <Container width="wide" className="py-10 sm:py-14">
+      <Container width="wide" className="py-6 sm:py-14">
         {children}
       </Container>
     </>

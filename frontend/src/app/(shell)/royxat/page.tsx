@@ -674,6 +674,10 @@ export default function RegisterPage() {
               onChange={(e) => setUsername(e.target.value)}
               maxLength={20}
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               placeholder={t.usernamePlaceholder}
               aria-invalid={usernameTaken === true || usernameBadChars}
               className={`mt-2 w-full rounded-md border bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors placeholder:text-dust/60 ${
@@ -707,6 +711,8 @@ export default function RegisterPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              enterKeyHint="next"
               className="mt-2 w-full rounded-md border border-zar/25 bg-steel/70 px-4 py-3 text-parchment outline-none transition-colors focus:border-zar/70"
             />
             <p className="mt-2 text-xs text-dust">{t.passwordHint}</p>
@@ -735,7 +741,7 @@ export default function RegisterPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/kirish"
-              className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-zar"
+              className="inline-flex min-h-11 items-center font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors hover:text-zar"
             >
               {t.haveAccount}
             </Link>
@@ -887,6 +893,7 @@ export default function RegisterPage() {
                 value={school}
                 onChange={(e) => setSchool(e.target.value)}
                 maxLength={120}
+                enterKeyHint="done"
                 placeholder={t.schoolPlaceholder}
                 className={FIELD_CLASS}
               />

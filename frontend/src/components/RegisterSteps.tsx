@@ -54,9 +54,10 @@ export default function RegisterSteps({
                 className={`h-px flex-1 ${i === steps.length - 1 ? "bg-transparent" : done ? "bg-zar/55" : "bg-steel-2"}`}
               />
             </span>
+            {/* Telefonda (M5.3) faqat joriy qadamning yozuvi: uzun so'zlar yonma-yon yopishib qolardi */}
             <span
               className={`text-center text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                current ? "text-zar-bright" : done ? "text-dust" : "text-dust/55"
+                current ? "text-zar-bright" : done ? "text-dust max-sm:sr-only" : "text-dust/55 max-sm:sr-only"
               }`}
             >
               {labels[n]}
