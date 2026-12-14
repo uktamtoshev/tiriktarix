@@ -729,6 +729,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   }
 
   async function startQuiz() {
+    // Telefonda varaq darhol ochiladi (ichida «Yuklanmoqda…») — bosish javobsiz qolmasin
+    setQuizSheet(true);
     try {
       // clientId bilan: savollar suhbatda muhokama qilingan kartochkalardan tuziladi (B19)
       const questions = await api<QuizQuestion[]>(
@@ -736,8 +738,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
       );
       setQuiz(questions);
       setQuizAttempt((n) => n + 1);
-      setQuizSheet(true);
     } catch {
+      setQuizSheet(false);
       tellMascot("sad", t.quizFailed);
     }
   }
@@ -1129,8 +1131,10 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
 
           {/* Varaq ichida pastki panel va sayt sarlavhasi yo'q: QuizRunner ning yopishqoq
               qatorlari varaqning o'z cheti bo'yicha yopishadi */}
-          <BottomSheet open={phone && quizSheet && quiz !== null} onClose={() => setQuizSheet(false)} title={t.microQuizShort}>
-            <div style={{ "--bottom-nav": "0px", "--header-h": "0px" } as React.CSSProperties}>{quizBody}</div>
+          <BottomSheet open={phone && quizSheet} onClose={() => setQuizSheet(false)} title={t.microQuizShort}>
+            <div style={{ "--bottom-nav": "0px", "--header-h": "0px" } as React.CSSProperties}>
+              {quizBody ?? <p className="py-10 text-center text-sm text-dust">{t.loading}</p>}
+            </div>
           </BottomSheet>
 
           {suggestions.length > 0 && (

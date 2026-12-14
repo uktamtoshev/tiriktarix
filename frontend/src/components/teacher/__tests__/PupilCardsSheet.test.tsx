@@ -62,6 +62,9 @@ describe("PupilCards — telefon varag'i", () => {
     fireEvent.click(screen.getByRole("button", { name: /Parolni tiklash|Сбросить пароль/ }));
     await waitFor(() => expect(screen.getByText("kelajak42")).toBeInTheDocument());
     expect(resetMock).toHaveBeenCalledWith(9, 7);
+    // Kirish sahifasi QR kodi — yangi parol yonida
+    await waitFor(() => expect(screen.getByAltText(/QR/)).toBeInTheDocument());
+    expect(screen.getByAltText(/QR/).getAttribute("src")).toMatch(/^data:image\/png/);
   });
 
   it("kompyuterda varaq ochilmaydi (oddiy havola)", () => {

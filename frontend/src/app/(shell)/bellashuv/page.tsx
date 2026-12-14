@@ -764,14 +764,33 @@ export default function DuelPage() {
         {/* Ustunlik chizig'i: ikki tomon hisobi ulushiga qarab o'rtadan siljiydi */}
         <div className={`mt-4 ${duel.phase === "RUNNING" ? "max-sm:mt-2" : ""}`}>
           <div className="flex items-center justify-center gap-3">
-            <span className="font-display text-2xl font-bold tracking-[0.04em] text-zar sm:text-3xl">
+            <span className="relative font-display text-2xl font-bold tracking-[0.04em] text-zar sm:text-3xl">
               {duel.me.score}
+              {/* Telefonda raund paytida figura yashirin — «+1» hisob ustida chiqadi */}
+              {duel.phase === "RUNNING" && hitSide === "me" && (
+                <span
+                  key={duel.me.score}
+                  aria-hidden
+                  className="tt-dmg-float pointer-events-none absolute -top-3 left-1/2 text-base text-zar-bright sm:hidden"
+                >
+                  +1
+                </span>
+              )}
             </span>
             <span aria-hidden className="text-base text-dust sm:text-lg">
               ⚔️
             </span>
-            <span className="font-display text-2xl font-bold tracking-[0.04em] text-feruza-bright sm:text-3xl">
+            <span className="relative font-display text-2xl font-bold tracking-[0.04em] text-feruza-bright sm:text-3xl">
               {duel.opponent?.score ?? 0}
+              {duel.phase === "RUNNING" && hitSide === "opponent" && (
+                <span
+                  key={duel.opponent?.score ?? 0}
+                  aria-hidden
+                  className="tt-dmg-float pointer-events-none absolute -top-3 left-1/2 text-base text-feruza-bright sm:hidden"
+                >
+                  +1
+                </span>
+              )}
             </span>
           </div>
           <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-steel-2">

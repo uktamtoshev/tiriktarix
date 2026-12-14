@@ -60,6 +60,7 @@ const TXT = {
     confirmReset: (name: string) => `${name} uchun yangi parol yaratilsinmi? Eski parol ishlamay qoladi.`,
     newPassword: "Yangi parol",
     resetFailed: "Parol tiklanmadi — internetni tekshirib, qayta urining.",
+    qr: "Kirish sahifasi uchun QR kod",
     close: "Yopish",
   },
   ru: {
@@ -82,6 +83,7 @@ const TXT = {
     confirmReset: (name: string) => `Создать новый пароль для ${name}? Старый перестанет работать.`,
     newPassword: "Новый пароль",
     resetFailed: "Пароль не сброшен — проверьте интернет и попробуйте ещё раз.",
+    qr: "QR-код страницы входа",
     close: "Закрыть",
   },
 };
@@ -135,6 +137,21 @@ export default function PupilCards({
   /** Telefonda (M11.5) kartochka bosilganda — sahifaga o'tish o'rniga amallar varag'i. */
   const [sheet, setSheet] = useState<ClassPupil | null>(null);
   const [newPw, setNewPw] = useState<string | null>(null);
+  const [loginQr, setLoginQr] = useState<string | null>(null);
+  // Parol tiklangach — kirish sahifasi QR kodi (LoginCards dagi kabi `qrcode`, kerak bo'lgandagina yuklanadi)
+  useEffect(() => {
+    if (!newPw || loginQr) return;
+    let cancelled = false;
+    import("qrcode")
+      .then((m) => m.toDataURL(`${window.location.origin}/kirish`, { margin: 0, width: 220, errorCorrectionLevel: "M" }))
+      .then((url) => {
+        if (!cancelled) setLoginQr(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [newPw, loginQr]);
   const [pwBusy, setPwBusy] = useState(false);
   const [pwError, setPwError] = useState(false);
   const openSheet = (p: ClassPupil) => {
@@ -327,10 +344,17 @@ export default function PupilCards({
               )}
             </div>
             {newPw && (
-              <p className="rounded-sm border border-zar/40 bg-zar/10 p-3 text-center text-sm text-dust" role="status">
-                {t.newPassword}:{" "}
-                <code className="font-mono text-lg font-bold text-zar-bright">{newPw}</code>
-              </p>
+              <div className="rounded-sm border border-zar/40 bg-zar/10 p-3 text-center text-sm text-dust" role="status">
+                <p>
+                  {t.newPassword}:{" "}
+                  <code className="font-mono text-lg font-bold text-zar-bright">{newPw}</code>
+                </p>
+                {loginQr && (
+                  // QR — kirish sahifasi: o'quvchi telefon kamerasi bilan ochib, yangi parolni kiritadi
+                  // eslint-disable-next-line @next/next/no-img-element -- data: URL, optimallashtirish kerak emas
+                  <img src={loginQr} alt={t.qr} width={132} height={132} className="mx-auto mt-3 rounded-sm bg-white p-2" />
+                )}
+              </div>
             )}
             {pwError && (
               <p role="alert" className="text-sm text-[#e8a99f]">
