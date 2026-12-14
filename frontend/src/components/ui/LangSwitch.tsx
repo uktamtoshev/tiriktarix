@@ -35,7 +35,7 @@ export default function LangSwitch({ className = "" }: { className?: string }) {
             onClick={() => setChoice(code)}
             aria-pressed={active}
             title={LANG_NAME[code]}
-            className={`rounded-[2px] px-1.5 py-1 font-display text-[10px] font-bold uppercase tracking-[0.12em] sm:px-2 transition ${
+            className={`rounded-[2px] px-1.5 py-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11 font-display text-[10px] font-bold uppercase tracking-[0.12em] sm:px-2 transition ${
               active ? "bg-zar/20 text-zar-bright" : "text-dust hover:bg-steel-2/60 hover:text-marble"
             }`}
           >

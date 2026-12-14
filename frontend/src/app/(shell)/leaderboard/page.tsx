@@ -288,11 +288,22 @@ export default function LeaderboardPageView() {
 
           {/* Telefon — kartochkalar */}
           <div className="space-y-3 sm:hidden">
-            {rows.map((r) => (
-              <PlayerCard key={`${r.clientId}-${r.rank}`} row={r} />
-            ))}
+            {/* «Sen» qatori (M10.1) ro'yxatda ham yopishqoq: ekrandan chiqsa pastda
+                (yoki tepada) turib qoladi — bola o'z o'rnini doim ko'radi */}
+            {rows.map((r) =>
+              r.me ? (
+                <div
+                  key={`${r.clientId}-${r.rank}`}
+                  className="sticky bottom-[calc(var(--bottom-nav,0px)+0.75rem)] top-[calc(var(--header-h,0px)+0.5rem)] z-10"
+                >
+                  <PlayerCard row={r} />
+                </div>
+              ) : (
+                <PlayerCard key={`${r.clientId}-${r.rank}`} row={r} />
+              ),
+            )}
             {meOutsidePage && (
-              <div className="sticky bottom-3 z-10">
+              <div className="sticky bottom-[calc(var(--bottom-nav,0px)+0.75rem)] z-10">
                 <PlayerCard row={meOutsidePage} />
               </div>
             )}

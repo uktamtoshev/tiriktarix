@@ -56,6 +56,7 @@ const TXT = {
     mascotClose: "Готово",
     changeType: "Сменить тип",
     boy: "Мальчик",
+    allBadges: (n: number) => `Все значки (${n})`,
     girl: "Девочка",
     createHero: "Создай своего героя",
     createHeroHint: "Зарегистрируйся — появится твой герой, а набранный XP сохранится.",
@@ -104,6 +105,7 @@ const TXT = {
     mascotClose: "Tayyor",
     changeType: "Tipni almashtir",
     boy: "O'g'il bola",
+    allBadges: (n: number) => `Barcha nishonlar (${n})`,
     girl: "Qiz bola",
     createHero: "Qahramoningni yarat",
     createHeroHint:
@@ -162,6 +164,7 @@ const TXT = {
     mascotClose: "Готово",
     changeType: "Змінити тип",
     boy: "Хлопчик",
+    allBadges: (n: number) => `Усі значки (${n})`,
     girl: "Дівчинка",
     createHero: "Створи свого героя",
     createHeroHint: "Зареєструйся — з'явиться твій герой, а набраний XP збережеться.",
@@ -237,6 +240,8 @@ function PupilProfile() {
   const [demo, setDemo] = useState(false);
   const [avatar, setAvatar] = useState<AvatarState | null>(null);
   const [pickingMascot, setPickingMascot] = useState(false);
+  /** Telefonda (M10.2) nishonlar avval 6 ta — sahifa o'n ming pikselga cho'zilmasin. */
+  const [allBadges, setAllBadges] = useState(false);
   // Qaysi jinsning tiplari ko'rsatilyapti. Tip tanlanganda jins ham shunga o'tadi.
   const [genderTab, setGenderTab] = useState<Gender | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -492,7 +497,7 @@ function PupilProfile() {
                     key={gnd}
                     onClick={() => setGenderTab(gnd)}
                     aria-pressed={genderTab === gnd}
-                    className={`rounded-sm border px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                    className={`min-h-11 rounded-sm border px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                       genderTab === gnd
                         ? "border-zar/70 bg-zar/12 text-zar-bright"
                         : "border-steel-2 text-dust hover:border-zar/40"
@@ -722,6 +727,8 @@ function PupilProfile() {
             <div
               key={a.code}
               className={`tt-reveal relative overflow-hidden rounded-md border p-5 ${
+                i >= BADGES_FOLDED && !allBadges ? "max-sm:hidden" : ""
+              } ${
                 a.earned
                   ? "tt-steel-surface border-zar/45"
                   : "border-steel-2 bg-steel/30"
@@ -766,10 +773,21 @@ function PupilProfile() {
             </div>
           ))}
         </div>
+        {!allBadges && stats.achievements.length > BADGES_FOLDED && (
+          <button
+            type="button"
+            onClick={() => setAllBadges(true)}
+            className="mt-4 min-h-11 w-full rounded-md border border-zar/40 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar sm:hidden"
+          >
+            {t.allBadges(stats.achievements.length)}
+          </button>
+        )}
       </section>
     </div>
   );
 }
+
+const BADGES_FOLDED = 6;
 
 /**
  * Profil. O'qituvchi hisobi (ariza yoki TEACHER roli, B52) o'quvchi sahnasini
