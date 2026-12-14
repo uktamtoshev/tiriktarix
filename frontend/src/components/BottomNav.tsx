@@ -131,6 +131,13 @@ export default function BottomNav() {
   const keyboard = useKeyboardInset();
   // Fokusdagi maydon klaviatura ortida qolmasin (M5.5) — panel har sahifada turadi
   useFocusIntoView();
+  // Klaviatura ochiq — panel yashirin: yopishqoq maydonlar pastga tushadi (globals.css, --bottom-nav)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (keyboard > 0) root.setAttribute("data-kb", "");
+    else root.removeAttribute("data-kb");
+    return () => root.removeAttribute("data-kb");
+  }, [keyboard]);
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<{ signedIn: boolean; role: Role | null; applicant: boolean }>({
     signedIn: false,

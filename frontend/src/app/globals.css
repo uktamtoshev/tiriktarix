@@ -1140,6 +1140,21 @@ html[data-lite] .tt-ember {
   }
 }
 
+/* Telefon pastki paneli (M4.2, M7.1): yopishqoq elementlar uning ustida turadi.
+   --bottom-nav — panel balandligi (xavfsiz maydon bilan), --composer-safe — panel
+   bor ekranda pastki xavfsiz maydonni panel o'zi egallaydi. Klaviatura ochilganda
+   panel yashirinadi (BottomNav <html data-kb> qo'yadi). */
+@media (max-width: 767px) {
+  html:has([data-testid="bottom-nav"]) {
+    --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
+    --composer-safe: 0px;
+  }
+  html[data-kb]:has([data-testid="bottom-nav"]) {
+    --bottom-nav: 0px;
+    --composer-safe: 0px;
+  }
+}
+
 /* ============================ O'yinlar: proyektor rejimi (B73) ============================
    /oyinlar?projector=1 — sinf doskasi uchun: shrift 35% kattaroq, o'yin plitkalari baland.
    rem ildiz (html) o'lchamiga bog'liq, shu sababli ildizni kattalashtiramiz: Tailwind text-*,

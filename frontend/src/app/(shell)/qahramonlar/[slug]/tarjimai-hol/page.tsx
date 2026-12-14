@@ -153,14 +153,22 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
       {sections.length > 0 ? (
         <div className="space-y-4">
           {sections.map((s, i) => (
-            <article
+            /* Bo'limlar yig'iladigan (M7.6): telefonda uzun matn bitta varaqqa cho'zilmaydi,
+               bola sarlavhalardan keraklisini tanlaydi. Birinchisi ochiq. */
+            <details
               key={s.heading}
-              className="tt-parchment-surface tt-reveal p-5 sm:p-7"
+              open={i === 0}
+              className="tt-parchment-surface tt-reveal group p-5 sm:p-7"
               style={{ animationDelay: `${Math.min(i * 45, 300)}ms` }}
             >
-              <h2 className="font-display text-base font-bold uppercase leading-snug tracking-[0.06em] text-[#3a2f14]">
-                {s.heading}
-              </h2>
+              <summary className="-my-2 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                <h2 className="font-display text-base font-bold uppercase leading-snug tracking-[0.06em] text-[#3a2f14]">
+                  {s.heading}
+                </h2>
+                <span aria-hidden className="text-lg text-[#7a5f1c] transition-transform group-open:rotate-180">
+                  ⌄
+                </span>
+              </summary>
               {s.body.split(/\n{2,}/).map((p, j) => (
                 <p key={j} className="mt-3 text-[15px] leading-relaxed text-[#2b2415]">
                   {p}
@@ -191,7 +199,7 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
                   })}
                 </p>
               )}
-            </article>
+            </details>
           ))}
         </div>
       ) : (

@@ -79,6 +79,8 @@ const TXT = {
     safety:
       "Не пиши свои личные данные (имя, адрес, телефон). Предок отвечает только на основе проверенных исторических фактов.",
     bioOverline: "Биография",
+    chatTab: "Беседа",
+    sectionsAria: "Разделы страницы",
     noFacts: "Для этого предка карточки фактов пока не собраны.",
     bioNote:
       "Биография собирается только из проверенных карточек фактов — под каждым абзацем указано, откуда он взят.",
@@ -124,6 +126,8 @@ const TXT = {
     safety:
       "Shaxsiy ma'lumotlaringizni (ism, manzil, telefon) yozmang. Ajdod faqat tasdiqlangan tarixiy faktlar asosida javob beradi.",
     bioOverline: "Tarjimai hol",
+    chatTab: "Suhbat",
+    sectionsAria: "Sahifa bo'limlari",
     noFacts: "Bu ajdod uchun hali fakt kartochkalari yig'ilmagan.",
     bioNote:
       "Tarjimai hol faqat tasdiqlangan fakt kartochkalaridan yig'iladi — har bir xatboshining ostida u qayerdan olingani turadi.",
@@ -168,6 +172,8 @@ const TXT = {
     safety:
       "Не пиши свої особисті дані (ім'я, адресу, телефон). Предок відповідає лише на основі перевірених історичних фактів.",
     bioOverline: "Біографія",
+    chatTab: "Бесіда",
+    sectionsAria: "Розділи сторінки",
     noFacts: "Для цього предка картки фактів поки не зібрано.",
     bioNote:
       "Біографія збирається лише з перевірених карток фактів — під кожним абзацом указано, звідки він узятий.",
@@ -781,6 +787,16 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         <span className="text-xs text-dust">{t.microLessonHint}</span>
       </div>
 
+      {/* Telefonda (M7.4) bo'limlar orasida sakrash: suhbat va tarjimai hol */}
+      <nav aria-label={t.sectionsAria} className="flex gap-2 lg:hidden">
+        <a href="#suhbat" className="flex min-h-11 flex-1 items-center justify-center rounded-sm border border-zar/50 bg-zar/12 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar-bright">
+          {t.chatTab}
+        </a>
+        <a href="#tarjimai-hol" className="flex min-h-11 flex-1 items-center justify-center rounded-sm border border-steel-2 bg-steel/50 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">
+          {t.bioOverline}
+        </a>
+      </nav>
+
       {/*
         Joylashuv telefonda: [ixcham ajdod qatori] → [karta, ochilsa] → [suhbat].
         Tartib CSS `order` bilan beriladi (DOM o'zgarmaydi); lg+ da avvalgidek:
@@ -967,12 +983,14 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
 
         {/* ======================= Suhbat o'ramasi (o'ng) ======================= */}
         {/* min-w-0: gorizontal chiplar qatori grid ustunini sahifadan kengaytirib yubormasin */}
-        <div className="order-3 min-w-0 space-y-4 lg:order-2">
+        <div id="suhbat" className="order-3 min-w-0 scroll-mt-24 space-y-4 lg:order-2">
           {/* Xabarlar pastdan yuqoriga to'planadi — suhbat o'ramasi kabi.
               Telefonda panel o'zi aylanadi (max-h), shunda kiritish maydoni
               ko'rish zonasida qoladi; `[&>div]:mt-auto` — mazmunni pastga
               suradi va to'lib ketsa tepada «yo'qolmaydi» (justify-end buni qilardi). */}
-          <Panel className="flex min-h-[40vh] flex-col p-5 max-lg:max-h-[60dvh] max-lg:overflow-y-auto sm:p-6 lg:min-h-[52vh] [&>div]:mt-auto">
+          {/* Telefonda (M7.1) panel o'zi aylanmaydi: ichma-ich aylanish yo'q, sahifa
+              yagona lenta, kiritish maydoni esa pastda yopishib turadi */}
+          <Panel className="flex min-h-[30dvh] flex-col p-5 sm:p-6 lg:min-h-[52vh] [&>div]:mt-auto">
             <div className="flex flex-col gap-4">
             {messages.length > 1 && (
               <div className="mb-4 flex items-center justify-between gap-3">
@@ -1074,7 +1092,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 </div>
               </div>
             )}
-            <div ref={bottomRef} />
+            {/* Oxirgi xabar yopishqoq maydon va pastki panel ortida qolmasin */}
+            <div ref={bottomRef} style={{ scrollMarginBottom: "calc(var(--bottom-nav, 0px) + 9.5rem)" }} />
             </div>
           </Panel>
 
@@ -1120,8 +1139,8 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             Panel ICHIDA emas: u overflow-hidden — sticky o'sha yerda ishlamaydi.
           */}
           <div
-            className="tt-chat-input sticky bottom-0 z-20 -mx-4 bg-obsidian/95 px-4 pt-2 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none"
-            style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
+            className="tt-chat-input sticky bottom-[var(--bottom-nav,0px)] z-20 -mx-4 bg-obsidian/95 px-4 pt-2 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none"
+            style={{ paddingBottom: "calc(0.5rem + var(--composer-safe, env(safe-area-inset-bottom)))" }}
           >
             <form
               onSubmit={(e) => {
