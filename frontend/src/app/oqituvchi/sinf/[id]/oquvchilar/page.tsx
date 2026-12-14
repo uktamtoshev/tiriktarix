@@ -221,7 +221,7 @@ export default function OquvchilarPage() {
   return (
     <>
       <div className="tt-no-print space-y-8">
-        <Link href={`/oqituvchi/sinf/${id}`} className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">{t.back}</Link>
+        <Link href={`/oqituvchi/sinf/${id}`} className="inline-flex min-h-[44px] items-center text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">{t.back}</Link>
 
         {error && <Notice>{error}</Notice>}
         {!klass && !error && <Spinner label={t.loading} />}

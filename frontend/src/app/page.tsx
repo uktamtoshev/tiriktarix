@@ -288,7 +288,7 @@ export default function Home() {
   return (
     <>
       {/* ============================ HERO «SARHAD» ============================ */}
-      <section className="relative flex min-h-[92vh] items-center justify-center overflow-hidden">
+      <section className="relative flex min-h-[92svh] items-center justify-center overflow-hidden">
         <HeroScene />
 
         <Container className="relative z-10 py-28 text-center">

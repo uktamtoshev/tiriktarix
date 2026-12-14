@@ -236,7 +236,7 @@ export default function KitSlides({ kit, backHref }: { kit: LessonKit; backHref:
       ref={root}
       role="region"
       aria-label={t.slides}
-      className="relative flex min-h-[calc(100vh-8rem)] min-w-0 flex-col gap-4 rounded-sm border border-zar/20 bg-obsidian p-4 sm:p-8"
+      className="relative flex min-h-[calc(100dvh-8rem)] min-w-0 flex-col gap-4 rounded-sm border border-zar/20 bg-obsidian p-4 sm:p-8"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href={backHref} className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline">

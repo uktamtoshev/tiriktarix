@@ -213,7 +213,7 @@ export default function OquvchiPage() {
 
   return (
     <div className="space-y-8">
-      <Link href={`/oqituvchi/sinf/${d.classroomId}`} className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">← {d.classroomName}</Link>
+      <Link href={`/oqituvchi/sinf/${d.classroomId}`} className="inline-flex min-h-[44px] items-center text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">← {d.classroomName}</Link>
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-4">

@@ -401,7 +401,7 @@ export default function SinfPage() {
 
   return (
     <div className="space-y-8">
-      <Link href="/oqituvchi" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">{t.back}</Link>
+      <Link href="/oqituvchi" className="inline-flex min-h-[44px] items-center text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">{t.back}</Link>
 
       {error && <Notice>{error}</Notice>}
       {!report && !error && <Spinner label={t.loading} />}

@@ -79,12 +79,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   if (isLoginPage) {
-    return <div className="min-h-screen bg-obsidian">{children}</div>;
+    return <div className="min-h-dvh bg-obsidian">{children}</div>;
   }
 
   if (checking) {
     return (
-      <div className="grid min-h-screen place-items-center bg-obsidian">
+      <div className="grid min-h-dvh place-items-center bg-obsidian">
         <p className="text-sm text-dust">Проверка сессии…</p>
       </div>
     );
@@ -92,7 +92,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext.Provider value={session}>
-      <div className="min-h-screen bg-obsidian lg:flex">
+      <div className="min-h-dvh bg-obsidian lg:flex">
         {/* Yon panel (bo'lim menyusi) */}
         <aside className="border-b border-zar/15 bg-basalt/80 lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2 px-4 py-4">

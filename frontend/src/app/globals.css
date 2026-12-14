@@ -97,6 +97,11 @@ body {
     var(--tt-obsidian);
   color: var(--tt-parchment);
   min-height: 100vh;
+  /* Mobil (M3.3): manzil satri yashirinib-chiqqanda balandlik sakramasin */
+  min-height: 100dvh;
+  /* Landshaftda iPhone «chelka»si yon tomonda — kontent uning ostiga kirmasin */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -1187,4 +1192,54 @@ html[data-lite] .tt-kimbu-mosaic-soft { filter: none; }
 html[data-lite] .tt-flame { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .tt-flame { animation: none; }
+}
+
+
+/* =====================================================================
+   MOBIL VERSIYA — POYDEVOR (3-sprint, M3.3–M3.7)
+   ===================================================================== */
+
+/* Xavfsiz zonalar: iPhone «chelka»si (tepada) va «uy» chizig'i (pastda) */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Bosish nishoni kamida 44×44 px (Apple HIG / WCAG 2.5.5). Matn ichidagi
+   havolalarga emas — «← Orqaga», chiplar, ikonka tugmalari uchun. */
+@utility tap-target {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* M3.4: bosilganda kulrang chaqnash yo'q; ikki marta bosib kattalashtirish
+   kutilmaydi — tugma darhol javob beradi. */
+a,
+button,
+[role="button"],
+summary,
+label {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  /* M3.5: iOS 16 px dan kichik maydonga fokus berilganda sahifani kattalashtiradi
+     va o'zi qaytarmaydi. Telefonda barcha yozuv maydonlari kamida 16 px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+
+  /* M3.6: 9–10 px li bosh harfli yorliqlar telefonda o'qilmaydi (auditda
+     /albom da 490 ta). Kamida 11 px; sinf nomlari o'zgarmaydi — faqat qiymat. */
+  .text-\[9px\],
+  .text-\[10px\] {
+    font-size: 11px;
+  }
 }

@@ -762,7 +762,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     <div className="space-y-6">
       <Link
         href="/qahramonlar"
-        className="inline-flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-dust transition-colors hover:text-zar"
+        className="inline-flex min-h-[44px] items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-dust transition-colors hover:text-zar"
       >
         <span aria-hidden>←</span> {t.backToHall}
       </Link>
@@ -861,7 +861,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
         >
         <Panel
           corners
-          className="tt-no-scrollbar overflow-hidden p-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
+          className="tt-no-scrollbar overflow-hidden p-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
         >
           {fullPortrait ? (
             <div className="relative">
@@ -972,7 +972,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               Telefonda panel o'zi aylanadi (max-h), shunda kiritish maydoni
               ko'rish zonasida qoladi; `[&>div]:mt-auto` — mazmunni pastga
               suradi va to'lib ketsa tepada «yo'qolmaydi» (justify-end buni qilardi). */}
-          <Panel className="flex min-h-[40vh] flex-col p-5 max-lg:max-h-[60vh] max-lg:overflow-y-auto sm:p-6 lg:min-h-[52vh] [&>div]:mt-auto">
+          <Panel className="flex min-h-[40vh] flex-col p-5 max-lg:max-h-[60dvh] max-lg:overflow-y-auto sm:p-6 lg:min-h-[52vh] [&>div]:mt-auto">
             <div className="flex flex-col gap-4">
             {messages.length > 1 && (
               <div className="mb-4 flex items-center justify-between gap-3">

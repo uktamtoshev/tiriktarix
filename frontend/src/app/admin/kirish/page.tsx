@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
     "mt-2 w-full rounded-sm border border-zar/25 bg-steel/70 px-3 py-2.5 text-sm text-parchment outline-none transition-colors focus:border-zar/70";
 
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <div className="w-full max-w-sm">
         <header className="mb-6 text-center">
           <Logo size="lg" className="mx-auto mb-4" />

@@ -71,6 +71,11 @@ export const viewport: Viewport = {
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
+  // Mobil (M3.1): sahifa iPhone «chelka»si va «uy» chizig'i ostigacha cho'ziladi —
+  // qopqoq elementlar env(safe-area-inset-*) bilan surib qo'yiladi. Klaviatura
+  // ochilganda Chrome sahifa balandligini kichraytiradi (yozuv maydoni ko'rinib turadi).
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {

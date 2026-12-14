@@ -215,7 +215,7 @@ export default function NotificationBell({
   const ring = unread > 0 && !lite ? "tt-ember" : "";
 
   const list = (
-    <div className="max-h-[70vh] overflow-y-auto normal-case font-normal tracking-normal" aria-live="polite">
+    <div className="max-h-[70dvh] overflow-y-auto normal-case font-normal tracking-normal" aria-live="polite">
       {failed ? (
         <p className="px-4 py-6 text-center text-sm text-dust">{t.failed}</p>
       ) : items === null ? (
@@ -347,7 +347,7 @@ export default function NotificationBell({
         <div
           role="dialog"
           aria-label={t.title}
-          className="fixed inset-x-4 top-[4.5rem] z-50 rounded-lg bg-obsidian normal-case font-normal tracking-normal shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-96"
+          className="fixed inset-x-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-50 rounded-lg bg-obsidian normal-case font-normal tracking-normal shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-96"
         >
           {card}
         </div>

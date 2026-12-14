@@ -391,7 +391,7 @@ export default function Header() {
       {navBurst && motionLevel === "full" && <NavSunburst />}
 
       <header
-      className={`sticky top-0 z-40 transition-all duration-500 ease-tt ${
+      className={`pt-safe sticky top-0 z-40 transition-all duration-500 ease-tt ${
         scrolled
           ? "border-b border-zar/25 bg-obsidian/85 shadow-[0_10px_40px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl"
           : "border-b border-transparent bg-transparent"

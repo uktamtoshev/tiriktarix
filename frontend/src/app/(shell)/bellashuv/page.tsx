@@ -438,7 +438,7 @@ export default function DuelPage() {
   const backButton = (onClick: () => void, label: string = t.back) => (
     <button
       onClick={onClick}
-      className="inline-flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-dust transition-colors hover:text-zar"
+      className="inline-flex min-h-[44px] items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-dust transition-colors hover:text-zar"
     >
       <span aria-hidden>←</span> {label}
     </button>

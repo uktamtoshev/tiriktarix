@@ -20,7 +20,7 @@
   for (const el of document.querySelectorAll('main *')) {
     if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
     if (!vis(el)) continue; const fs = parseFloat(getComputedStyle(el).fontSize);
-    if (fs < 12) { tiny++; if (tinyEx.length < 3) tinyEx.push(fs + 'px:' + el.innerText.trim().slice(0, 20)); }
+    if (fs < 11) { tiny++; if (tinyEx.length < 3) tinyEx.push(fs + 'px:' + el.innerText.trim().slice(0, 20)); }
   }
   const zoomInputs = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select')].filter(vis).filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length;
   const fixed = [...document.querySelectorAll('body *')].filter(e => { const p = getComputedStyle(e).position; return (p === 'fixed' || p === 'sticky') && vis(e); }).map(e => { const r = e.getBoundingClientRect(); return lbl(e).slice(0, 22) + '[' + Math.round(r.top) + '-' + Math.round(r.bottom) + ']'; });

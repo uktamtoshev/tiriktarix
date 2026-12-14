@@ -159,7 +159,7 @@ export default function AwardSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="tt-award-title"
-        className="tt-steel-surface fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-lg border-t border-zar/40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 outline-none sm:px-6"
+        className="tt-steel-surface fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-lg border-t border-zar/40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 outline-none sm:px-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

@@ -70,7 +70,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   }, [isLogin, pathname, router]);
 
   if (isLogin) return <>{children}</>;
-  if (!ready) return <div className="grid min-h-screen place-items-center"><Spinner label={t.loading} /></div>;
+  if (!ready) return <div className="grid min-h-dvh place-items-center"><Spinner label={t.loading} /></div>;
 
   const signOut = () => {
     teacherSignOut();
@@ -78,7 +78,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="tt-print-bg min-h-screen bg-obsidian text-parchment">
+    <div className="tt-print-bg min-h-dvh bg-obsidian text-parchment">
       <header className="tt-no-print print:hidden border-b border-zar/20 bg-basalt/70">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
           <Link href="/oqituvchi" className="flex items-center gap-3">

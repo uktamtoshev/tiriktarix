@@ -165,7 +165,7 @@ export default function QollanmaPage() {
 
   return (
     <article className="tt-print-page space-y-8">
-      <Link href="/oqituvchi" className="tt-no-print text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">
+      <Link href="/oqituvchi" className="tt-no-print inline-flex min-h-[44px] items-center text-[11px] font-semibold uppercase tracking-[0.2em] text-dust hover:text-marble">
         {t.back}
       </Link>
 
