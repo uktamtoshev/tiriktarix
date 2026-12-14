@@ -192,6 +192,15 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   // Telefonda (M4.6) pastga aylantirilganda sarlavha yashirinadi, yuqoriga — qaytadi
   const [tucked, setTucked] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+  /* Sarlavhaning ko'rinadigan balandligi `--header-h` (M8.2): yopishqoq qatorlar
+     (test progressi) sarlavha qaytganda uning ostiga kirib qolmasin. Yashirilganda 0. */
+  useEffect(() => {
+    const root = document.documentElement;
+    const hidden = tucked && !menuOpen && window.matchMedia?.("(max-width: 767px)")?.matches;
+    root.style.setProperty("--header-h", hidden ? "0px" : `${headerRef.current?.offsetHeight ?? 0}px`);
+  }, [tucked, menuOpen, scrolled]);
+  useEffect(() => () => void document.documentElement.style.removeProperty("--header-h"), []);
   /** Hisobga kirganmi — «Chiqish» yoki «Ro'yxatdan o'tish» ko'rsatiladi. */
   const [signedIn, setSignedIn] = useState(false);
   /** Sessiya roli — TEACHER/ADMIN bo'lsa «O'qituvchi paneli» havolasi (B51). Faqat ko'rsatish uchun. */
@@ -404,6 +413,7 @@ export default function Header() {
       {navBurst && motionLevel === "full" && <NavSunburst />}
 
       <header
+      ref={headerRef}
       className={`pt-safe sticky top-0 z-40 transition-all duration-500 ease-tt ${
         tucked && !menuOpen ? "max-md:-translate-y-full" : ""
       } ${

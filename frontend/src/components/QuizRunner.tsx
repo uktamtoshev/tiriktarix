@@ -819,7 +819,7 @@ export default function QuizRunner({
   return (
     <div className="space-y-5">
       {/* Yuqori qator: qadamlar va qum soati. Telefonda (M8.2) yopishqoq — uzun savolda ham ko'rinadi */}
-      <div className="flex items-center justify-between gap-4 max-md:sticky max-md:top-0 max-md:z-20 max-md:-my-1 max-md:bg-obsidian/90 max-md:py-1 max-md:backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-4 max-md:sticky max-md:top-[var(--header-h,0px)] max-md:z-20 max-md:-my-1 max-md:transition-[top] max-md:duration-500 max-md:bg-obsidian/90 max-md:py-1 max-md:backdrop-blur-sm">
         <div className="flex items-center gap-1.5">
           {questions.map((_, i) => (
             <span

@@ -131,6 +131,12 @@ export default function BottomNav() {
   const keyboard = useKeyboardInset();
   // Fokusdagi maydon klaviatura ortida qolmasin (M5.5) — panel har sahifada turadi
   useFocusIntoView();
+  // Panel bor — yopishqoq elementlar uning ustida (globals.css, html[data-bnav])
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-bnav", "");
+    return () => root.removeAttribute("data-bnav");
+  }, []);
   // Klaviatura ochiq — panel yashirin: yopishqoq maydonlar pastga tushadi (globals.css, --bottom-nav)
   useEffect(() => {
     const root = document.documentElement;
@@ -194,7 +200,7 @@ export default function BottomNav() {
   return (
     <>
       {/* Panel balandligiga teng joy — sahifa oxiri panel ostida qolmasin */}
-      <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden" />
+      <div aria-hidden data-bnav-spacer className="h-[calc(4rem+env(safe-area-inset-bottom))] md:hidden" />
       <nav
         aria-label={t.navAria}
         data-testid="bottom-nav"

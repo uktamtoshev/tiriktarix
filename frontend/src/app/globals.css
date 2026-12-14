@@ -1145,13 +1145,23 @@ html[data-lite] .tt-ember {
    bor ekranda pastki xavfsiz maydonni panel o'zi egallaydi. Klaviatura ochilganda
    panel yashirinadi (BottomNav <html data-kb> qo'yadi). */
 @media (max-width: 767px) {
-  html:has([data-testid="bottom-nav"]) {
+  /* :has() emas — eski Android WebView (Telegram ichidagi brauzer) uni bilmaydi */
+  html[data-bnav] {
     --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
     --composer-safe: 0px;
   }
-  html[data-kb]:has([data-testid="bottom-nav"]) {
+  html[data-bnav][data-kb],
+  html[data-bnav][data-game] {
     --bottom-nav: 0px;
-    --composer-safe: 0px;
+  }
+  html[data-bnav][data-game] {
+    --composer-safe: env(safe-area-inset-bottom);
+  }
+  /* O'yin rejimi (M9.7): pastki panel va maskot yo'q — maydon to'liq o'yinga */
+  html[data-game] [data-testid="bottom-nav"],
+  html[data-game] [data-bnav-spacer],
+  html[data-game] .tt-mascot {
+    display: none;
   }
 }
 
