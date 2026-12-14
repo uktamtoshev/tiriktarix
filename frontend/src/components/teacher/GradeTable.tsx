@@ -245,7 +245,8 @@ export default function GradeTable({
           <Empty>{t.empty}</Empty>
         ) : (
           <div className="tt-print-area relative overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            {/* Birinchi ustun (ism) yopishqoq (M11.4): telefonda aylantirganda ham ko'rinadi */}
+            <table className="tt-rtable-scroll w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-zar/20 text-left">
                   {t.head.map((h) => (

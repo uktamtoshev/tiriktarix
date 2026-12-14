@@ -713,7 +713,7 @@ export default function SinfPage() {
                           key={v}
                           onClick={() => setView(v)}
                           aria-pressed={view === v}
-                          className={`px-3 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+                          className={`px-3 py-1 pointer-coarse:min-h-11 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
                             view === v ? "bg-zar/20 text-zar-bright" : "text-dust hover:text-marble"
                           }`}
                         >

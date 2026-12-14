@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { swipeVerdict } from "@/lib/swipe";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang, useT } from "@/lib/lang";
 import { formatYear } from "@/lib/eras";
@@ -80,6 +81,7 @@ export default function KitSlides({ kit, backHref }: { kit: LessonKit; backHref:
   const [revealed, setRevealed] = useState(false);
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const slide = slides[index];
   const isQuestion = slide.kind === "question";
@@ -250,11 +252,27 @@ export default function KitSlides({ kit, backHref }: { kit: LessonKit; backHref:
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col" data-testid="slide-body">
+      {/* Telefonda (M11.6) barmoq bilan varaqlanadi: chapga — keyingi, o'ngga — oldingi */}
+      <div
+        className="flex min-w-0 flex-1 touch-pan-y flex-col"
+        data-testid="slide-body"
+        onPointerDown={(e) => {
+          swipeStart.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          const s = swipeStart.current;
+          swipeStart.current = null;
+          if (!s) return;
+          const v = swipeVerdict(e.clientX - s.x, e.clientY - s.y);
+          if (v === "unknown") next();
+          else if (v === "known" && !(index === 0 && !revealed)) prev();
+        }}
+      >
         {body}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Telefonda tugmalar pastda yopishadi — uzun slaydda ham qo'l ostida */}
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:-mb-4 max-md:bg-obsidian/95 max-md:px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pt-2">
         <button type="button" className={btn} onClick={prev} disabled={index === 0 && !revealed}>
           {t.prev}
         </button>

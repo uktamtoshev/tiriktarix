@@ -1268,3 +1268,66 @@ label {
     font-size: 11px;
   }
 }
+
+/* ============================ Jadval → karta (M11.3) ============================
+   components/admin/ui.tsx Table: telefonda (< md) har qator — karta, katak oldida
+   ustun nomi (data-label). Sarlavha qatori ko'rinmaydi, lekin ekran o'quvchi
+   uchun joyida qoladi (sr-only kabi). */
+@media (max-width: 767px) {
+  .tt-rtable,
+  .tt-rtable tbody,
+  .tt-rtable tr,
+  .tt-rtable td {
+    display: block;
+    width: 100%;
+  }
+  .tt-rtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .tt-rtable tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid rgba(200, 162, 71, 0.22);
+    border-radius: 0.375rem;
+    background: rgba(26, 33, 48, 0.55);
+    padding: 0.375rem 0.75rem;
+  }
+  .tt-rtable td {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.375rem 0;
+    text-align: end;
+  }
+  .tt-rtable td + td {
+    border-top: 1px solid rgba(38, 47, 66, 0.7);
+  }
+  .tt-rtable td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    text-align: start;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: rgba(200, 162, 71, 0.8);
+  }
+  .tt-rtable td:not([data-label]) {
+    justify-content: flex-start;
+    text-align: start;
+  }
+}
+/* Gorizontal jadval: birinchi ustun yopishqoq — ism aylantirganda ham ko'rinadi */
+.tt-rtable-scroll th:first-child,
+.tt-rtable-scroll td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--tt-obsidian);
+  box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.8);
+}

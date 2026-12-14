@@ -1,6 +1,17 @@
 "use client";
 
-import { ReactNode } from "react";
+import { Children, cloneElement, createContext, isValidElement, ReactElement, ReactNode, useContext } from "react";
+
+/** Jadval sarlavhalari — telefonda har katak o'z ustun nomini yozishi uchun (M11.3). */
+const TableHead = createContext<string[]>([]);
+
+/** Sarlavha katagidan matn: oddiy satr yoki ichidagi satrlar (sr-only span ham). */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return "";
+}
 
 /**
  * Panelning mayda qismlari.
@@ -84,7 +95,7 @@ export function AdminButton({
   return (
     <button
       {...rest}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-sm border font-display font-semibold uppercase tracking-[0.12em] transition disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-sm border pointer-coarse:min-h-11 font-display font-semibold uppercase tracking-[0.12em] transition disabled:cursor-not-allowed disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}
     >
       {children}
     </button>
@@ -145,18 +156,29 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-8 text-center text-sm text-dust">{children}</p>;
 }
 
-/** Gorizontal skroll bilan jadval — tor ekranda ham sahifa surilib ketmasin. */
+/**
+ * Jadval. Telefonda (M11.3, `mode="cards"`, odatiy) har qator — karta: katak
+ * oldida ustun nomi (globals.css, .tt-rtable). `mode="scroll"` — avvalgidek
+ * gorizontal aylanish, birinchi ustun yopishqoq.
+ */
 export function Table({
   head,
   children,
+  mode = "cards",
 }: {
   head: ReactNode[];
   children: ReactNode;
+  mode?: "cards" | "scroll";
 }) {
   return (
     // relative: sr-only (absolute) yacheykalar aylanma konteynerdan tashqariga chiqib, sahifani kengaytirmasin
-    <div className="relative -mx-4 overflow-x-auto px-4">
-      <table className="w-full min-w-[720px] border-collapse text-sm">
+    <TableHead.Provider value={head.map(textOf)}>
+    <div role="region" aria-label={head.map(textOf).filter(Boolean).slice(0, 2).join(", ")} tabIndex={mode === "scroll" ? 0 : undefined} className="relative -mx-4 overflow-x-auto px-4">
+      <table
+        className={`w-full border-collapse text-sm ${
+          mode === "cards" ? "tt-rtable md:min-w-[720px]" : "tt-rtable-scroll min-w-[720px]"
+        }`}
+      >
         <thead>
           <tr className="border-b border-zar/20 text-left">
             {head.map((cell, i) => (
@@ -172,13 +194,30 @@ export function Table({
         <tbody>{children}</tbody>
       </table>
     </div>
+    </TableHead.Provider>
   );
 }
 
+function spanOf(node: ReactNode): number {
+  return isValidElement<{ colSpan?: number }>(node) ? (node.props.colSpan ?? 1) : 0;
+}
+
 export function Row({ children }: { children: ReactNode }) {
+  const head = useContext(TableHead);
+  // Har katakka o'z ustunining nomi (telefondagi karta uchun) — sahifalarni o'zgartirmasdan
+  const cells = Children.toArray(children);
+  // Har katak qaysi ustundan boshlanadi (colSpan hisobga olinadi)
+  const starts = cells.reduce<number[]>((acc, child, i) => {
+    const prev = i === 0 ? 0 : acc[i - 1] + spanOf(cells[i - 1]);
+    return [...acc, prev];
+  }, []);
+  const labelled = cells.map((child, i) => {
+    if (!isValidElement<{ label?: string }>(child) || child.props.label !== undefined) return child;
+    return cloneElement(child as ReactElement<{ label?: string }>, { label: head[starts[i]] ?? "" });
+  });
   return (
     <tr className="border-b border-steel-2/60 align-top transition-colors hover:bg-steel/40">
-      {children}
+      {labelled}
     </tr>
   );
 }
@@ -186,14 +225,17 @@ export function Row({ children }: { children: ReactNode }) {
 export function Cell({
   className = "",
   colSpan,
+  label,
   children,
 }: {
   className?: string;
   colSpan?: number;
+  /** Ustun nomi — Row o'zi beradi; telefonda katak oldida yoziladi. */
+  label?: string;
   children: ReactNode;
 }) {
   return (
-    <td colSpan={colSpan} className={`px-2 py-2.5 text-parchment ${className}`}>
+    <td colSpan={colSpan} data-label={label || undefined} className={`px-2 py-2.5 text-parchment ${className}`}>
       {children}
     </td>
   );
