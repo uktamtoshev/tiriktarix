@@ -189,6 +189,15 @@ export default function Header() {
   */
   const signUpHref = profile && profile.xp === 0 ? "/boshlash" : "/royxat";
   const [menuOpen, setMenuOpen] = useState(false);
+  /* M4.7: burger menyu ochiq — orqa fon aylanmaydi (menyuning o'zi aylanadi) */
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
   const [scrolled, setScrolled] = useState(false);
   // Telefonda (M4.6) pastga aylantirilganda sarlavha yashirinadi, yuqoriga — qaytadi
   const [tucked, setTucked] = useState(false);
@@ -516,7 +525,7 @@ export default function Header() {
                   href="/profil"
                   onClick={() => setMenuOpen(false)}
                   title={`${profile.rankEmoji} ${lang === "ru" && profile.rankRu ? profile.rankRu : profile.rankUz} — ${t.level(profile.level)}`}
-                  className="flex items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20 sm:px-3 sm:tracking-[0.12em]"
+                  className="flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20 sm:px-3 sm:tracking-[0.12em]"
                 >
                   <Star className="h-3 w-3" />
                   {profile.xp} XP
@@ -646,13 +655,14 @@ export default function Header() {
             </Link>
           )}
 
-          {/* Til tanlagich — UZ | RU; telefonda menyuning ichida, u yerda joy kengroq */}
-          <LangSwitch className="hidden sm:flex" />
+          {/* Til tanlagich — UZ | RU; telefonda va planshetda (md–lg, burger bor) menyuning
+              ichida: 768 px da sarlavha qatori sig'maydi (M12.6) */}
+          <LangSwitch className="hidden sm:flex md:max-lg:hidden" />
 
           {/* Kirgan bo'lsa — chiqish; bo'lmasa — kirish va ro'yxatdan o'tish.
               Ro'yxatdan o'tish ASOSIY amal, shuning uchun zar tugma. */}
           {signedIn ? (
-            <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden sm:block`}>
+            <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} hidden sm:block md:max-lg:hidden`}>
               {t.signOut}
             </button>
           ) : online ? (
@@ -696,7 +706,7 @@ export default function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="tt-girih tt-girih-fine relative border-t border-zar/20 bg-obsidian/[0.97] backdrop-blur-xl lg:hidden">
+        <nav className="tt-girih tt-girih-fine relative max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain border-t border-zar/20 bg-obsidian/[0.97] backdrop-blur-xl lg:hidden">
           <div className="relative z-10 mx-auto max-w-7xl space-y-1 px-4 py-4 sm:px-6">
             {([
               { href: "/", label: t.home },
@@ -746,7 +756,7 @@ export default function Header() {
 
             {/* Hisob amallari — telefonda ular faqat shu yerda ko'rinadi */}
             <div className="flex items-center gap-2 border-t border-steel-2 pt-3">
-              <LangSwitch className="sm:hidden" />
+              <LangSwitch className="sm:max-md:hidden" />
               {signedIn ? (
                 <button onClick={signOut} className={`${HEADER_BTN} ${HEADER_BTN_QUIET} flex-1 py-3`}>
                   {t.signOut}

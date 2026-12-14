@@ -10,14 +10,21 @@ type Classify = (url: string, mode?: string, origin?: string) => string;
 
 type Overflow = (keys: string[], max: number) => string[];
 
-function load(): { classify: Classify; overflow: Overflow; listeners: string[] } {
+type PageCacheable = (path: string) => boolean;
+
+function load(): { classify: Classify; overflow: Overflow; pageCacheable: PageCacheable; listeners: string[] } {
   const src = readFileSync(path.resolve(__dirname, "../../../public/sw.js"), "utf8");
   const listeners: string[] = [];
   const self: Record<string, unknown> = {
     addEventListener: (type: string) => listeners.push(type),
   };
   new Function("self", "caches", "fetch", src)(self, {}, () => undefined);
-  return { classify: self.__ttClassify as Classify, overflow: self.__ttOverflow as Overflow, listeners };
+  return {
+    classify: self.__ttClassify as Classify,
+    overflow: self.__ttOverflow as Overflow,
+    pageCacheable: self.__ttPageCacheable as PageCacheable,
+    listeners,
+  };
 }
 
 describe("sw.js classify", () => {
@@ -74,5 +81,25 @@ describe("sw.js overflow (assets keshi chegarasi)", () => {
   it("oshgan qismi — eng eski (boshidagi) yozuvlar, yangilari qoladi", () => {
     expect(overflow(["a", "b", "c", "d", "e"], 3)).toEqual(["a", "b"]);
     expect(overflow(["a", "b"], 0)).toEqual(["a", "b"]);
+  });
+});
+
+describe("sw.js oflayn sahifalar (M12.4)", () => {
+  const { pageCacheable } = load();
+
+  it("bolalar sahifalari saqlanadi", () => {
+    expect(pageCacheable("/")).toBe(true);
+    expect(pageCacheable("/testlar")).toBe(true);
+    expect(pageCacheable("/qahramonlar/amir-temur")).toBe(true);
+  });
+
+  it("formalar, /offline va panellar saqlanmaydi", () => {
+    expect(pageCacheable("/offline")).toBe(false);
+    expect(pageCacheable("/kirish")).toBe(false);
+    expect(pageCacheable("/royxat")).toBe(false);
+    expect(pageCacheable("/admin")).toBe(false);
+    expect(pageCacheable("/admin/savollar")).toBe(false);
+    expect(pageCacheable("/oqituvchi/sinf/9")).toBe(false);
+    expect(pageCacheable("/oqituvchilar")).toBe(true);
   });
 });

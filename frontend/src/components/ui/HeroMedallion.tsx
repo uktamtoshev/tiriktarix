@@ -18,11 +18,11 @@ const TXT = {
  */
 
 const SIZES = {
-  sm: { box: "h-16 w-16", emoji: "text-2xl", px: 64 },
-  md: { box: "h-28 w-28", emoji: "text-5xl", px: 112 },
-  lg: { box: "h-40 w-40 sm:h-44 sm:w-44", emoji: "text-6xl sm:text-7xl", px: 176 },
+  sm: { box: "h-16 w-16", emoji: "text-2xl", px: 64, sizes: "64px" },
+  md: { box: "h-28 w-28", emoji: "text-5xl", px: 112, sizes: "112px" },
+  lg: { box: "h-40 w-40 sm:h-44 sm:w-44", emoji: "text-6xl sm:text-7xl", px: 176, sizes: "(max-width: 639px) 160px, 176px" },
   /** Katalog kartasi (M6.3): telefonda ikki ustun — kichik, kengroq ekranda «lg». */
-  card: { box: "h-24 w-24 sm:h-44 sm:w-44", emoji: "text-4xl sm:text-7xl", px: 176 },
+  card: { box: "h-24 w-24 sm:h-44 sm:w-44", emoji: "text-4xl sm:text-7xl", px: 176, sizes: "(max-width: 639px) 96px, 176px" },
 } as const;
 
 const GLOWS = {
@@ -41,6 +41,7 @@ export default function HeroMedallion({
   size = "md",
   accent = "zar",
   className = "",
+  priority = false,
 }: {
   emoji: string;
   portraitUrl?: string | null;
@@ -48,6 +49,8 @@ export default function HeroMedallion({
   size?: keyof typeof SIZES;
   accent?: MedallionAccent;
   className?: string;
+  /** Sahifaning asosiy (LCP) rasmi bo'lsa — oldindan yuklanadi (M12.2). */
+  priority?: boolean;
 }) {
   const s = SIZES[size];
   return (
@@ -67,7 +70,8 @@ export default function HeroMedallion({
             width={s.px}
             height={s.px}
             className="h-full w-full object-cover object-top"
-            sizes={`${s.px}px`}
+            sizes={s.sizes}
+            priority={priority}
           />
         </span>
       ) : (

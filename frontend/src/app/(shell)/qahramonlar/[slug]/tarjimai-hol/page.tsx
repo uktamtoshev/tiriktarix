@@ -130,6 +130,7 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
           alt={portraitAlt(card.name, hero.portraitKind, lang)}
           size="md"
           accent="zar"
+          priority
         />
         <PortraitCaption
           kind={hero.portraitKind}

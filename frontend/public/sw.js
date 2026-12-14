@@ -18,6 +18,9 @@
 
 const VERSION = "tt-shell-v1";
 const ASSETS = "tt-assets-v1";
+/** Oxirgi ochilgan sahifalar (M12.4): internet uzilsa bola o'sha sahifani ko'radi. */
+const PAGES = "tt-pages-v1";
+const MAX_PAGES = 10;
 const NAV_TIMEOUT_MS = 6000;
 /**
  * Assets keshidagi yozuvlar chegarasi. Hashli /_next/static fayllari har deploydan keyin
@@ -83,6 +86,49 @@ function overflow(keys, max) {
   return keys.length > max ? keys.slice(0, keys.length - max) : [];
 }
 self.__ttOverflow = overflow;
+
+/**
+ * Sahifa oflayn uchun saqlanadimi. Kirish/ro'yxat formalari, /offline va
+ * o'qituvchi/admin panellari — yo'q (umumiy kompyuterda qolib ketmasin).
+ */
+function pageCacheable(path) {
+  if (path === "/offline") return false;
+  if (/^\/(admin|oqituvchi)(\/|$)/.test(path)) return false;
+  if (/^\/(kirish|royxat)(\/|$)/.test(path)) return false;
+  return true;
+}
+self.__ttPageCacheable = pageCacheable;
+
+/** Muvaffaqiyatli sahifa javobini saqlaydi, eng eskisini o'chiradi (10 ta). */
+async function rememberPage(request, res) {
+  try {
+    const url = new URL(request.url);
+    if (!pageCacheable(url.pathname)) return;
+    if (!res || res.status !== 200 || res.type !== "basic") return;
+    const cache = await caches.open(PAGES);
+    // Bir sahifa — bitta yozuv: so'rov satri (?source=pwa) hisobga olinmaydi
+    const key = url.origin + url.pathname;
+    await cache.delete(key);
+    await cache.put(key, res);
+    const keys = await cache.keys();
+    await Promise.all(overflow(keys, MAX_PAGES).map((k) => cache.delete(k)));
+  } catch {
+    // saqlanmasa ham sahifa ishlayveradi
+  }
+}
+
+/** Saqlangan sahifa: avval aynan shu sahifa, bo'lmasa /offline. */
+async function cachedPageOrOffline(request) {
+  try {
+    const url = new URL(request.url);
+    const cache = await caches.open(PAGES);
+    const hit = await cache.match(url.origin + url.pathname);
+    if (hit) return hit;
+  } catch {
+    // pastga — /offline
+  }
+  return offlineFallback();
+}
 
 /** Keshni chegaraga keltiradi; tozalanmasa ham sahifa ishlayveradi. */
 async function trimAssets(cache) {
@@ -153,7 +199,8 @@ self.addEventListener("activate", (event) => {
             .filter(
               (k) =>
                 (k.startsWith("tt-shell-") && k !== VERSION) ||
-                (k.startsWith("tt-assets-") && k !== ASSETS),
+                (k.startsWith("tt-assets-") && k !== ASSETS) ||
+                (k.startsWith("tt-pages-") && k !== PAGES),
             )
             .map((k) => caches.delete(k)),
         ),
@@ -191,16 +238,19 @@ async function offlineFallback() {
  * yolg'on «Internet yo'q» ko'rsatmaymiz.
  */
 async function navigate(request) {
-  const network = fetch(request);
+  const network = fetch(request).then((res) => {
+    // Nusxasi oflayn uchun saqlanadi; asl javob brauzerga ketadi
+    if (res && res.ok) rememberPage(request, res.clone());
+    return res;
+  });
   const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NAV_TIMEOUT_MS));
   try {
     const first = await Promise.race([network, timeout]);
     if (first) return first;
-    if (self.navigator && self.navigator.onLine === false) return offlineFallback();
+    if (self.navigator && self.navigator.onLine === false) return cachedPageOrOffline(request);
     return await network;
   } catch (e) {
-    const cached = await caches.match(request);
-    return cached || offlineFallback();
+    return cachedPageOrOffline(request);
   }
 }
 

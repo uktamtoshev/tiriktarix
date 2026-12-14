@@ -16,7 +16,9 @@
     { "src": "/logo/tirik-tarix-icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Sinovlar", "url": "/testlar" },
-    { "name": "Ajdodlar", "url": "/qahramonlar" }
+    { "name": "Sinovlar", "url": "/testlar?source=pwa-shortcut" },
+    { "name": "O'yinlar", "url": "/oyinlar?source=pwa-shortcut" },
+    { "name": "Vazifalar", "url": "/vazifalar?source=pwa-shortcut" },
+    { "name": "Ajdodlar", "url": "/qahramonlar?source=pwa-shortcut" }
   ]
 }
