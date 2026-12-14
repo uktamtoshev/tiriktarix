@@ -18,6 +18,7 @@ import { useLite } from "@/lib/lite";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
 import { Star } from "@/components/ui/Ornament";
+import { useHtmlFlag } from "@/lib/useHtmlFlag";
 
 const TXT = {
   uz: {
@@ -118,6 +119,7 @@ type Answer = { questionId: number; chosenIndex: number; hintUsed: false };
  */
 export default function MicroLesson({ lesson, backHref }: { lesson: Lesson; backHref: string }) {
   const t = useT(TXT);
+  useHtmlFlag("data-focus");
   const [current, setCurrent] = useState(lesson);
   const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -416,7 +418,15 @@ function LessonRun({
         </p>
       )}
 
-      <div className="flex items-center justify-end">
+      {/* M8.7: telefonda «keyingi» tugmasi pastda yopishadi (QuizRunner kabi);
+          tugma yo'q paytda bo'sh ramka ko'rinmasin */}
+      <div
+        className={`flex items-center justify-end ${
+          isCard || reviews[qIndex]
+            ? "max-md:sticky max-md:bottom-[calc(var(--bottom-nav,0px)+0.5rem)] max-md:z-20 max-md:rounded-md max-md:border max-md:border-zar/25 max-md:bg-obsidian/95 max-md:p-2 max-md:shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.9)] max-md:backdrop-blur-sm"
+            : ""
+        }`}
+      >
         {isCard ? (
           <Button
             variant="zar"

@@ -57,6 +57,8 @@ const TXT = {
     changeType: "Сменить тип",
     boy: "Мальчик",
     allBadges: (n: number) => `Все значки (${n})`,
+    tabsAria: "Разделы профиля",
+    tabs: { yutuq: "Достижения", albom: "Альбом", sozlama: "Настройки" },
     girl: "Девочка",
     createHero: "Создай своего героя",
     createHeroHint: "Зарегистрируйся — появится твой герой, а набранный XP сохранится.",
@@ -106,6 +108,8 @@ const TXT = {
     changeType: "Tipni almashtir",
     boy: "O'g'il bola",
     allBadges: (n: number) => `Barcha nishonlar (${n})`,
+    tabsAria: "Profil bo'limlari",
+    tabs: { yutuq: "Yutuqlar", albom: "Albom", sozlama: "Sozlamalar" },
     girl: "Qiz bola",
     createHero: "Qahramoningni yarat",
     createHeroHint:
@@ -165,6 +169,8 @@ const TXT = {
     changeType: "Змінити тип",
     boy: "Хлопчик",
     allBadges: (n: number) => `Усі значки (${n})`,
+    tabsAria: "Розділи профілю",
+    tabs: { yutuq: "Досягнення", albom: "Альбом", sozlama: "Налаштування" },
     girl: "Дівчинка",
     createHero: "Створи свого героя",
     createHeroHint: "Зареєструйся — з'явиться твій герой, а набраний XP збережеться.",
@@ -242,6 +248,9 @@ function PupilProfile() {
   const [pickingMascot, setPickingMascot] = useState(false);
   /** Telefonda (M10.2) nishonlar avval 6 ta — sahifa o'n ming pikselga cho'zilmasin. */
   const [allBadges, setAllBadges] = useState(false);
+  /** Telefonda (M10.2) profil uch bo'limga bo'linadi; kengroq ekranda hammasi birga. */
+  const [tab, setTab] = useState<ProfileTab>("yutuq");
+  const pane = (name: ProfileTab) => (tab === name ? "contents" : "contents max-sm:hidden");
   // Qaysi jinsning tiplari ko'rsatilyapti. Tip tanlanganda jins ham shunga o'tadi.
   const [genderTab, setGenderTab] = useState<Gender | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -356,7 +365,8 @@ function PupilProfile() {
   ].map((value, i) => ({ value, label: t.tiles[i] }));
 
   return (
-    <div className="space-y-14">
+    // flex+gap (space-y emas): bo'lim o'ramlari display:contents — bo'sh komponent oraliq qo'shmaydi
+    <div className="flex flex-col gap-14 max-sm:gap-10">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <SectionTitle
           align="left"
@@ -428,22 +438,53 @@ function PupilProfile() {
         </div>
       </Panel>
 
-      {/* ===================== Keyingi qadam: shaxsiy tavsiyalar (B07) ===================== */}
-      <NextSteps variant="profile" limit={5} />
+      {/* Telefonda bo'lim almashtirgich (M10.2): pastki panel ustida yopishadi */}
+      <div
+        role="group"
+        aria-label={t.tabsAria}
+        className="sticky top-[calc(var(--header-h,0px)+0.5rem)] z-20 grid grid-cols-3 gap-1 rounded-md border border-steel-2 bg-obsidian/95 p-1 backdrop-blur-sm transition-[top] duration-500 sm:hidden"
+      >
+        {(Object.keys(t.tabs) as ProfileTab[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tab === k}
+            onClick={() => {
+              setTab(k);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`min-h-11 rounded-sm font-display text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+              tab === k ? "bg-zar/20 text-zar-bright" : "text-dust"
+            }`}
+          >
+            {t.tabs[k]}
+          </button>
+        ))}
+      </div>
 
-      {/* ===================== Bugun: kunlik topshiriqlar ===================== */}
-      <DailyQuests compact />
+      <div className={pane("yutuq")}>
+        {/* ===================== Keyingi qadam: shaxsiy tavsiyalar (B07) ===================== */}
+        <NextSteps variant="profile" limit={5} />
 
-      {/* ===================== Ajdodlar albomi (B48) ===================== */}
-      <AlbumCounter />
+        {/* ===================== Bugun: kunlik topshiriqlar ===================== */}
+        <DailyQuests compact />
 
-      {/* Juft seriya (B89) */}
-      <PairStreakCard variant="profile" />
+        {/* Juft seriya (B89) */}
+        <PairStreakCard variant="profile" />
+      </div>
 
-      {/* Ota-onamga ko'rsat (B50) */}
-      <ParentLinkCard />
+      <div className={pane("albom")}>
+        {/* ===================== Ajdodlar albomi (B48) ===================== */}
+        <AlbumCounter />
+      </div>
+
+      <div className={pane("sozlama")}>
+        {/* Ota-onamga ko'rsat (B50) */}
+        <ParentLinkCard />
+      </div>
 
       {/* ===================== Qahramon sahnasi ===================== */}
+      <div className={pane("albom")}>
       {avatar ? (
         <Panel corners girih className="p-7 sm:p-9">
           <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-center">
@@ -562,6 +603,9 @@ function PupilProfile() {
         </Panel>
       )}
 
+      </div>
+
+      <div className={pane("sozlama")}>
       {/* ===================== Maskot (V324) ===================== */}
       {avatar && (
         <section>
@@ -618,6 +662,9 @@ function PupilProfile() {
       {/* ===================== Sinf (V320) ===================== */}
       <ClassroomJoin />
 
+      </div>
+
+      <div className={pane("yutuq")}>
       {/* ===================== Ustoz maqtovlari (B30) ===================== */}
       {/* Sinfsiz (oddiy) hisobga bo'sh bo'lim ko'rsatilmaydi; ilgari olingan xatlar esa qoladi */}
       {awards !== null && (awards.length > 0 || inClass) && (
@@ -783,11 +830,14 @@ function PupilProfile() {
           </button>
         )}
       </section>
+      </div>
     </div>
   );
 }
 
 const BADGES_FOLDED = 6;
+
+type ProfileTab = "yutuq" | "albom" | "sozlama";
 
 /**
  * Profil. O'qituvchi hisobi (ariza yoki TEACHER roli, B52) o'quvchi sahnasini

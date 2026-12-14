@@ -12,6 +12,7 @@ import NextSteps from "@/components/NextSteps";
 import AssignmentCard from "@/components/AssignmentCard";
 import ReviewNudge from "@/components/ReviewNudge";
 import KimBuTeaser from "@/components/kimbu/KimBuTeaser";
+import HeroShelf from "@/components/HeroShelf";
 import HeroScene from "@/components/art/HeroScene";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
@@ -396,6 +397,11 @@ export default function Home() {
           </Container>
         </section>
       )}
+
+      {/* =================== AJDODLAR POLKASI (telefon, M5.2) =================== */}
+      <div className="relative pt-8 md:hidden">
+        <HeroShelf />
+      </div>
 
       {/* ============================= DARVOZALAR ============================= */}
       <section id="darvozalar" className="relative scroll-mt-24 py-14 sm:py-24">

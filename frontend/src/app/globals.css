@@ -1160,7 +1160,9 @@ html[data-lite] .tt-ember {
   /* O'yin rejimi (M9.7): pastki panel va maskot yo'q — maydon to'liq o'yinga */
   html[data-game] [data-testid="bottom-nav"],
   html[data-game] [data-bnav-spacer],
-  html[data-game] .tt-mascot {
+  html[data-game] .tt-mascot,
+  /* Dars va test (M8.7): pastki yopishqoq tugmani maskot buluti yopmasin */
+  html[data-focus] .tt-mascot {
     display: none;
   }
 }

@@ -21,6 +21,8 @@ import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { NO_ERAS, useEras } from "@/lib/catalog";
 import { useCountry } from "@/lib/country";
+import { useMediaQuery } from "@/lib/viewport";
+import BottomSheet from "@/components/ui/BottomSheet";
 import { heroCard, heroSummary, portraitCaption } from "@/lib/heroes.ru";
 import { factCard } from "@/lib/content.ru";
 
@@ -57,6 +59,8 @@ const TXT = {
     backToHall: "Зал предков",
     microQuiz: "Мини-тест",
     microQuizTitle: "Мини-тест — что ты запомнил из беседы?",
+    microQuizShort: "Мини-тест",
+    microQuizOpen: "Открыть мини-тест",
     microQuizHint: "У тебя есть одна минута.",
     microLesson: "Микро-урок",
     microLessonHint: "3 минуты: карточки и вопросы",
@@ -104,6 +108,8 @@ const TXT = {
     backToHall: "Ajdodlar zali",
     microQuiz: "Mikro-sinov",
     microQuizTitle: "Mikro-sinov — suhbatdan nimani esladingiz?",
+    microQuizShort: "Mikro-sinov",
+    microQuizOpen: "Mikro-sinovni ochish",
     microQuizHint: "Bir daqiqa vaqting bor.",
     microLesson: "Mikro-dars",
     microLessonHint: "3 daqiqa: kartalar va savollar",
@@ -150,6 +156,8 @@ const TXT = {
     backToHall: "Зала предків",
     microQuiz: "Міні-тест",
     microQuizTitle: "Міні-тест — що ти запам'ятав із бесіди?",
+    microQuizShort: "Міні-тест",
+    microQuizOpen: "Відкрити міні-тест",
     microQuizHint: "У тебе є одна хвилина.",
     microLesson: "Мікро-урок",
     microLessonHint: "3 хвилини: картки та питання",
@@ -316,6 +324,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
+  /* M7.5: telefonda mikro-sinov pastki varaqda — chat maydoni bilan to'qnashmaydi */
+  const phone = useMediaQuery("(max-width: 767px)");
+  const [quizSheet, setQuizSheet] = useState(false);
   /* «Meni sinab ko'r» (B19): javob berilgan savollar soni va ochiq (javobsiz) savol bor-yo'qligi.
      Soni sessionStorage da — sahifa yangilansa «Mikro-sinov» yo'qolmasin. */
   const [probes, setProbes] = useState(0);
@@ -725,6 +736,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
       );
       setQuiz(questions);
       setQuizAttempt((n) => n + 1);
+      setQuizSheet(true);
     } catch {
       tellMascot("sad", t.quizFailed);
     }
@@ -754,6 +766,51 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
 
   // Ajdod kamida bitta FAKTIK (kartochkadan) javob bergan — shundan keyin so'rash mumkin
   const hasFactReply = messages.some((m) => m.role === "hero" && m.source);
+  /* Mikro-sinov ichi: kompyuterda chat ostida, telefonda pastki varaqda (M7.5) */
+  const quizBody = quiz && hero ? (
+              <>
+                <p className="mt-1.5 text-xs text-dust">{t.microQuizHint}</p>
+                <div className="mt-4">
+                  <QuizRunner
+                    key={quizAttempt}
+                    questions={quiz}
+                    scope={`hero:${slug}`}
+                    difficulty="MEDIUM"
+                    timerSeconds={60}
+                    onAskHero={(q) => {
+                      setQuizSheet(false);
+                      prefillQuestion(q);
+                    }}
+                    renderNext={(r) => {
+                      const era = eras.find((e) => e.id === hero.eraId);
+                      return (
+                        <QuizNextSteps
+                          score={r.score}
+                          total={r.total}
+                          heroSlug={slug}
+                          heroNameUz={hero.nameUz}
+                          heroNameRu={hero.nameRu}
+                          eraCode={era?.code}
+                          eraNameUz={era?.nameUz}
+                          eraNameRu={era?.nameRu}
+                          onRetry={startQuiz}
+                          otherHref="/testlar"
+                          onTalk={() => {
+                            // Bola allaqachon shu ajdodning sahifasida — chat maydoniga o'tkazamiz
+                            setQuizSheet(false);
+                            const el = chatInputRef.current;
+                            if (!el) return;
+                            el.scrollIntoView({ behavior: "smooth", block: "center" });
+                            el.focus({ preventScroll: true });
+                          }}
+                        />
+                      );
+                    }}
+                  />
+                </div>
+              </>
+  ) : null;
+
   const showProbeButton = hasFactReply && !probeOpen && !quiz;
   const showQuizButton = probes >= 2 && !quiz;
   /** Mikro-sinov hali yopiq: nechta savol qolgani (probeni ko'rsatish mumkin bo'lganda). */
@@ -1049,53 +1106,32 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               </div>
             )}
 
-            {quiz && (
+            {quiz && !phone && (
               <div className="tt-rise mt-2 rounded-md border border-zar/35 bg-obsidian/60 p-5">
                 <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.16em] text-marble">
                   <Star className="h-3.5 w-3.5 text-zar" />
                   {t.microQuizTitle}
                 </h2>
-                <p className="mt-1.5 text-xs text-dust">{t.microQuizHint}</p>
-                <div className="mt-4">
-                  <QuizRunner
-                    key={quizAttempt}
-                    questions={quiz}
-                    scope={`hero:${slug}`}
-                    difficulty="MEDIUM"
-                    timerSeconds={60}
-                    onAskHero={prefillQuestion}
-                    renderNext={(r) => {
-                      const era = eras.find((e) => e.id === hero.eraId);
-                      return (
-                        <QuizNextSteps
-                          score={r.score}
-                          total={r.total}
-                          heroSlug={slug}
-                          heroNameUz={hero.nameUz}
-                          heroNameRu={hero.nameRu}
-                          eraCode={era?.code}
-                          eraNameUz={era?.nameUz}
-                          eraNameRu={era?.nameRu}
-                          onRetry={startQuiz}
-                          otherHref="/testlar"
-                          onTalk={() => {
-                            // Bola allaqachon shu ajdodning sahifasida — chat maydoniga o'tkazamiz
-                            const el = chatInputRef.current;
-                            if (!el) return;
-                            el.scrollIntoView({ behavior: "smooth", block: "center" });
-                            el.focus({ preventScroll: true });
-                          }}
-                        />
-                      );
-                    }}
-                  />
-                </div>
+                {quizBody}
+              </div>
+            )}
+            {quiz && phone && !quizSheet && (
+              <div className="mt-2 flex justify-center">
+                <Button variant="zar" size="md" className="min-h-[44px]" onClick={() => setQuizSheet(true)}>
+                  {t.microQuizOpen}
+                </Button>
               </div>
             )}
             {/* Oxirgi xabar yopishqoq maydon va pastki panel ortida qolmasin */}
             <div ref={bottomRef} style={{ scrollMarginBottom: "calc(var(--bottom-nav, 0px) + 9.5rem)" }} />
             </div>
           </Panel>
+
+          {/* Varaq ichida pastki panel va sayt sarlavhasi yo'q: QuizRunner ning yopishqoq
+              qatorlari varaqning o'z cheti bo'yicha yopishadi */}
+          <BottomSheet open={phone && quizSheet && quiz !== null} onClose={() => setQuizSheet(false)} title={t.microQuizShort}>
+            <div style={{ "--bottom-nav": "0px", "--header-h": "0px" } as React.CSSProperties}>{quizBody}</div>
+          </BottomSheet>
 
           {suggestions.length > 0 && (
             <div>

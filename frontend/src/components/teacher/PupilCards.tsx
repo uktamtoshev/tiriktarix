@@ -7,7 +7,8 @@ import MascotImage from "@/components/mascots/MascotImage";
 import type { Avatar } from "@/components/ui/AvatarFigure";
 import { isMascot } from "@/lib/mascots";
 import { AdminButton, Empty } from "@/components/admin/ui";
-import { ClassPupil, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, ruPlural, xpFor } from "@/lib/teacher";
+import BottomSheet from "@/components/ui/BottomSheet";
+import { ClassPupil, inLang, isIdle, Period, PERIOD_LABEL, PERIODS, resetPupilPassword, ruPlural, xpFor } from "@/lib/teacher";
 import { useLang, useT } from "@/lib/lang";
 
 /**
@@ -54,6 +55,12 @@ const TXT = {
     award: "Maqtash",
     awardAria: (name: string) => `Maqtash: ${name}`,
     awardedToday: "Bugun maqtalgan",
+    open: "Batafsil sahifa",
+    reset: "Parolni tiklash",
+    confirmReset: (name: string) => `${name} uchun yangi parol yaratilsinmi? Eski parol ishlamay qoladi.`,
+    newPassword: "Yangi parol",
+    resetFailed: "Parol tiklanmadi — internetni tekshirib, qayta urining.",
+    close: "Yopish",
   },
   ru: {
     badgeLabel: "Очки в кружке:",
@@ -70,6 +77,12 @@ const TXT = {
     award: "Похвалить",
     awardAria: (name: string) => `Похвалить: ${name}`,
     awardedToday: "Сегодня уже хвалили",
+    open: "Подробная страница",
+    reset: "Сбросить пароль",
+    confirmReset: (name: string) => `Создать новый пароль для ${name}? Старый перестанет работать.`,
+    newPassword: "Новый пароль",
+    resetFailed: "Пароль не сброшен — проверьте интернет и попробуйте ещё раз.",
+    close: "Закрыть",
   },
 };
 
@@ -105,17 +118,44 @@ export default function PupilCards({
   period,
   onPeriod,
   onAward,
+  classId,
 }: {
   pupils: ClassPupil[];
   period: Period;
   onPeriod: (p: Period) => void;
   /** Maqtov varag'ini shu bola uchun ochadi (B30); berilmasa tugma chizilmaydi. */
   onAward?: (p: ClassPupil) => void;
+  /** Berilsa, telefondagi varaqda «Parolni tiklash» chiqadi (M11.5). */
+  classId?: number | string;
 }) {
   const t = useT(TXT);
   const periodLabel = useT(PERIOD_LABEL);
   const { lang } = useLang();
   const [picked, setPicked] = useState<number | null>(null);
+  /** Telefonda (M11.5) kartochka bosilganda — sahifaga o'tish o'rniga amallar varag'i. */
+  const [sheet, setSheet] = useState<ClassPupil | null>(null);
+  const [newPw, setNewPw] = useState<string | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwError, setPwError] = useState(false);
+  const openSheet = (p: ClassPupil) => {
+    setSheet(p);
+    setNewPw(null);
+    setPwError(false);
+  };
+  const resetPw = async (p: ClassPupil) => {
+    if (classId === undefined || pwBusy) return;
+    if (!window.confirm(t.confirmReset(shortName(p)))) return;
+    setPwBusy(true);
+    setPwError(false);
+    try {
+      const c = await resetPupilPassword(classId, p.profileId);
+      setNewPw(c.password);
+    } catch {
+      setPwError(true);
+    } finally {
+      setPwBusy(false);
+    }
+  };
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -184,7 +224,17 @@ export default function PupilCards({
                 }`}
               >
                 <Badge value={xpFor(p, period)} muted={off && xpFor(p, period) === 0} />
-                <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className={`flex items-center gap-4 ${onAward ? "pr-12" : ""}`}>
+                <Link
+                  href={`/oqituvchi/oquvchi/${p.profileId}`}
+                  onClick={(e) => {
+                    // Telefon: avval amallar varag'i (batafsil, maqtash, parol) — 1–2 tap
+                    if (window.matchMedia?.("(max-width: 639px)").matches) {
+                      e.preventDefault();
+                      openSheet(p);
+                    }
+                  }}
+                  className={`flex items-center gap-4 ${onAward ? "pr-12" : ""}`}
+                >
                   <span className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden ${off ? "opacity-60 grayscale-[0.4]" : ""}`}>
                     <PupilAvatar avatar={p.avatar} size={80} mascotSize={76} />
                   </span>
@@ -228,6 +278,68 @@ export default function PupilCards({
         </ul>
       )}
       <p className="mt-4 text-[11px] text-dust">{t.note}</p>
+
+      <BottomSheet open={sheet !== null} onClose={() => setSheet(null)} title={sheet ? shortName(sheet) : ""} closeLabel={t.close}>
+        {sheet && (
+          <div className="space-y-4" data-testid="pupil-sheet">
+            <div className="flex items-center gap-4">
+              <span className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden">
+                <PupilAvatar avatar={sheet.avatar} size={80} mascotSize={76} />
+              </span>
+              <span className="min-w-0 text-sm">
+                <span className="block text-dust">
+                  {t.levelOf(sheet.level)} · {inLang(sheet.rankRu, sheet.rankUz, lang)}
+                </span>
+                <span className={`mt-1 block ${isIdle(sheet) ? "text-[#e8a99f]" : "text-dust"}`}>
+                  {isIdle(sheet) ? t.quietWeek : t.weekLine(sheet.streakDays, sheet.quizzesWeek, sheet.chatsWeek)}
+                </span>
+              </span>
+            </div>
+            <div className="grid gap-2">
+              <Link
+                href={`/oqituvchi/oquvchi/${sheet.profileId}`}
+                className="flex min-h-12 items-center justify-center rounded-sm border border-zar/50 bg-zar/12 text-sm font-semibold text-zar-bright"
+              >
+                {t.open}
+              </Link>
+              {onAward && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = sheet;
+                    setSheet(null);
+                    onAward(p);
+                  }}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-sm border border-steel-2 bg-steel/50 text-sm font-semibold text-parchment"
+                >
+                  <span aria-hidden>🌟</span> {sheet.awardedToday ? `${t.award} · ${t.awardedToday}` : t.award}
+                </button>
+              )}
+              {classId !== undefined && (
+                <button
+                  type="button"
+                  disabled={pwBusy}
+                  onClick={() => resetPw(sheet)}
+                  className="min-h-12 rounded-sm border border-steel-2 bg-steel/50 text-sm font-semibold text-parchment disabled:opacity-50"
+                >
+                  {t.reset}
+                </button>
+              )}
+            </div>
+            {newPw && (
+              <p className="rounded-sm border border-zar/40 bg-zar/10 p-3 text-center text-sm text-dust" role="status">
+                {t.newPassword}:{" "}
+                <code className="font-mono text-lg font-bold text-zar-bright">{newPw}</code>
+              </p>
+            )}
+            {pwError && (
+              <p role="alert" className="text-sm text-[#e8a99f]">
+                {t.resetFailed}
+              </p>
+            )}
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 }

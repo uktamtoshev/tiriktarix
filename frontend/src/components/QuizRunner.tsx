@@ -29,6 +29,7 @@ import QuestionFeedback from "@/components/QuestionFeedback";
 import NextSteps from "@/components/NextSteps";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
 import { DeckCard, quizToDeck, saveQuizDeck } from "@/lib/flashcards";
+import { useHtmlFlag } from "@/lib/useHtmlFlag";
 
 const TXT = {
   ru: {
@@ -325,6 +326,7 @@ export default function QuizRunner({
   // Daftardagi takrorlash va nazorat doim taymersiz — bola shoshmasdan o'ylasin
   const timerSeconds = isReview || isSealed ? undefined : timerSecondsProp;
   const t = useT(TXT);
+  useHtmlFlag("data-focus");
   const { lang } = useLang();
   /* `submit` — taymer effektidagi barqaror `useCallback`. Til almashganda u
      qayta yaratilib, sanoq boshidan ketmasligi uchun matn ref orqali olinadi. */
@@ -586,10 +588,11 @@ export default function QuizRunner({
     const closedCount = (result as ResultWithClosed).closedCount ?? 0;
     const wrongIds = result.reviews.filter((r) => !r.correct).map((r) => r.questionId);
     return (
-      <div className="tt-rise space-y-5">
+      <div className="tt-rise space-y-5 max-sm:space-y-3">
+        {/* M8.6: telefonda natija va asosiy tugmalar birinchi ekranga sig'adi — zichroq */}
         {/* Yangi ochilgan jihozlar */}
         {result.newlyUnlocked?.length > 0 && (
-          <Panel corners className="tt-ember border-zar/60 p-5 text-center">
+          <Panel corners className="tt-ember border-zar/60 p-5 text-center max-sm:p-3">
             <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
               {t.unlockedTitle}
             </p>
@@ -606,15 +609,15 @@ export default function QuizRunner({
         )}
 
         {/* Natija lavhasi — toshga o'yilgan hisob */}
-        <Panel corners girih className="p-8 text-center">
+        <Panel corners girih className="p-8 text-center max-sm:px-4 max-sm:py-5">
           <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
             {t.resultTitle}
           </p>
-          <p className="tt-gold-text mt-4 font-display text-6xl font-bold">
+          <p className="tt-gold-text mt-4 font-display text-6xl font-bold max-sm:mt-2 max-sm:text-5xl">
             {result.score}
-            <span className="text-3xl text-zar/75"> / {result.total}</span>
+            <span className="text-3xl text-zar/75 max-sm:text-2xl"> / {result.total}</span>
           </p>
-          <p className="mt-4 font-quote text-lg italic text-parchment">
+          <p className="mt-4 font-quote text-lg italic text-parchment max-sm:mt-2 max-sm:text-base">
             {perfect ? t.perfect : result.score >= result.total / 2 ? t.good : t.retry}
           </p>
           {isReview && (
@@ -631,7 +634,7 @@ export default function QuizRunner({
             </div>
           )}
           {!isReview && result.xpEarned > 0 && (
-            <p className="tt-ember mt-6 inline-flex items-center gap-2 rounded-sm border border-zar/50 bg-zar/12 px-5 py-2 font-display text-sm font-bold uppercase tracking-[0.16em] text-zar-bright">
+            <p className="tt-ember mt-6 inline-flex items-center gap-2 rounded-sm border border-zar/50 bg-zar/12 px-5 py-2 max-sm:mt-3 font-display text-sm font-bold uppercase tracking-[0.16em] text-zar-bright">
               <Star className="h-3.5 w-3.5" />
               {result.recordBeaten ? t.recordBeaten(result.xpEarned) : `+${result.xpEarned} XP`}
             </p>
@@ -655,7 +658,7 @@ export default function QuizRunner({
             </p>
           )}
           {!isReview && !result.firstAttempt && !result.recordBeaten && (
-            <p className="mt-6 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+            <p className="mt-6 max-sm:mt-3 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
               {scope !== "riddle" && result.bestBeforePct != null
                 ? t.practiceHint(result.bestBeforePct)
                 : t.practiceMode}

@@ -738,6 +738,7 @@ export default function SinfPage() {
                     period={period}
                     onPeriod={setPeriod}
                     onAward={(p) => setAwardTo([{ profileId: p.profileId, name: pupilShortName(p) }])}
+                    classId={id}
                   />
                 ) : (
                 <>

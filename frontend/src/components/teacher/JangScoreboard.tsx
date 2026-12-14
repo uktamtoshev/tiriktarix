@@ -11,7 +11,7 @@ const TXT = {
 /** Jamoa soniga qarab ustunlar (Tailwind klasslari literal bo'lishi shart). */
 const COLS: Record<number, string> = {
   2: "grid-cols-2",
-  3: "grid-cols-2 sm:grid-cols-3",
+  3: "grid-cols-3",
   4: "grid-cols-2 sm:grid-cols-4",
 };
 
@@ -36,7 +36,7 @@ export default function JangScoreboard({ teams, turn }: { teams: Team[]; turn: n
             <li
               key={team.id}
               aria-current={active ? "true" : undefined}
-              className={`rounded-md border-2 px-4 py-3 text-center transition-colors ${
+              className={`min-w-0 rounded-md border-2 px-4 py-3 text-center transition-colors max-sm:px-2 ${
                 active ? "border-zar bg-zar/15" : "border-steel-2 bg-steel/50"
               }`}
             >
