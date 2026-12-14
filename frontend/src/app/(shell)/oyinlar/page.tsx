@@ -310,6 +310,13 @@ function GameView({
   onExpired: () => void;
 }) {
   const props = { round, onAgain, onOther, onExpired };
+  /* O'yin rejimi (M9.7): telefonda pastki panel va maskot yashiriladi —
+     butun ekran o'yinga (globals.css, html[data-game]) */
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-game", "");
+    return () => root.removeAttribute("data-game");
+  }, []);
   switch (round.kind) {
     case "juftlash":
       return <Juftlash {...props} mode={mode} />;

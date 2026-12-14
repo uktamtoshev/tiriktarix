@@ -15,6 +15,7 @@ import {
 } from "@/lib/games";
 import { useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
+import { usePinchZoom } from "@/lib/usePinchZoom";
 import GameResultPanel, { GameSubmitStatus, useGameFinish } from "@/components/games/GameResult";
 
 /** Har shahar uchun urinishlar. */
@@ -36,6 +37,9 @@ const TXT = {
     miss: "Мимо — попробуй ещё раз.",
     shown: "Вот где этот город.",
     mapAria: "Карта Средней Азии. Нажми на место, где находится город.",
+    zoomIn: "Приблизить",
+    zoomOut: "Отдалить",
+    zoomReset: "Вся карта",
     keyboardHint:
       "С клавиатуры: Tab — перейти к карте, стрелки — двигать метку (Shift — быстрее), Enter или пробел — выбрать место.",
     progress: (i: number, n: number) => `${i} из ${n}`,
@@ -47,6 +51,9 @@ const TXT = {
     miss: "O'tkazib yubording — yana urinib ko'r.",
     shown: "Shahar mana shu yerda.",
     mapAria: "O'rta Osiyo xaritasi. Shahar turgan joyga bos.",
+    zoomIn: "Yaqinlashtirish",
+    zoomOut: "Uzoqlashtirish",
+    zoomReset: "Butun xarita",
     keyboardHint:
       "Klaviatura: Tab — xaritaga o'tish, strelkalar — belgini siljitish (Shift — tezroq), Enter yoki Probel — joyni tanlash.",
     progress: (i: number, n: number) => `${i} / ${n}`,
@@ -78,6 +85,9 @@ export default function XaritadaTop({
   const lite = useLite();
   const { result, submitting, error, finish, retry } = useGameFinish("xaritada", round, onExpired);
   const svgRef = useRef<SVGSVGElement>(null);
+  // Telefonda (M9.2) ikki barmoq bilan kattalashtirish; masshtab viewBox orqali —
+  // getScreenCTM() o'zgarmay to'g'ri nuqtani beradi
+  const zoom = usePinchZoom({ w: MAP_W, h: MAP_H });
 
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState(1);
@@ -95,6 +105,8 @@ export default function XaritadaTop({
   const settled = phase === "hit" || phase === "shown";
 
   function onPointerTap(event: MouseEvent<SVGSVGElement>) {
+    // Surish yoki chimchilashdan keyingi click — javob emas
+    if (zoom.wasGesture()) return;
     const svg = svgRef.current;
     const point = svg ? toViewBox(event.clientX, event.clientY, svg.getScreenCTM()) : null;
     if (!point) return;
@@ -186,9 +198,11 @@ export default function XaritadaTop({
       <div className="relative overflow-hidden rounded-lg border border-zar/25 bg-basalt/60 p-1 sm:p-2">
         <svg
           ref={svgRef}
-          viewBox="0 0 1000 700"
+          viewBox={zoom.viewBox}
           preserveAspectRatio="xMidYMid meet"
-          className="h-[min(64vh,700px)] w-full touch-manipulation rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-zar-bright"
+          style={{ touchAction: zoom.touchAction }}
+          {...zoom.handlers}
+          className="h-[min(64dvh,700px)] w-full rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-zar-bright max-sm:h-[60dvh]"
           role="application"
           aria-label={t.mapAria}
           aria-describedby="xaritada-keyboard-hint"
@@ -258,6 +272,24 @@ export default function XaritadaTop({
             </g>
           )}
         </svg>
+        {/* Masshtab tugmalari: chimchilay olmaydiganlar va sichqoncha uchun */}
+        <div className="absolute end-2 top-2 flex flex-col gap-1.5">
+          {[
+            { label: t.zoomIn, sign: "+", act: zoom.zoomIn },
+            { label: t.zoomOut, sign: "−", act: zoom.zoomOut },
+            { label: t.zoomReset, sign: "⟲", act: zoom.reset },
+          ].map(({ label, sign, act }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              onClick={act}
+              className="grid h-11 w-11 place-items-center rounded-md border border-zar/40 bg-obsidian/85 text-lg font-bold text-zar backdrop-blur-sm"
+            >
+              {sign}
+            </button>
+          ))}
+        </div>
       </div>
 
       <p id="xaritada-keyboard-hint" className="text-[11px] leading-relaxed text-dust">

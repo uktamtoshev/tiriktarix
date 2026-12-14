@@ -13,6 +13,7 @@ import { Star } from "@/components/ui/Ornament";
 import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
+import { usePinchZoom } from "@/lib/usePinchZoom";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
 import { useCountry } from "@/lib/country";
@@ -34,6 +35,9 @@ const TXT = {
     subtitle:
       "Двигай шкалу или нажми «Авто» — границы сдвигаются, города загораются, прочерчиваются пути походов. Нажми на слой, чтобы прочитать его описание.",
     mapAria: (era: string) => `Карта: ${era}`,
+    zoomIn: "Приблизить",
+    zoomOut: "Отдалить",
+    zoomReset: "Вся карта",
     era: "Эпоха",
     schematic: "Схематично",
     loadingLayers: "Слои загружаются…",
@@ -51,6 +55,9 @@ const TXT = {
     subtitle:
       "Shkalani sur yoki «Avto»ni bos — chegaralar siljiydi, shaharlar yonadi, yurishlar yo'li chiziladi. Qatlamga bosib, uning tavsifini ko'r.",
     mapAria: (era: string) => `${era} xaritasi`,
+    zoomIn: "Yaqinlashtirish",
+    zoomOut: "Uzoqlashtirish",
+    zoomReset: "Butun xarita",
     era: "Davr",
     schematic: "Sxematik",
     loadingLayers: "Qatlamlar yuklanmoqda…",
@@ -68,6 +75,9 @@ const TXT = {
     subtitle:
       "Посунь шкалу або натисни «Авто» — кордони зсуваються, міста спалахують, прокладаються шляхи походів. Натисни на шар, щоб прочитати його опис.",
     mapAria: (era: string) => `Карта: ${era}`,
+    zoomIn: "Наблизити",
+    zoomOut: "Віддалити",
+    zoomReset: "Уся мапа",
     era: "Епоха",
     schematic: "Схематично",
     loadingLayers: "Шари завантажуються…",
@@ -105,6 +115,7 @@ export default function XaritalarPage() {
   const { lang } = useLang();
   const { country } = useCountry();
   const lite = useLite();
+  const zoom = usePinchZoom({ w: 1000, h: 700 });
   // Davrlar umumiy keshdan (lib/catalog.tsx)
   const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
   const eras = erasData ?? NO_ERAS;
@@ -239,9 +250,11 @@ export default function XaritalarPage() {
         <Panel corners className="overflow-hidden p-2 sm:p-3">
           {/* Balandlik cheklangan: xarita shkala bilan birga bir ekranga sig'ishi kerak */}
           <svg
-            viewBox="0 0 1000 700"
+            viewBox={zoom.viewBox}
             preserveAspectRatio="xMidYMid meet"
-            className="h-[min(56vh,640px)] w-full rounded-sm"
+            style={{ touchAction: zoom.touchAction }}
+            {...zoom.handlers}
+            className="h-[min(56dvh,640px)] w-full rounded-sm"
             role="img"
             aria-label={t.mapAria(era ? eraName(era, lang) : t.era)}
           >
@@ -290,7 +303,10 @@ export default function XaritalarPage() {
                     strokeLinejoin="round"
                     className={`cursor-pointer ${lite ? "" : "tt-rise transition-all duration-300"}`}
                     style={lite ? undefined : { animationDelay: `${i * 120 * pace}ms` }}
-                    onClick={() => selectLayer(active ? null : f.id)}
+                    onClick={() => {
+                      // Surish/chimchilashdan keyin kelgan click — tanlash emas
+                      if (!zoom.wasGesture()) selectLayer(active ? null : f.id);
+                    }}
                   >
                     <title>{mapFeature(f, lang).name}</title>
                   </path>
@@ -303,7 +319,10 @@ export default function XaritalarPage() {
               {routes.map((f, i) => {
                 const active = f.id === selectedId;
                 return (
-                  <g key={f.id} className="cursor-pointer" onClick={() => selectLayer(active ? null : f.id)}>
+                  <g key={f.id} className="cursor-pointer" onClick={() => {
+                      // Surish/chimchilashdan keyin kelgan click — tanlash emas
+                      if (!zoom.wasGesture()) selectLayer(active ? null : f.id);
+                    }}>
                     {/* Qalin shaffof chiziq — bosish maydonini kengaytiradi */}
                     <path d={f.geometry} stroke="transparent" strokeWidth="22" />
                     <path
@@ -341,7 +360,10 @@ export default function XaritalarPage() {
                     key={f.id}
                     className={`cursor-pointer ${lite ? "" : "tt-rise"}`}
                     style={lite ? undefined : { animationDelay: `${(300 + i * 60) * pace}ms` }}
-                    onClick={() => selectLayer(active ? null : f.id)}
+                    onClick={() => {
+                      // Surish/chimchilashdan keyin kelgan click — tanlash emas
+                      if (!zoom.wasGesture()) selectLayer(active ? null : f.id);
+                    }}
                   >
                     <circle cx={cx} cy={cy} r="16" fill="transparent" />
                     {active && (
@@ -374,6 +396,24 @@ export default function XaritalarPage() {
               })}
             </g>
           </svg>
+          {/* Masshtab (M9.3): ikki barmoq yoki tugmalar — mayda yozuvlar o'qiladigan bo'ladi */}
+          <div className="absolute end-3 top-3 flex flex-col gap-1.5">
+            {[
+              { label: t.zoomIn, sign: "+", act: zoom.zoomIn },
+              { label: t.zoomOut, sign: "−", act: zoom.zoomOut },
+              { label: t.zoomReset, sign: "⟲", act: zoom.reset },
+            ].map(({ label, sign, act }) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={label}
+                onClick={act}
+                className="grid h-11 w-11 place-items-center rounded-md border border-zar/40 bg-obsidian/85 text-lg font-bold text-zar backdrop-blur-sm"
+              >
+                {sign}
+              </button>
+            ))}
+          </div>
 
           {/* ===================== Davrlar shkalasi (B87) ===================== */}
           {eras.length > 0 && (
@@ -438,7 +478,10 @@ export default function XaritalarPage() {
                   <li key={f.id}>
                     <button
                       type="button"
-                      onClick={() => selectLayer(active ? null : f.id)}
+                      onClick={() => {
+                      // Surish/chimchilashdan keyin kelgan click — tanlash emas
+                      if (!zoom.wasGesture()) selectLayer(active ? null : f.id);
+                    }}
                       className={`flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm ${
                         lite ? "" : "transition-colors"
                       } ${active ? "bg-zar/12 text-marble" : "text-dust hover:bg-steel/60 hover:text-marble"}`}
