@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { isTeacherApplicant, MascotMood } from "@/lib/api";
 import { useProfile } from "@/lib/catalog";
 import { useT } from "@/lib/lang";
@@ -58,8 +59,16 @@ const TXT = {
 
 const NO_SUBSCRIBE = () => () => {};
 
+/**
+ * Telefonda (M4.5) shakl sahifalarida maskot ko'rsatilmaydi: tor ekranda pufakcha
+ * maydon va belgilash katagini to'sib qo'yardi (auditda /royxat dagi «O'qituvchiman»).
+ */
+const FORM_ROUTES = ["/royxat", "/kirish", "/boshlash", "/birinchi-kirish"];
+
 export default function Mascot() {
   const t = useT(TXT);
+  const pathname = usePathname() ?? "";
+  const onForm = FORM_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
   const [mood, setMood] = useState<MascotMood>("happy");
   const [message, setMessage] = useState<string | null>(null);
   const [out, setOut] = useState(false);
@@ -155,7 +164,7 @@ export default function Mascot() {
   if (!ready) return null;
 
   return (
-    <div className="tt-mascot pointer-events-none fixed bottom-[env(safe-area-inset-bottom)] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex flex-col items-end sm:right-6">
+    <div className={`tt-mascot pointer-events-none fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 md:bottom-[env(safe-area-inset-bottom)] ${onForm ? "max-md:hidden" : ""} flex flex-col items-end sm:right-6`}>
       {out && message && (
         // Pufakcha kontent ustida turadi — shuning uchun unga bosib yopish mumkin
         <button

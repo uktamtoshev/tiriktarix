@@ -190,6 +190,8 @@ export default function Header() {
   const signUpHref = profile && profile.xp === 0 ? "/boshlash" : "/royxat";
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // Telefonda (M4.6) pastga aylantirilganda sarlavha yashirinadi, yuqoriga — qaytadi
+  const [tucked, setTucked] = useState(false);
   /** Hisobga kirganmi — «Chiqish» yoki «Ro'yxatdan o'tish» ko'rsatiladi. */
   const [signedIn, setSignedIn] = useState(false);
   /** Sessiya roli — TEACHER/ADMIN bo'lsa «O'qituvchi paneli» havolasi (B51). Faqat ko'rsatish uchun. */
@@ -325,7 +327,10 @@ export default function Header() {
   useEffect(() => {
     let alive = true;
     const apply = (n: number) => {
-      if (alive) setTodoCount(n);
+      if (!alive) return;
+      setTodoCount(n);
+      // Telefon pastki paneli (BottomNav) ham shu sonni ko'rsatadi
+      window.dispatchEvent(new CustomEvent("tt-badge", { detail: n }));
     };
     const load = (force: boolean) => {
       // Sinfda bo'lmagan bolada «Vazifalar» yo'q — belgi uchun so'rov ham ketmaydi
@@ -377,7 +382,15 @@ export default function Header() {
   }
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      if (Math.abs(y - lastY) > 8) {
+        setTucked(y > lastY && y > 160);
+        lastY = y;
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -392,6 +405,8 @@ export default function Header() {
 
       <header
       className={`pt-safe sticky top-0 z-40 transition-all duration-500 ease-tt ${
+        tucked && !menuOpen ? "max-md:-translate-y-full" : ""
+      } ${
         scrolled
           ? "border-b border-zar/25 bg-obsidian/85 shadow-[0_10px_40px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl"
           : "border-b border-transparent bg-transparent"
@@ -648,7 +663,8 @@ export default function Header() {
             aria-label={menuOpen ? t.closeMenu : t.openMenu}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
-            className="relative grid h-10 w-10 place-items-center rounded-sm border border-zar/30 bg-steel/70 transition active:scale-90 lg:hidden"
+            // Telefonda (< md) menyu pastki paneldagi «Menyu»da (BottomNav) — burger faqat planshetda
+            className="relative hidden h-10 w-10 place-items-center rounded-sm border border-zar/30 bg-steel/70 transition active:scale-90 md:grid lg:hidden"
           >
             <span
               className={`absolute h-px w-5 bg-zar transition-all duration-300 ${

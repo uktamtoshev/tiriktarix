@@ -93,3 +93,18 @@ describe("o'rnatish taklifi ombori", () => {
     expect(getInstallPrompt()).toBeNull();
   });
 });
+
+describe("isInAppBrowser (M4.8)", () => {
+  it("Telegram, Instagram, Facebook ichki brauzerini taniydi", async () => {
+    const { isInAppBrowser } = await import("@/lib/pwa");
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 13) ... Telegram-Android/11.2.0")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 (iPhone) ... Instagram 300.0")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 ... [FBAN/FBIOS;FBAV/400.0]")).toBe(true);
+    expect(isInAppBrowser("", true)).toBe(true);
+  });
+  it("oddiy Chrome va Safari — yo'q", async () => {
+    const { isInAppBrowser } = await import("@/lib/pwa");
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")).toBe(false);
+    expect(isInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1")).toBe(false);
+  });
+});

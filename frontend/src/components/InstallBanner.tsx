@@ -100,7 +100,7 @@ export default function InstallBanner() {
     <div
       role="region"
       aria-label={t.aria}
-      className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-20 z-30 sm:left-6 sm:right-auto sm:max-w-sm"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-20 z-30 md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sm:left-6 sm:right-auto sm:max-w-sm"
     >
       <Panel tone="hollow" className={`${lite ? "" : "tt-reveal"} tt-install-banner p-3`}>
         <div className="flex items-center gap-3">

@@ -3,6 +3,8 @@ import { Inter, Cinzel, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
 import Mascot from "@/components/Mascot";
+import BottomNav from "@/components/BottomNav";
+import InAppBrowserNotice from "@/components/InAppBrowserNotice";
 import Footer from "@/components/Footer";
 import SiteChrome from "@/components/SiteChrome";
 import WelcomeCinematic from "@/components/WelcomeCinematic";
@@ -144,8 +146,12 @@ export default function RootLayout({
             <SiteChrome milestones>
               <Mascot />
               <Footer />
+              {/* Telefonda pastki panel (M4.2) — md dan keng ekranda chizilmaydi */}
+              <BottomNav />
               {/* «Telefonga o'rnat» — faqat bolalar qobig'ida (/admin va /oqituvchi da yo'q) */}
               <InstallBanner />
+              {/* Telegram/Instagram ichidagi brauzer: «brauzerda oching» (M4.8) */}
+              <InAppBrowserNotice />
               {/* Kirish/ro'yxatdan keyin bir marta: fon-film va kattalashuvchi «TIRIK TARIX» */}
               <WelcomeCinematic />
             </SiteChrome>

@@ -120,3 +120,42 @@ export function saveDismissed(now: number): void {
     // Maxfiy rejim — banner shu sessiyada yopiladi, xolos
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Ilova ichidagi brauzer (M4.8). Ota-ona va bolalar havolani ko'pincha
+   Telegram'da ochadi: u o'z brauzerida ochadi, o'rnatish taklifi
+   (`beforeinstallprompt`) u yerda yo'q va kirish ma'lumoti asosiy brauzer
+   bilan umumiy emas. Shuni aniqlab, «brauzerda oching» deb maslahat beriladi.
+   --------------------------------------------------------------------------- */
+
+const IN_APP_PATTERNS = [/Telegram/i, /\bFBAN|FBAV|FB_IAB\b/, /Instagram/i, /\bLine\//i];
+
+/** User-Agent yoki Telegram'ning WebView belgisi bo'yicha (sof funksiya). */
+export function isInAppBrowser(ua: string, hasTelegramWebview = false): boolean {
+  if (hasTelegramWebview) return true;
+  return IN_APP_PATTERNS.some((re) => re.test(ua));
+}
+
+export function readInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  return isInAppBrowser(navigator.userAgent ?? "", "TelegramWebview" in window);
+}
+
+const IN_APP_DISMISS_KEY = "tirik-inapp-dismissed";
+
+export function readInAppDismissed(): number | null {
+  try {
+    const n = Number(window.localStorage.getItem(IN_APP_DISMISS_KEY));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveInAppDismissed(at: number): void {
+  try {
+    window.localStorage.setItem(IN_APP_DISMISS_KEY, String(at));
+  } catch {
+    // yopiq xotira — keyingi safar yana ko'rsatiladi
+  }
+}
