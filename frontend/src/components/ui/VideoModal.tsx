@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VideoSource } from "@/lib/video";
 import { useT } from "@/lib/lang";
 
@@ -98,6 +98,12 @@ export default function VideoModal({
     };
   }, [video]);
 
+  /** Sarlavhani pastga tortish (px) — 100 dan oshsa oyna yopiladi. */
+  const [dragY, setDragY] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  // Tortish paytida pleyer (boshqa domendagi iframe) barmoq hodisalarini «yutib» qo'ymasin
+  const [dragging, setDragging] = useState(false);
+
   const handleKey = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -124,14 +130,41 @@ export default function VideoModal({
       role="dialog"
       aria-modal="true"
       aria-label={titleUz}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/90 p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-obsidian/90 sm:p-4"
       onClick={onClose}
     >
+      {/* Telefonda (M6.8) butun ekran; sarlavhani pastga tortish — yopadi */}
       <div
-        className="tt-rise w-full max-w-4xl overflow-hidden rounded-md border border-zar/40 bg-obsidian"
+        className="tt-rise flex w-full max-w-4xl flex-col overflow-hidden bg-obsidian max-sm:h-dvh max-sm:justify-center max-sm:pb-safe max-sm:pt-safe sm:rounded-md sm:border sm:border-zar/40"
+        style={dragY > 0 ? { transform: `translateY(${dragY}px)`, transition: "none" } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-steel-2 px-5 py-3">
+        <div
+          className="flex touch-none items-start justify-between gap-4 border-b border-steel-2 px-5 py-3 max-sm:order-first"
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest("button, a")) return;
+            dragStart.current = e.clientY;
+            setDragging(true);
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (dragStart.current === null) return;
+            setDragY(Math.max(0, e.clientY - dragStart.current));
+          }}
+          onPointerUp={(e) => {
+            // Masofa hodisadan: tez tortishda holat hali yangilanmagan bo'ladi
+            const pulled = dragStart.current === null ? 0 : e.clientY - dragStart.current;
+            dragStart.current = null;
+            setDragging(false);
+            setDragY(0);
+            if (pulled > 100) onClose();
+          }}
+          onPointerCancel={() => {
+            dragStart.current = null;
+            setDragging(false);
+            setDragY(0);
+          }}
+        >
           <div className="min-w-0">
             <h2 className="truncate font-display text-sm font-bold uppercase tracking-[0.06em] text-marble">
               {titleUz}
@@ -144,7 +177,7 @@ export default function VideoModal({
             ref={closeRef}
             onClick={onClose}
             aria-label={t.close}
-            className="shrink-0 rounded-sm border border-zar/40 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+            className="min-h-11 shrink-0 rounded-sm border border-zar/40 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
           >
             {t.close} ✕
           </button>
@@ -161,10 +194,10 @@ export default function VideoModal({
                 onEndedRef.current?.();
               }
             }}
-            className="h-auto w-full bg-black"
+            className={`h-auto w-full bg-black ${dragging ? "pointer-events-none" : ""}`}
           />
         ) : video.kind === "YOUTUBE" ? (
-          <div className="relative aspect-video w-full bg-black">
+          <div className={`relative aspect-video w-full bg-black ${dragging ? "pointer-events-none" : ""}`}>
             <iframe
               ref={iframeRef}
               src={`${video.embedUrl}&autoplay=1&enablejsapi=1${

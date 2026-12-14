@@ -490,12 +490,12 @@ export default function FilmlarPage() {
                         href={selectedVideo.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-sm border border-zar/60 px-3.5 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+                        className="inline-flex min-h-11 items-center rounded-sm border border-zar/60 px-3.5 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
                       >
                         {t.watch} ↗
                       </a>
                     ) : (
-                      <Button variant="zar" size="sm" onClick={() => openPlayer(selected)}>
+                      <Button variant="zar" size="sm" className="min-h-11" onClick={() => openPlayer(selected)}>
                         {t.watch}
                       </Button>
                     )}
@@ -679,14 +679,14 @@ export default function FilmlarPage() {
                     href={video.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
                   >
                     {video.platformUz} ↗
                   </a>
                 ) : (
                   <button
                     onClick={() => openPlayer(film)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
                   >
                     ▶ {t.watch}{watches[film.id]?.completedAt ? " ✓" : ""}
                   </button>

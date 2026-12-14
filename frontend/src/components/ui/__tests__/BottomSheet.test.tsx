@@ -31,3 +31,23 @@ describe("BottomSheet", () => {
     expect(document.body.style.overflow).toBe("");
   });
 });
+
+// jsdom da PointerEvent yo'q — clientY ni MouseEvent orqali beramiz
+describe("BottomSheet — tortib yopish", () => {
+  it("tutqichni 80 px dan ko'p pastga tortish yopadi (tez tortishda ham)", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} title="Menyu">x</BottomSheet>);
+    const handle = screen.getByTestId("sheet-handle");
+    fireEvent(handle, new MouseEvent("pointerdown", { clientY: 100, bubbles: true }));
+    fireEvent(handle, new MouseEvent("pointerup", { clientY: 260, bubbles: true }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it("qisqa tortish yopmaydi", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet open onClose={onClose} title="Menyu">x</BottomSheet>);
+    const handle = screen.getByTestId("sheet-handle");
+    fireEvent(handle, new MouseEvent("pointerdown", { clientY: 100, bubbles: true }));
+    fireEvent(handle, new MouseEvent("pointerup", { clientY: 140, bubbles: true }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -21,6 +21,8 @@ const SIZES = {
   sm: { box: "h-16 w-16", emoji: "text-2xl", px: 64 },
   md: { box: "h-28 w-28", emoji: "text-5xl", px: 112 },
   lg: { box: "h-40 w-40 sm:h-44 sm:w-44", emoji: "text-6xl sm:text-7xl", px: 176 },
+  /** Katalog kartasi (M6.3): telefonda ikki ustun — kichik, kengroq ekranda «lg». */
+  card: { box: "h-24 w-24 sm:h-44 sm:w-44", emoji: "text-4xl sm:text-7xl", px: 176 },
 } as const;
 
 const GLOWS = {

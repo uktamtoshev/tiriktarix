@@ -12,6 +12,7 @@ import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { HeroProgressDots } from "@/components/ui/ProgressMarks";
 import FilterChip from "@/components/ui/FilterChip";
+import BottomSheet from "@/components/ui/BottomSheet";
 import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import { CornerFrame } from "@/components/ui/Ornament";
 import { Lang, useLang, useT } from "@/lib/lang";
@@ -36,6 +37,7 @@ const TXT = {
     allSection: "Все предки",
     greatBadge: "Великий",
     sortAria: "Порядок списка",
+    close: "Закрыть",
     sortFame: "По известности",
     sortEra: "По эпохе",
     sortAlpha: "По алфавиту",
@@ -62,6 +64,7 @@ const TXT = {
     allSection: "Barcha ajdodlar",
     greatBadge: "Buyuk",
     sortAria: "Ro'yxat tartibi",
+    close: "Yopish",
     sortFame: "Mashhurlik bo'yicha",
     sortEra: "Davr bo'yicha",
     sortAlpha: "Alifbo bo'yicha",
@@ -88,6 +91,7 @@ const TXT = {
     allSection: "Усі предки",
     greatBadge: "Великий",
     sortAria: "Порядок списку",
+    close: "Закрити",
     sortFame: "За відомістю",
     sortEra: "За епохою",
     sortAlpha: "За алфавітом",
@@ -130,6 +134,7 @@ function accentOf(hero: { accent: MedallionAccent | null }): MedallionAccent {
  * «alifbo» — ko'rsatilayotgan ism bo'yicha.
  */
 type SortMode = "fame" | "davr" | "alifbo";
+const SORT_MODES: readonly SortMode[] = ["fame", "davr", "alifbo"];
 
 /** Bir bosishda shuncha karta qo'shiladi — 120 ta kartani birdan chizmaymiz. */
 const TAIL_PAGE = 24;
@@ -181,6 +186,8 @@ export default function HeroesPage() {
   const setEraFilter = setPickedEra;
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("fame");
+  const [sortOpen, setSortOpen] = useState(false);
+  const SORT_LABEL: Record<SortMode, string> = { fame: t.sortFame, davr: t.sortEra, alifbo: t.sortAlpha };
   // Fon: tanlangan davr manzarasi (lib/backdrop.tsx)
   useBackdropEra(eraFilter === null ? null : (eras.find((e) => e.id === eraFilter)?.code ?? null));
 
@@ -269,14 +276,53 @@ export default function HeroesPage() {
             </FilterChip>
           ))}
         </div>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.searchPlaceholder}
-          aria-label={t.searchAria}
-          className="w-full max-w-md rounded-md border border-zar/25 bg-steel/70 px-4 py-2.5 text-sm text-parchment outline-none transition-colors placeholder:text-dust/60 focus:border-zar/70"
-        />
-        <div role="group" aria-label={t.sortAria} className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
+          <input
+            type="search"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchAria}
+            className="min-h-11 w-full min-w-0 max-w-md rounded-md border border-zar/25 bg-steel/70 px-4 py-2.5 text-sm text-parchment outline-none transition-colors placeholder:text-dust/60 focus:border-zar/70"
+          />
+          {/* Telefonda (M6.2) tartib — pastdan chiquvchi varaqda: uchinchi qator filtr joy olmasin */}
+          <button
+            type="button"
+            onClick={() => setSortOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`${t.sortAria}: ${SORT_LABEL[sortMode]}`}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-zar/30 bg-steel/60 px-3 text-xs font-semibold text-zar sm:hidden"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <path d="M4 7h11M4 12h7M4 17h4M17 5v14m0 0-3-3m3 3 3-3" />
+            </svg>
+            {sortMode !== "fame" && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-zar" />}
+          </button>
+        </div>
+        <BottomSheet open={sortOpen} onClose={() => setSortOpen(false)} title={t.sortAria} closeLabel={t.close}>
+          <div role="radiogroup" aria-label={t.sortAria} className="grid gap-2">
+            {SORT_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={sortMode === mode}
+                onClick={() => {
+                  setSortMode(mode);
+                  setSortOpen(false);
+                }}
+                className={`flex min-h-12 items-center justify-between rounded-sm border px-4 text-sm font-medium ${
+                  sortMode === mode ? "border-zar/60 bg-zar/12 text-zar-bright" : "border-steel-2 bg-steel/50 text-parchment"
+                }`}
+              >
+                {SORT_LABEL[mode]}
+                {sortMode === mode && <span aria-hidden>✓</span>}
+              </button>
+            ))}
+          </div>
+        </BottomSheet>
+        <div role="group" aria-label={t.sortAria} className="flex flex-wrap gap-2 max-sm:hidden">
           {(
             [
               ["fame", t.sortFame],
@@ -322,7 +368,7 @@ export default function HeroesPage() {
           <h2 className="font-display text-sm font-semibold uppercase tracking-[0.3em] text-zar/90">
             {t.greatSection}
           </h2>
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6">
             {great.map((h, i) => (
               <HeroCard key={h.slug} hero={h} index={i} lang={lang}
                 startChat={t.startChat} greatBadge={t.greatBadge}
@@ -339,7 +385,7 @@ export default function HeroesPage() {
             {t.allSection}
           </h2>
         )}
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3">
           {restShown.map((h, i) => (
             <HeroCard key={h.slug} hero={h} index={i} lang={lang}
               startChat={t.startChat} greatBadge={t.greatBadge}
@@ -350,7 +396,7 @@ export default function HeroesPage() {
           <div className="text-center">
             <button
               onClick={() => setTail((s) => ({ ...s, count: s.count + TAIL_PAGE }))}
-              className="rounded-md border border-zar/40 px-6 py-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar transition-colors hover:border-zar/80 hover:text-zar-bright"
+              className="min-h-11 rounded-md border border-zar/40 px-6 py-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar transition-colors hover:border-zar/80 hover:text-zar-bright"
             >
               {t.showMore} · {rest.length - tailCount}
             </button>
@@ -409,13 +455,13 @@ function HeroCard({
       style={{ animationDelay: `${Math.min(i * 110, 880)}ms` }}
     >
       <article
-        className={`tt-steel-surface tt-sweep relative flex h-full flex-col items-center overflow-hidden rounded-lg border border-zar/25 px-6 pb-7 pt-10 text-center transition-all duration-500 ease-tt group-hover:-translate-y-1.5 ${ACCENT_BORDER[accent]}`}
+        className={`tt-steel-surface tt-sweep relative flex h-full flex-col items-center overflow-hidden rounded-lg border border-zar/25 px-2.5 pb-4 pt-5 text-center sm:px-6 sm:pb-7 sm:pt-10 transition-all duration-500 ease-tt group-hover:-translate-y-1.5 ${ACCENT_BORDER[accent]}`}
         style={{ boxShadow: "var(--tt-shadow-niche), var(--tt-inset-gleam)" }}
       >
         <CornerFrame />
 
         {h.fameTier === "S" && (
-          <span className="absolute right-4 top-4 z-10 rounded-sm border border-zar/50 bg-zar/15 px-2 py-0.5 font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar-bright">
+          <span className="absolute right-4 top-4 z-10 rounded-sm max-sm:hidden border border-zar/50 bg-zar/15 px-2 py-0.5 font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar-bright">
             {greatBadge}
           </span>
         )}
@@ -425,7 +471,7 @@ function HeroCard({
           aria-hidden
           viewBox="0 0 200 260"
           preserveAspectRatio="xMidYMin meet"
-          className={`pointer-events-none absolute left-1/2 top-4 h-56 w-56 -translate-x-1/2 opacity-20 transition-opacity duration-700 group-hover:opacity-40 ${ACCENT_TEXT[accent]}`}
+          className={`pointer-events-none absolute left-1/2 top-2 h-32 w-32 -translate-x-1/2 sm:top-4 sm:h-56 sm:w-56 opacity-20 transition-opacity duration-700 group-hover:opacity-40 ${ACCENT_TEXT[accent]}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.6"
@@ -440,36 +486,36 @@ function HeroCard({
             emoji={h.portraitEmoji}
             portraitUrl={h.portraitUrl}
             alt={portraitAlt(card.name, h.portraitKind, lang)}
-            size="lg"
+            size="card"
             accent={accent}
             className="transition-transform duration-500 ease-tt group-hover:scale-105"
           />
           <PortraitCaption
             kind={h.portraitKind}
             caption={portraitCaption(h, lang)}
-            className="mt-3"
+            className="mt-3 max-sm:hidden"
           />
           {progress !== undefined && <HeroProgressDots entry={progress} />}
 
-          <h2 className="mt-6 font-display text-xl font-bold uppercase tracking-[0.08em] text-marble">
+          <h2 className="mt-3 font-display text-sm font-bold uppercase leading-tight tracking-[0.04em] text-marble sm:mt-6 sm:text-xl sm:tracking-[0.08em]">
             {card.name}
           </h2>
           <p
-            className={`mt-1.5 font-quote text-lg italic leading-snug ${ACCENT_TEXT[accent]}`}
+            className={`mt-1 line-clamp-2 font-quote text-sm italic leading-snug sm:mt-1.5 sm:line-clamp-none sm:text-lg ${ACCENT_TEXT[accent]}`}
           >
             {card.title}
           </p>
 
           {heroYears(h.birthYear, h.deathYear, lang) && (
-            <Badge tone="dust" className="mt-4">
+            <Badge tone="dust" className="mt-2 sm:mt-4">
               {heroYears(h.birthYear, h.deathYear, lang)}
             </Badge>
           )}
 
-          <p className="mt-5 text-sm leading-relaxed text-dust">{card.bio}</p>
+          <p className="mt-5 text-sm leading-relaxed text-dust max-sm:hidden">{card.bio}</p>
 
           <span
-            className={`mt-auto flex items-center gap-2 pt-7 text-[11px] font-semibold uppercase tracking-[0.28em] opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100 ${ACCENT_TEXT[accent]}`}
+            className={`mt-auto flex items-center gap-2 pt-7 text-[11px] max-sm:hidden font-semibold uppercase tracking-[0.28em] opacity-60 transition-all duration-500 ease-tt group-hover:gap-3.5 group-hover:opacity-100 ${ACCENT_TEXT[accent]}`}
           >
             {startChat}
             <span aria-hidden className="text-base leading-none">

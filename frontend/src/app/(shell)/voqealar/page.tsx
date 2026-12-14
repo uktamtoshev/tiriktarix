@@ -17,6 +17,9 @@ import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, eventCard } from "@/lib/content.ru";
 import { matchesQuery } from "@/lib/search";
 
+/** Lentaning bir bo'lagi (M6.4). */
+const EVENTS_PAGE = 20;
+
 const TXT = {
   ru: {
     overline: "Врата II",
@@ -28,6 +31,8 @@ const TXT = {
     searchPlaceholder: "Название, место или год…",
     searchAria: "Поиск по событиям",
     clear: "Очистить",
+    more: (n: number) => `Ещё ${n}`,
+    expand: "Подробнее",
     found: (n: number) => `Найдено: ${n}`,
     emptyQuery: (q: string) => `По запросу «${q}» событий не найдено.`,
   },
@@ -41,6 +46,8 @@ const TXT = {
     searchPlaceholder: "Voqea nomi, joy yoki yil…",
     searchAria: "Voqealarda qidirish",
     clear: "Tozalash",
+    more: (n: number) => `Yana ${n} ta`,
+    expand: "Batafsil",
     found: (n: number) => `Topildi: ${n}`,
     emptyQuery: (q: string) => `«${q}» bo'yicha voqea topilmadi.`,
   },
@@ -54,6 +61,8 @@ const TXT = {
     searchPlaceholder: "Назва, місце або рік…",
     searchAria: "Пошук за подіями",
     clear: "Очистити",
+    more: (n: number) => `Ще ${n}`,
+    expand: "Детальніше",
     found: (n: number) => `Знайдено: ${n}`,
     emptyQuery: (q: string) => `За запитом «${q}» подій не знайдено.`,
   },
@@ -171,6 +180,15 @@ export default function EventsPage() {
   );
   const searching = deferred.trim() !== "";
 
+  /* Lenta bo'laklab (M6.4): telefonda yuzlab voqea bir yo'la chizilsa sahifa
+     o'n minglab piksel bo'lardi. Filtr/qidiruv almashsa — yana boshidan. */
+  const pageKey = `${selected}|${deferred}`;
+  const [page, setPage] = useState({ key: pageKey, count: EVENTS_PAGE });
+  if (page.key !== pageKey) setPage({ key: pageKey, count: EVENTS_PAGE });
+  const shownCount = page.key === pageKey ? page.count : EVENTS_PAGE;
+  const shown = visible.slice(0, shownCount);
+  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
+
   return (
     <div className="space-y-12">
       <SectionTitle
@@ -242,7 +260,7 @@ export default function EventsPage() {
           aria-hidden
           className="absolute bottom-3 start-[17px] top-3 w-px bg-[linear-gradient(180deg,transparent,rgba(200,162,71,0.55)_5%,rgba(200,162,71,0.55)_95%,transparent)]"
         />
-        {visible.map((e, i) => {
+        {shown.map((e, i) => {
           const era = eraById.get(e.eraId);
           const card = eventCard(e, lang);
           return (
@@ -277,12 +295,36 @@ export default function EventsPage() {
                 <h2 className="mt-3 font-display text-base font-bold uppercase leading-snug tracking-[0.05em] text-marble sm:text-lg">
                   {card.title}
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-dust">{card.description}</p>
+                {/* Telefonda tavsif 3 qator; «Batafsil» — to'liq matn */}
+                <p className={`mt-2 text-sm leading-relaxed text-dust ${opened.has(e.id) ? "" : "max-sm:line-clamp-3"}`}>
+                  {card.description}
+                </p>
+                {!opened.has(e.id) && card.description.length > 160 && (
+                  <button
+                    type="button"
+                    onClick={() => setOpened((s) => new Set(s).add(e.id))}
+                    className="-mb-2 mt-1 min-h-11 text-xs font-semibold text-zar sm:hidden"
+                  >
+                    {t.expand} ↓
+                  </button>
+                )}
               </Panel>
             </li>
           );
         })}
       </ol>
+
+      {visible.length > shownCount && (
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => setPage((p) => ({ ...p, count: p.count + EVENTS_PAGE }))}
+            className="min-h-11 rounded-md border border-zar/40 px-6 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar transition-colors hover:border-zar/80"
+          >
+            {t.more(Math.min(EVENTS_PAGE, visible.length - shownCount))}
+          </button>
+        </div>
+      )}
 
       {visible.length === 0 && status === "ready" && (
         <Panel tone="hollow" className="p-8 text-center">

@@ -291,17 +291,20 @@ export default function AlbumPage() {
                     {t.eraDone}
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {/* Telefonda (M6.6) har davr — gorizontal javon: oxirgi karta chetda kesilib,
+                    «yana bor» deb ko'rsatadi; sahifa balandligi bir necha marta qisqaradi */}
+                <div className="tt-no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
                   {entries.map((entry) => {
                     const flipAt = celebrations.indexOf(entry.hero.slug);
                     return (
-                      <AlbumCard
-                        key={entry.hero.slug}
-                        entry={entry}
-                        isNew={entry.card.opened && isNew(entry.hero.slug)}
-                        celebrate={flipAt >= 0}
-                        delayIndex={Math.max(flipAt, 0)}
-                      />
+                      <div key={entry.hero.slug} className="w-[42%] shrink-0 snap-start sm:w-auto">
+                        <AlbumCard
+                          entry={entry}
+                          isNew={entry.card.opened && isNew(entry.hero.slug)}
+                          celebrate={flipAt >= 0}
+                          delayIndex={Math.max(flipAt, 0)}
+                        />
+                      </div>
                     );
                   })}
                 </div>

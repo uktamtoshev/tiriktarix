@@ -83,9 +83,11 @@ export default function BottomSheet({
     if (startY.current === null) return;
     setDrag(Math.max(0, e.clientY - startY.current));
   };
-  const onPointerUp = () => {
+  // Masofa holatdan emas, hodisaning o'zidan: tez tortishda move va up bitta
+  // vazifada keladi va holat hali yangilanmagan bo'ladi
+  const onPointerUp = (e: React.PointerEvent) => {
     if (startY.current === null) return;
-    const dy = drag;
+    const dy = e.clientY - startY.current;
     startY.current = null;
     setDrag(0);
     if (dy > 80) onClose();
@@ -105,6 +107,7 @@ export default function BottomSheet({
       >
         {/* Tutqich: shu yerdan pastga surib yopiladi (ro'yxatni aylantirishga xalal bermaydi) */}
         <div
+          data-testid="sheet-handle"
           className="flex shrink-0 cursor-grab touch-none items-center justify-between gap-3 px-4 pb-2 pt-3"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
