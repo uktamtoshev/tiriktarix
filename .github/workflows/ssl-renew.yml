@@ -1,0 +1,159 @@
+name: Renew SSL certificates (one-off)
+
+# Bir martalik vazifa: 23.11.2026 da tiriktarix.uz va api.tiriktarix.uz sertifikatlari
+# muddati tugadi, avtomatik yangilanish ishlamadi. Bu vazifa serverda:
+#   1) holatni ko'rsatadi (443-portni kim tinglaydi, certbot, taymer/cron, oxirgi xato);
+#   2) `certbot renew` qiladi va nginx'ni qayta yuklaydi (faqat `nginx -t` o'tsa);
+#   3) nginx reload hook'ini qo'shadi (bo'lmasa) va certbot taymeri o'chiq bo'lsa — yoqadi.
+# Trigger: faqat `ops/ssl-renew` shoxiga push. main/deploy'ga tegmaydi.
+# Repo ochiq — jurnalga server manzili chiqmaydi (SERVER_HOST siri avtomatik yashiriladi).
+
+on:
+  push:
+    branches:
+      - ops/ssl-renew
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ssl-renew
+  cancel-in-progress: false
+
+env:
+  SSH_USER: root
+  SSH_PORT: 22
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+
+    steps:
+      - name: Prepare SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Diagnose and renew on the server
+        run: |
+          ssh \
+            -i ~/.ssh/id_rsa \
+            -o StrictHostKeyChecking=no \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=20 \
+            -p "${SSH_PORT}" \
+            "${SSH_USER}@${SERVER_HOST}" \
+            bash -s <<'REMOTE'
+          say() { printf '\n== %s\n' "$*"; }
+          # Server umumiy (boshqa saytlar ham bor), jurnal esa ochiq: faqat tiriktarix haqida yozamiz,
+          # e-pochta manzillari yashiriladi.
+          clean() { sed -E 's/[^ ]+@[^ ]+/<email>/g'; }
+          CERTS_DIR=/etc/letsencrypt
+
+          say "443-portni tinglayotgan jarayon"
+          ss -ltnp 'sport = :443' 2>/dev/null | sed 1d | grep -oE 'users:\(\("[^"]+"' | sort -u || true
+
+          say "certbot"
+          if ! command -v certbot >/dev/null; then
+            echo "XATO: serverda certbot yo'q."
+            exit 1
+          fi
+          certbot --version 2>&1
+          NAMES=$(certbot certificates 2>/dev/null | awk '/Certificate Name:/{n=$3} /Domains:/{if ($0 ~ /tiriktarix/) print n}' | sort -u)
+          [ -n "$NAMES" ] || { echo "XATO: tiriktarix uchun sertifikat topilmadi"; exit 1; }
+          echo "tiriktarix sertifikatlari: $(echo $NAMES)"
+
+          disk_expiry() {
+            for n in $NAMES; do
+              printf '  %s (diskda): ' "$n"
+              openssl x509 -noout -enddate -in "$CERTS_DIR/live/$n/fullchain.pem" 2>/dev/null || echo "?"
+              grep -E '^(authenticator|installer|webroot_path)' "$CERTS_DIR/renewal/$n.conf" 2>/dev/null | sed 's/^/    /'
+            done
+          }
+          served_expiry() {
+            for h in tiriktarix.uz api.tiriktarix.uz www.tiriktarix.uz; do
+              printf '  %s (nginx beradi): ' "$h"
+              echo | openssl s_client -connect 127.0.0.1:443 -servername "$h" 2>/dev/null \
+                | openssl x509 -noout -enddate -subject 2>/dev/null | tr '\n' ' '
+              echo
+            done
+          }
+          say "OLDIN: diskdagi va nginx berayotgan muddat"
+          disk_expiry
+          served_expiry
+
+          say "avtomatik yangilash (taymer / cron / hook)"
+          systemctl list-timers --all 2>/dev/null | grep -iE 'certbot' || echo "(certbot taymeri topilmadi)"
+          grep -rl certbot /etc/cron.d /etc/crontab /var/spool/cron 2>/dev/null || echo "(cron'da certbot yo'q)"
+          snap list certbot >/dev/null 2>&1 && echo "certbot snap orqali o'rnatilgan"
+          ls -la "$CERTS_DIR/renewal-hooks/deploy/" 2>/dev/null || echo "(deploy hook'lar yo'q)"
+
+          say "oxirgi xatolar (faqat tiriktarix)"
+          grep -hiE 'tiriktarix' /var/log/letsencrypt/letsencrypt.log* 2>/dev/null | grep -iE 'error|fail|problem|timeout|unauthorized|connection' | tail -n 15 | clean || true
+
+          say "nginx -t (o'zgartirishdan OLDIN)"
+          if ! nginx -t 2>&1; then
+            echo "XATO: nginx -t o'tmadi — hech narsa o'zgarmadi."
+            exit 1
+          fi
+
+          say "certbot renew (faqat tiriktarix sertifikatlari)"
+          renew_ok=1
+          for n in $NAMES; do
+            echo "-- $n"
+            out=$(certbot renew --cert-name "$n" --non-interactive --no-random-sleep-on-renew 2>&1); rc=$?
+            printf '%s\n' "$out" | clean
+            [ "$rc" = 0 ] || renew_ok=0
+          done
+          if [ "$renew_ok" = 0 ]; then
+            echo "XATO: renew muvaffaqiyatsiz. Tegishli log qatorlari:"
+            grep -hiE 'tiriktarix|error|problem|detail' /var/log/letsencrypt/letsencrypt.log 2>/dev/null | grep -viE 'account|mailto|contact|eab' | tail -n 30 | clean || true
+          fi
+
+          say "nginx qayta yuklash hook'i"
+          HOOK="$CERTS_DIR/renewal-hooks/deploy/reload-nginx.sh"
+          if grep -rqs 'nginx' "$CERTS_DIR/renewal-hooks/deploy/"; then
+            echo "nginx reload hook allaqachon bor"
+          else
+            mkdir -p "$CERTS_DIR/renewal-hooks/deploy"
+            printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > "$HOOK"
+            chmod 755 "$HOOK"
+            echo "qo'shildi: $HOOK"
+          fi
+
+          say "nginx reload"
+          if nginx -t 2>&1; then
+            systemctl reload nginx && echo "nginx qayta yuklandi"
+          else
+            echo "XATO: nginx -t o'tmadi — reload QILINMADI."
+            exit 1
+          fi
+
+          say "taymer"
+          if systemctl cat snap.certbot.renew.timer >/dev/null 2>&1; then
+            T=snap.certbot.renew.timer
+          elif systemctl cat certbot.timer >/dev/null 2>&1; then
+            T=certbot.timer
+          else
+            T=""
+          fi
+          if [ -n "$T" ]; then
+            systemctl is-active --quiet "$T" || { systemctl enable --now "$T" && echo "$T yoqildi"; }
+            systemctl list-timers --all 2>/dev/null | grep -F "$T" || true
+          else
+            echo "(systemd taymeri yo'q — cron qatorlariga qarang)"
+          fi
+
+          say "KEYIN: diskdagi va nginx berayotgan muddat"
+          disk_expiry
+          served_expiry
+
+          [ "$renew_ok" = 1 ] || exit 1
+          REMOTE
