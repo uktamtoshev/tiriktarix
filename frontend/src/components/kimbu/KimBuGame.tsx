@@ -184,7 +184,7 @@ export default function KimBuGame({ initial }: { initial: KimBuDay }) {
       body = (
         <>
           <span aria-hidden>⏳</span> <b className="text-zar-bright">{t.hintCentury}:</b>{" "}
-          {h.century === null ? "—" : lang === "ru" ? centuryLabel(h.century, "ru") : uz(centuryLabel(h.century, "uz"))}
+          {h.century === null ? "—" : lang === "ru" || lang === "en" ? centuryLabel(h.century, lang) : uz(centuryLabel(h.century, "uz"))}
         </>
       );
     } else if (n === 3) {

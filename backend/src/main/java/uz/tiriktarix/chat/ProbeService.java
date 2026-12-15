@@ -49,16 +49,28 @@ public class ProbeService {
 
     /** Savol. Ruscha maydonlar yo'q bo'lsa null — interfeys o'zbekchasini ko'rsatadi. */
     public record ProbeQuestion(Long probeId, Long factCardId, String questionUz, String questionRu,
-                                List<String> optionsUz, List<String> optionsRu, int answered) {
+                                List<String> optionsUz, List<String> optionsRu, int answered,
+                                String questionEn, List<String> optionsEn) {
+        public ProbeQuestion(Long probeId, Long factCardId, String questionUz, String questionRu,
+                             List<String> optionsUz, List<String> optionsRu, int answered) {
+            this(probeId, factCardId, questionUz, questionRu, optionsUz, optionsRu, answered, null, null);
+        }
     }
 
     /** Javob natijasi: kartochka matni va manbasi har doim qaytadi («pergament»). */
     public record ProbeResult(boolean correct, String factUz, String factRu, String source,
-                              int xpEarned, int totalXp, int answered) {
+                              int xpEarned, int totalXp, int answered, String factEn) {
+        public ProbeResult(boolean correct, String factUz, String factRu, String source,
+                           int xpEarned, int totalXp, int answered) {
+            this(correct, factUz, factRu, source, xpEarned, totalXp, answered, null);
+        }
     }
 
     /** Qurilgan variantlar: {@code correctIndex} — to'g'ri variantning o'rni. */
-    record Options(List<String> uz, List<String> ru, int correctIndex) {
+    record Options(List<String> uz, List<String> ru, int correctIndex, List<String> en) {
+        Options(List<String> uz, List<String> ru, int correctIndex) {
+            this(uz, ru, correctIndex, null);
+        }
     }
 
     private final HeroRepository heroRepository;
@@ -111,7 +123,8 @@ public class ProbeService {
         Options options = buildOptions(conversation.getId(), probe.getId(), target, cards);
         return new ProbeQuestion(probe.getId(), target.getId(), target.getQuestionUz(),
                 blankToNull(target.getQuestionRu()), options.uz(), options.ru(),
-                (int) probeRepository.countByConversationIdAndCorrectIsNotNull(conversation.getId()));
+                (int) probeRepository.countByConversationIdAndCorrectIsNotNull(conversation.getId()),
+                blankToNull(target.getQuestionEn()), options.en());
     }
 
     /**
@@ -182,7 +195,8 @@ public class ProbeService {
 
         return new ProbeResult(correct, target.getFactUz(), blankToNull(target.getFactRu()), target.getSource(),
                 xp, profile == null ? 0 : profile.getXp(),
-                (int) probeRepository.countByConversationIdAndCorrectIsNotNull(conversation.getId()));
+                (int) probeRepository.countByConversationIdAndCorrectIsNotNull(conversation.getId()),
+                blankToNull(target.getFactEn()));
     }
 
     /**
@@ -327,7 +341,9 @@ public class ProbeService {
 
         List<String> uz = new ArrayList<>();
         List<String> ru = new ArrayList<>();
+        List<String> en = new ArrayList<>();
         boolean allRu = true;
+        boolean allEn = true;
         for (int idx : order) {
             FactCard c = entries.get(idx);
             uz.add(shorten(c.getFactUz()));
@@ -337,8 +353,14 @@ public class ProbeService {
             } else {
                 ru.add(shorten(factRu));
             }
+            String factEn = blankToNull(c.getFactEn());
+            if (factEn == null) {
+                allEn = false;
+            } else {
+                en.add(shorten(factEn));
+            }
         }
-        return new Options(uz, allRu ? ru : null, order.indexOf(0));
+        return new Options(uz, allRu ? ru : null, order.indexOf(0), allEn ? en : null);
     }
 
     /** Matnni {@link #MAX_FACT_CHARS} gacha gap chegarasida qisqartiradi (gap topilmasa — so'z chegarasida). */

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/ranks")
 public class RankController {
 
-    public record RankDto(int minLevel, String nameUz, String nameRu, String emoji) {
+    public record RankDto(int minLevel, String nameUz, String nameRu, String emoji, String nameEn) {
     }
 
     private final RankRepository repository;
@@ -33,7 +33,7 @@ public class RankController {
     @Transactional(readOnly = true)
     public List<RankDto> list() {
         return repository.findAllByOrderByMinLevelAsc().stream()
-                .map(r -> new RankDto(r.getMinLevel(), r.getNameUz(), r.getNameRu(), r.getEmoji()))
+                .map(r -> new RankDto(r.getMinLevel(), r.getNameUz(), r.getNameRu(), r.getEmoji(), r.getNameEn()))
                 .toList();
     }
 }

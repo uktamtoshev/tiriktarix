@@ -18,14 +18,14 @@ beforeEach(() => {
 describe("useT — o'zbek yozuvi", () => {
   it("ichki obyekt va massivlardagi satrlarni o'giradi", async () => {
     const { useT } = await load("uz-cyrl");
-    const TXT = { ru: { a: "x", list: ["y"], deep: { b: "z" } }, uz: { a: "Bosh sahifa", list: ["Ajdodlar", "O'yinlar"], deep: { b: "Chiqish" } } };
+    const TXT = { ru: { a: "x", list: ["y"], deep: { b: "z" } }, en: { a: "x", list: ["y"], deep: { b: "z" } }, uz: { a: "Bosh sahifa", list: ["Ajdodlar", "O'yinlar"], deep: { b: "Chiqish" } } };
     const { result } = renderHook(() => useT(TXT));
     expect(result.current).toEqual({ a: "Бош саҳифа", list: ["Аждодлар", "Ўйинлар"], deep: { b: "Чиқиш" } });
   });
 
   it("natija havolasi renderlar orasida o'zgarmaydi", async () => {
     const { useT } = await load("uz-yangi");
-    const TXT = { ru: { a: "x" }, uz: { a: "Shahar" } };
+    const TXT = { ru: { a: "x" }, en: { a: "x" }, uz: { a: "Shahar" } };
     const { result, rerender } = renderHook(() => useT(TXT));
     const first = result.current;
     rerender();
@@ -37,6 +37,7 @@ describe("useT — o'zbek yozuvi", () => {
     const { useT } = await load("uz-cyrl");
     const TXT = {
       ru: { hi: (n: string) => `Привет, ${n}!`, kind: (k: string): string => (k === "quiz" ? "Тест" : "Урок") },
+      en: { hi: (n: string) => `Hi, ${n}!`, kind: (k: string): string => (k === "quiz" ? "Quiz" : "Lesson") },
       uz: { hi: (n: string) => `Salom, ${n}! Shoshilmang.`, kind: (k: string): string => (k === "quiz" ? "Sinov" : "Dars") },
     };
     const { result } = renderHook(() => useT(TXT));
@@ -49,7 +50,7 @@ describe("useT — o'zbek yozuvi", () => {
 
   it("sonli argument bilan ishlaydi", async () => {
     const { useT } = await load("uz-yangi");
-    const TXT = { ru: { lvl: (n: number) => `${n} ур.` }, uz: { lvl: (n: number) => `${n}-bosqich` } };
+    const TXT = { ru: { lvl: (n: number) => `${n} ур.` }, en: { lvl: (n: number) => `Lvl ${n}` }, uz: { lvl: (n: number) => `${n}-bosqich` } };
     const { result } = renderHook(() => useT(TXT));
     expect(result.current.lvl(3)).toBe("3-bosqiç");
   });
@@ -58,6 +59,7 @@ describe("useT — o'zbek yozuvi", () => {
     const { useT } = await load("uz-cyrl");
     const TXT = {
       ru: { row: (n: string) => <span>x {n}</span> },
+      en: { row: (n: string) => <span>x {n}</span> },
       uz: {
         row: (n: string) => (
           <span title="Sinf nomi">
@@ -78,7 +80,7 @@ describe("useT — o'zbek yozuvi", () => {
 
   it("rus tilida va amaldagi lotinda matn o'zgarmaydi", async () => {
     const { useT, useLang } = await load("uz");
-    const TXT = { ru: { a: "Город" }, uz: { a: "Shahar" } };
+    const TXT = { ru: { a: "Город" }, en: { a: "City" }, uz: { a: "Shahar" } };
     const { result } = renderHook(() => ({ t: useT(TXT), l: useLang() }));
     expect(result.current.t).toBe(TXT.uz);
     act(() => result.current.l.setLang("ru"));
@@ -90,7 +92,7 @@ describe("useT — o'zbek yozuvi", () => {
 describe("pick, useUz, currentScript", () => {
   it("pick joriy yozuvni hisobga oladi", async () => {
     const { pick } = await load("uz-cyrl");
-    const TXT = { ru: "Город", uz: "Shahar" };
+    const TXT = { ru: "Город", en: "City", uz: "Shahar" };
     expect(pick(TXT, "uz")).toBe("Шаҳар");
     expect(pick(TXT, "ru")).toBe("Город");
   });

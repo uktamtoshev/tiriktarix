@@ -31,6 +31,18 @@ const TXT = {
     closeMessage: "Закрыть сообщение",
     mascotAria: "Илвирс — маскот проекта",
   },
+  en: {
+    idle: {
+      happy: "You practised today — well done! 🐾",
+      sad: "I missed you... Shall we practise together today?",
+      celebrate: "Excellent! I'm proud of you!",
+    } as Record<MascotMood, string>,
+    streak: (days: number) => `Your streak is ${days} d. Shall we continue today? 🔥`,
+    shieldSaved: "The shield saved your streak 🛡️",
+    withShields: (n: number) => ` (🛡️ ${n})`,
+    closeMessage: "Close the message",
+    mascotAria: "Ilvirs — the project's mascot",
+  },
   uz: {
     idle: {
       happy: "Bugun shug'ullanding — barakalla! 🐾",

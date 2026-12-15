@@ -20,11 +20,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ArchetypeController {
 
     public record ArchetypeDto(String code, String gender, String nameUz, String nameRu,
-                               String taglineUz, String taglineRu) {
+                               String taglineUz, String taglineRu,
+                               String nameEn, String taglineEn) {
 
         static ArchetypeDto from(Archetype a) {
             return new ArchetypeDto(a.getCode(), a.getGender(), a.getNameUz(), a.getNameRu(),
-                    a.getTaglineUz(), a.getTaglineRu());
+                    a.getTaglineUz(), a.getTaglineRu(),
+                    a.getNameEn(), a.getTaglineEn());
         }
     }
 

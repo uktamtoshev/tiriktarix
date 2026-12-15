@@ -1,5 +1,7 @@
 package uz.tiriktarix.profile;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -65,5 +67,17 @@ public class Rank {
 
     public String getEmoji() {
         return emoji;
+    }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String nameEn;
+
+    public String getNameEn() {
+        return nameEn;
+    }
+
+    public void setNameEn(String nameEn) {
+        this.nameEn = nameEn;
     }
 }

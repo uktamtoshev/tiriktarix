@@ -1,5 +1,7 @@
 package uz.tiriktarix.profile;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -130,5 +132,27 @@ public class AchievementDefinition {
 
     public Integer getOrdinal() {
         return ordinal;
+    }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String titleEn;
+
+    private String descriptionEn;
+
+    public String getTitleEn() {
+        return titleEn;
+    }
+
+    public void setTitleEn(String titleEn) {
+        this.titleEn = titleEn;
+    }
+
+    public String getDescriptionEn() {
+        return descriptionEn;
+    }
+
+    public void setDescriptionEn(String descriptionEn) {
+        this.descriptionEn = descriptionEn;
     }
 }

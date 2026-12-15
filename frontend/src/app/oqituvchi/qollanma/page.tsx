@@ -153,6 +153,79 @@ const TXT = {
     ] as [string, string][],
     back: "← Классы",
   },
+  en: {
+    overline: "Guide",
+    title: "The first lesson in 45 minutes",
+    lead: "A ready plan for the first meeting with the class: a projector, the code on the board and one game. Children don't need phones.",
+    print: "Print",
+    prepTitle: "Before the lesson",
+    prep: [
+      "The projector or a big screen is connected, the site opens",
+      "A class is created in the teacher panel — the 6-character code is written on the board",
+      "The lesson topic is chosen (for example, the era of Amir Temur)",
+      "The split into 2–4 teams is ready — team names are on the board",
+    ],
+    planTitle: "Lesson plan",
+    openLabel: "Open:",
+    blocks: [
+      {
+        range: "0–5 minutes",
+        title: "What is the site? A demo chat with an ancestor",
+        steps: [
+          "Open the Hall of Ancestors on the projector and pick one hero",
+          "Ask a question from the class and read the ancestor's answer together",
+          "Say: the ancestor relies only on confirmed historical cards",
+        ],
+        href: "/qahramonlar/amir-temur",
+        link: "/qahramonlar/amir-temur",
+      },
+      {
+        range: "5–15 minutes",
+        title: "The class code, the children join",
+        steps: [
+          "Show the code on the board — the children enter it on the site on the \"My class\" page",
+          "Children without a phone sit with a neighbour at one device",
+          "Refresh the class page in the panel and count who has joined",
+        ],
+        href: "/sinfim",
+        link: "/sinfim",
+      },
+      {
+        range: "15–35 minutes",
+        title: "Class battle",
+        steps: [
+          "Split the class into 2–4 teams and start the game in the panel",
+          "Questions on the projector — the teams discuss and answer",
+          "At the end announce the winners and go over the hardest question together",
+        ],
+        href: "/oqituvchi/jang",
+        link: "/oqituvchi/jang",
+      },
+      {
+        range: "35–45 minutes",
+        title: "Wrap-up: tasks of the day and homework",
+        steps: [
+          "Show the \"Today\" block on the home page: tasks of the day and the chest (the block appears in a pupil's account or after one quiz)",
+          "Homework: take one quiz and ask an ancestor a question",
+          "Tomorrow, on the class page, see who practised",
+        ],
+        href: "/testlar",
+        link: "/testlar",
+      },
+    ] as Block[],
+    faqTitle: "Frequently asked questions",
+    faq: [
+      ["A child has no phone — what to do?", "The \"Class battle\" is played on one screen, the children need no devices. When signing in to the site, two children can share one phone or computer."],
+      ["A child entered the code wrongly", "Case, spaces and hyphens are ignored, and mix-ups of 0 and O, 1 and I are corrected automatically. If the class is still not found, the child sees a clear message — let them copy the code from the board again."],
+      ["A child forgot the password", "For accounts you created, on the class page in the \"Add pupils / logins\" section the \"Reset password\" button gives a new password. If the child made the account themself, they can sign in with their nickname."],
+      ["Slow internet — what to do?", "At the bottom of the site there is a \"Lite mode\" switch: it turns off animations and blur, the content does not change. On a weak device the mode turns on by itself."],
+      ["What does the report show?", "For each child: XP, streak of days, quiz results and last activity; for the whole class: activity over four weeks and the weakest topic — review it in class."],
+      ["How is XP awarded?", "XP for a quiz is given only for the first attempt: at 80% or more correct answers EASY 15, MEDIUM 25, HARD 35 XP; at 50% or more — less. Repeating is practice, it gives no XP."],
+      ["What does a child talk about with an ancestor?", "The ancestor answers only from cards confirmed by a history methodologist. If the card has no answer, they say \"History is silent about this\" and invent nothing."],
+      ["Data privacy", "The child's real first and last name are visible only to their teacher; the site uses a nickname. There are no ads on the site, and no e-mail is collected."],
+    ] as [string, string][],
+    back: "← Classes",
+  },
 };
 
 /**

@@ -43,6 +43,28 @@ const TXT = {
     mascotCorrect: "Верно! Предок гордится тобой!",
     mascotWrong: "Ничего! Теперь ты знаешь точно — вернёмся к этому позже.",
   },
+  en: {
+    title: "Test me",
+    ask: (name: string) => `${name} asks:`,
+    pickHint: "Which answer is correct? Pick an option or write your own",
+    write: "I'll write it myself",
+    options: "Choose from options",
+    send: "Answer",
+    writeLabel: "Your answer",
+    correct: "Correct! A seal is stamped on the parchment",
+    wrong: "Not this time. The card says:",
+    source: "Source",
+    xp: (n: number) => `+${n} XP`,
+    again: "Another question",
+    loadFail: "This ancestor has too few cards for a check yet",
+    connectionFail: "Could not load the question. Try again.",
+    signInFail: "The check is tied to an account — sign in to continue.",
+    signIn: "Sign in",
+    answerFail: "The answer was not sent. Try again.",
+    loading: "The ancestor is thinking about the question…",
+    mascotCorrect: "Correct! The ancestor is proud of you!",
+    mascotWrong: "It's fine! Now you know for sure — we'll come back to it later.",
+  },
   uz: {
     title: "Meni sinab ko'r",
     ask: (name: string) => `${name} so'raydi:`,
@@ -209,11 +231,13 @@ export default function ProbeCard({
 
   if (!question) return null;
 
-  const questionText = (lang === "ru" && question.questionRu) || question.questionUz;
-  const options = (lang === "ru" && question.optionsRu) || question.optionsUz;
+  const questionText =
+    (lang === "ru" && question.questionRu) || (lang === "en" && question.questionEn) || question.questionUz;
+  const options =
+    (lang === "ru" && question.optionsRu) || (lang === "en" && question.optionsEn) || question.optionsUz;
 
   if (phase === "result" && result) {
-    const factText = (lang === "ru" && result.factRu) || result.factUz;
+    const factText = (lang === "ru" && result.factRu) || (lang === "en" && result.factEn) || result.factUz;
     const sourceLine = result.source ? (
       <p className="mt-3 flex items-start gap-2 border-t border-[#7a5f1c]/30 pt-2.5 text-xs text-[#5c4a1e]">
         <Seal accent={accent} />

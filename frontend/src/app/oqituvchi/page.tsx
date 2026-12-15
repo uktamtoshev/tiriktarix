@@ -12,6 +12,7 @@ import { AdminButton, AdminCard, Empty, Notice, Pill, Spinner, StatTile } from "
 import FirstLessonChecklist from "@/components/teacher/FirstLessonChecklist";
 import ClassInvite from "@/components/teacher/ClassInvite";
 import Insights from "@/components/teacher/Insights";
+import { byLang } from "@/lib/pickText";
 
 /** Proyektorda ochiq turgan sahifa shu oraliqda o'zini yangilaydi (B55). */
 /** Avto-yangilash oralig'i: ogir so'rovlar (umumiy ko'rsatkich, topshiriqlar) tez-tez ketmasin. */
@@ -56,6 +57,25 @@ const TXT = {
     activePill: (a: number, n: number) => `${a} / ${n} активны на этой неделе`,
     report: "Отчёт →",
   },
+  en: {
+    platform: "Teacher platform",
+    title: "My classes",
+    classes: "Classes",
+    pupils: "Pupils",
+    activeWeek: "Active this week",
+    activeHint: "Children who visited the site in the last 7 days",
+    classCode: "Class code",
+    codeValue: "6 characters",
+    codeHint: "The child enters it on the \"My class\" page (/sinfim). Copying and QR are on the class page",
+    newClass: "New class",
+    newClassHint: "Enter a name — the code is generated automatically",
+    create: "Create class",
+    loading: "Loading…",
+    empty: "No classes yet — one minute until your first lesson",
+    pupilsCount: (n: number) => `${n} pupils`,
+    activePill: (a: number, n: number) => `${a} / ${n} active this week`,
+    report: "Report →",
+  },
 };
 
 const GRADE_KEY = "tirik-oqituvchi-sinf";
@@ -92,6 +112,21 @@ const TODAY_TXT = {
     placement: (g: number, q: number) => `${g} класс · ${q} четверть`,
     noEras: "Для этого класса эпохи не найдены",
     loading: "Загрузка эпох…",
+  },
+  en: {
+    title: "Today's lesson",
+    hint: "Pick an era — the lesson kit is ready with one button",
+    all: "All",
+    grade: (g: number) => `Grade ${g}`,
+    gradeLabel: "By grade",
+    search: "Ancestor's name…",
+    searchLabel: "Search by ancestor's name",
+    noHits: "Nothing found",
+    start: "Start the lesson →",
+    startLabel: (n: string) => `Start the lesson: ${n}`,
+    placement: (g: number, q: number) => `Grade ${g} · term ${q}`,
+    noEras: "No eras found for this grade",
+    loading: "Loading eras…",
   },
 };
 
@@ -214,8 +249,8 @@ function TodayLesson() {
                         href={`/oqituvchi/dars/${h.eraCode}?hero=${encodeURIComponent(h.slug)}`}
                         className="flex min-h-[44px] flex-col justify-center px-3 py-1 text-sm text-parchment hover:bg-steel/60"
                       >
-                        <span className="font-semibold">{lang === "ru" && h.nameRu ? h.nameRu : h.nameUz}</span>
-                        <span className="text-[11px] text-dust">{lang === "ru" && h.titleRu ? h.titleRu : h.titleUz}</span>
+                        <span className="font-semibold">{byLang(lang, h.nameUz, h.nameRu)}</span>
+                        <span className="text-[11px] text-dust">{byLang(lang, h.titleUz ?? "", h.titleRu)}</span>
                       </Link>
                     </li>
                   ))

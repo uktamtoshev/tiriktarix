@@ -615,6 +615,7 @@ function Head({ hair }: { hair: Hair }) {
 
 const TXT = {
   ru: { yourHero: "Твой герой" },
+  en: { yourHero: "Your hero" },
   uz: { yourHero: "Sening qahramoning" },
   uk: { yourHero: "Твій герой" },
 };

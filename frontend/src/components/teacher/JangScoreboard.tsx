@@ -6,6 +6,7 @@ import type { Team } from "@/lib/sinfJangi";
 const TXT = {
   uz: { turn: "Navbat", score: "ball", teams: "Jamoalar hisobi" },
   ru: { turn: "Ход", score: "очков", teams: "Счёт команд" },
+  en: { turn: "Turn", score: "points", teams: "Team scores" },
 };
 
 /** Jamoa soniga qarab ustunlar (Tailwind klasslari literal bo'lishi shart). */

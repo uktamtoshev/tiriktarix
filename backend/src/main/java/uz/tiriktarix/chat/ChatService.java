@@ -25,8 +25,15 @@ public class ChatService {
      * ajdodning kunning birinchi fakt javobida {@link #CHAT_XP}, qolganda 0.
      */
     public record ChatAnswer(String answerUz, String answerRu, String refusalType, String source,
-                             int xpEarned) {
+                             int xpEarned, String answerEn) {
+        public ChatAnswer(String answerUz, String answerRu, String refusalType, String source, int xpEarned) {
+            this(answerUz, answerRu, refusalType, source, xpEarned, null);
+        }
     }
+
+    /** Inglizcha rad javoblari (inglizcha so'ralganda); ruscha kabi qat'iy, o'ylab topilmaydi. */
+    static final String REFUSAL_NO_FACT_EN = "History is silent about this.";
+    static final String REFUSAL_OFF_TOPIC_EN = "Please ask me about myself.";
 
     /**
      * Suhbat uchun XP: har ajdod bilan kuniga bir marta (Toshkent kuni). Bu
@@ -60,6 +67,15 @@ public class ChatService {
 
     @Transactional
     public ChatAnswer ask(String heroSlug, String clientId, String question) {
+        return ask(heroSlug, clientId, question, false);
+    }
+
+    /**
+     * {@code english} — foydalanuvchi interfeysi inglizcha: LLM dvigateli {@code answerEn} ham
+     * qaytaradi. Asl javob ({@code answerUz}) va saqlanadigan matn o'zgarmaydi.
+     */
+    @Transactional
+    public ChatAnswer ask(String heroSlug, String clientId, String question, boolean english) {
         Hero hero = heroRepository.findBySlug(heroSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Qahramon topilmadi"));
 
@@ -75,7 +91,9 @@ public class ChatService {
         messageRepository.save(new ChatMessage(conversation.getId(), ChatMessage.Role.USER,
                 question, ChatMessage.RefusalType.NONE, null));
 
-        HeroDialogueEngine.DialogueAnswer answer = dialogueEngine.answer(hero, question);
+        HeroDialogueEngine.DialogueAnswer answer = english
+                ? dialogueEngine.answer(hero, question, true)
+                : dialogueEngine.answer(hero, question);
 
         messageRepository.save(new ChatMessage(conversation.getId(), ChatMessage.Role.HERO,
                 answer.textUz(), answer.refusalType(),
@@ -85,7 +103,8 @@ public class ChatService {
         profileService.recordActivity(clientId, xp);
 
         return new ChatAnswer(answer.textUz(), answerRu(answer), answer.refusalType().name(),
-                answer.usedFact() == null ? null : answer.usedFact().getSource(), xp);
+                answer.usedFact() == null ? null : answer.usedFact().getSource(), xp,
+                english ? answerEn(answer) : null);
     }
 
     /** Berilgan paytdan beri ajdodning fakt javobi (rad emas) bo'lganmi. */
@@ -95,6 +114,18 @@ public class ChatService {
                         && m.getRefusalType() == ChatMessage.RefusalType.NONE
                         && m.getCreatedAt() != null
                         && !m.getCreatedAt().isBefore(since));
+    }
+
+    /** Inglizcha javob: rad javoblari qat'iy matn; fakt javobi — LLM tarjimasi (bo'lmasa null). */
+    String answerEn(HeroDialogueEngine.DialogueAnswer answer) {
+        return switch (answer.refusalType()) {
+            case NO_FACT -> REFUSAL_NO_FACT_EN;
+            case OFF_TOPIC -> REFUSAL_OFF_TOPIC_EN;
+            // LLM tarjimasi bo'lmasa (retrieval rejimi) — kartochkaning inglizcha fakti
+            case NONE -> answer.textEn() != null ? answer.textEn()
+                    : answer.usedFact() == null || answer.usedFact().getFactEn() == null
+                            || answer.usedFact().getFactEn().isBlank() ? null : answer.usedFact().getFactEn();
+        };
     }
 
     /**

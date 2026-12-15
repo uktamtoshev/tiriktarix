@@ -44,6 +44,21 @@ const TXT = {
     noCards: "По этой теме пока нет проверенных карточек.",
     back: "← Назад",
   },
+  en: {
+    loading: "Preparing the material…",
+    types: { test: "Test", cards: "Cards", packet: "Lesson packet" } as Record<PrintType, string>,
+    typeLabel: "Material type",
+    count: "Count",
+    countLabel: "Number of questions / cards",
+    langLabel: "Print language",
+    newVariant: "New variant",
+    print: "Print",
+    hint: "In the print window choose A4, portrait; background graphics are not needed.",
+    failed: "Could not load the material.",
+    noQuestions: "There are no questions on this topic yet — a test cannot be made.",
+    noCards: "There are no verified cards on this topic yet.",
+    back: "← Back",
+  },
 };
 
 /** Qog'ozga chiqadigan matnlar — tanlangan chop tilida (sayt tilidan alohida). */
@@ -90,6 +105,27 @@ const PRINT = {
     footer: (title: string, part: string) => `tiriktarix.uz · ${title} · ${part}`,
     noExplain: "—",
   },
+  en: {
+    test: "Test",
+    variant: (n: number) => `Variant ${n}`,
+    fields: ["Class", "Name", "Date"],
+    key: "Answer key",
+    keyExplain: "Explanations",
+    keyOther: (n: number) => `in variant ${n}`,
+    question: "Question",
+    fact: "Fact",
+    source: "Source",
+    aboutEra: "The era in brief",
+    mainHeroes: "Three main heroes",
+    cardsN: (n: number) => `${n} ${n === 1 ? "card" : "cards"}`,
+    cardsTitle: (n: number) => `Key facts · ${n}`,
+    discuss: (n: number) => `${n} ${n === 1 ? "question" : "questions"} for discussion`,
+    homework: "Homework",
+    homeworkText: (title: string) => `tiriktarix.uz → Quizzes → ${title}, class code: ____________`,
+    packet: "Lesson packet",
+    footer: (title: string, part: string) => `tiriktarix.uz · ${title} · ${part}`,
+    noExplain: "—",
+  },
 };
 type PrintTxt = (typeof PRINT)["uz"];
 
@@ -124,7 +160,7 @@ function ChopInner() {
   const type = parseType(sp.get("type"));
   const n = parseSize(sp.get("n"));
   const langParam = sp.get("lang");
-  const printLang: Lang = langParam === "uz" || langParam === "ru" ? langParam : siteLang;
+  const printLang: Lang = langParam === "uz" || langParam === "ru" || langParam === "en" ? langParam : siteLang;
   const seed = parseSeed(sp.get("seed"));
 
   const [pack, setPack] = useState<PrintPack | null>(null);

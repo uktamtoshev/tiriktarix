@@ -26,6 +26,7 @@ import HeroMedallion from "@/components/ui/HeroMedallion";
 import LeaderboardButton from "@/components/ui/LeaderboardButton";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
+import { byLang, rankText } from "@/lib/pickText";
 
 const TXT = {
   ru: {
@@ -78,6 +79,57 @@ const TXT = {
     teacherOpen: "Открыть панель учителя →",
     awardsTitle: "Похвалы учителя",
     awardsEmpty: "Похвал пока нет — вступи в класс и будь активнее",
+  },
+  en: {
+    tabsAria: "Profile sections",
+    tabs: { yutuq: "Achievements", albom: "Album", sozlama: "Settings" },
+    allBadges: (n: number) => `All badges (${n})`,
+    loading: "Loading…",
+    statsFailed: "Could not load the achievements",
+    statsFailedHint: "No connection to the server or the internet dropped.",
+    retry: "Retry",
+    error: "Error",
+    overline: "Achievements",
+    title: "Hall of achievements",
+    subtitle: "Earn XP, raise your rank and collect all the rewards of the hall.",
+    demoOn: "Demo is on",
+    demoOff: "View the demo",
+    level: (n: number) => `Level ${n}`,
+    toLevel: (n: number) => `to level ${n}`,
+    totalXp: "Total XP",
+    streak: "Daily streak",
+    yourHero: "Your hero",
+    heroHint:
+      "Gear is put on in the \"Armoury\". XP is not spent — unlocked gear stays yours.",
+    armoury: "Armoury",
+    signOut: "Sign out",
+    mascotTitle: "Mascot",
+    mascotHint: "Your badge: the teacher in class and classmates see it.",
+    mascotNone: "No mascot chosen yet — pick one so you are recognised in class.",
+    mascotPick: "Pick a mascot",
+    mascotChange: "Change the mascot",
+    mascotClose: "Done",
+    changeType: "Change the type",
+    boy: "Boy",
+    girl: "Girl",
+    createHero: "Create your hero",
+    createHeroHint: "Sign up — your hero will appear, and the XP you earned will be kept.",
+    signUp: "Sign up",
+    signIn: "Sign in",
+    ranksTitle: "Ladder of ranks",
+    levelRange: (range: string) => `lvl ${range}`,
+    passed: "Passed",
+    youAreHere: "You are here",
+    tiles: ["Challenges solved", "No mistakes", "Correct answers", "Chats"],
+    badges: "Rewards",
+    historyTitle: "Which history is open",
+    historyHint:
+      "The flag switches the whole catalogue: eras, ancestors, events, maps, films and cards. The interface language does not change — it is chosen separately.",
+    teacherTitle: "Teacher",
+    teacherHint: "This is a teacher account. Classes and reports are in the panel.",
+    teacherOpen: "Open the teacher panel →",
+    awardsTitle: "Teacher's praise",
+    awardsEmpty: "No praise yet — join a class and be more active",
   },
   uz: {
     loading: "Yuklanmoqda…",
@@ -355,7 +407,7 @@ function PupilProfile() {
   );
   const earned = stats.achievements.filter((a) => a.earned);
 
-  const rankLabel = lang === "ru" && p.rankRu ? p.rankRu : p.rankUz;
+  const rankLabel = rankText(lang, p.rankUz, p.rankRu);
 
   const STATS_TILES = [
     String(stats.totalQuizzes),
@@ -718,7 +770,7 @@ function PupilProfile() {
                     current ? "text-zar-bright" : passed ? "text-parchment" : "text-dust/80"
                   }`}
                 >
-                  {lang === "ru" && r.nameRu ? r.nameRu : r.nameUz}
+                  {byLang(lang, r.nameUz, r.nameRu, r.nameEn)}
                 </p>
                 <p className="mt-1 text-[10px] text-dust/85">
                   {/* Oraliq zinapoyaning o'zidan chiqadi: keyingi pog'onagacha,
@@ -796,10 +848,10 @@ function PupilProfile() {
                       a.earned ? "text-zar-bright" : "text-dust/85"
                     }`}
                   >
-                    {lang === "ru" && a.titleRu ? a.titleRu : a.titleUz}
+                    {byLang(lang, a.titleUz, a.titleRu, a.titleEn)}
                   </h3>
                   <p className={`mt-1.5 text-xs leading-relaxed ${a.earned ? "text-dust" : "text-dust/80"}`}>
-                    {lang === "ru" && a.descriptionRu ? a.descriptionRu : a.descriptionUz}
+                    {byLang(lang, a.descriptionUz, a.descriptionRu, a.descriptionEn)}
                   </p>
 
                   {!a.earned && (

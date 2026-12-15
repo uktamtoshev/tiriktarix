@@ -23,8 +23,10 @@ import { Lang } from "@/lib/lang";
  * ukrainalik bola uchun ruscha matn o'zbek lotinidan ancha tushunarli.
  * Interfeys esa ukraincha qoladi — u alohida tarjima qilingan.
  */
-function pick(ru: string | null | undefined, uz: string, lang: Lang): string {
-  if (lang === "uz") return uz;
+function pick(ru: string | null | undefined, uz: string, lang: Lang, en?: string | null): string {
+  // `en`: inglizcha ustun (V404). Bo'sh bo'lsa — o'zbekcha asl (ruscha emas).
+  if (lang === "en") return en != null && en.trim() !== "" ? en : uz;
+  if (lang !== "ru") return uz;
   return ru != null && ru.trim() !== "" ? ru : uz;
 }
 
@@ -37,31 +39,34 @@ export function heroCard(
     nameRu?: string | null;
     titleRu?: string | null;
     bioRu?: string | null;
+    nameEn?: string | null;
+    titleEn?: string | null;
+    bioEn?: string | null;
   },
   lang: Lang,
 ): { name: string; title: string; bio: string } {
   return {
-    name: pick(hero.nameRu, hero.nameUz, lang),
-    title: pick(hero.titleRu, hero.titleUz, lang),
-    bio: pick(hero.bioRu, hero.bioUz, lang),
+    name: pick(hero.nameRu, hero.nameUz, lang, hero.nameEn),
+    title: pick(hero.titleRu, hero.titleUz, lang, hero.titleEn),
+    bio: pick(hero.bioRu, hero.bioUz, lang, hero.bioEn),
   };
 }
 
 /** Faqat ism — ro'yxatlar, filtrlar va sarlavhalar uchun. */
 export function heroName(
-  hero: { nameUz: string; nameRu?: string | null },
+  hero: { nameUz: string; nameRu?: string | null; nameEn?: string | null },
   lang: Lang,
 ): string {
-  return pick(hero.nameRu, hero.nameUz, lang);
+  return pick(hero.nameRu, hero.nameUz, lang, hero.nameEn);
 }
 
 /** Portret ostidagi izoh. Portret yo'q bo'lsa — null. */
 export function portraitCaption(
-  hero: { portraitCaptionUz: string | null; portraitCaptionRu?: string | null },
+  hero: { portraitCaptionUz: string | null; portraitCaptionRu?: string | null; portraitCaptionEn?: string | null },
   lang: Lang,
 ): string | null {
   if (!hero.portraitCaptionUz) return null;
-  return pick(hero.portraitCaptionRu, hero.portraitCaptionUz, lang);
+  return pick(hero.portraitCaptionRu, hero.portraitCaptionUz, lang, hero.portraitCaptionEn);
 }
 
 /**
@@ -72,16 +77,16 @@ export function portraitCaption(
  * bo'sh bo'lsa — o'zbekcha asl; ikkalasi ham yo'q bo'lsa — null.
  */
 export function heroBiography(
-  hero: { biographyUz?: string | null; biographyRu?: string | null },
+  hero: { biographyUz?: string | null; biographyRu?: string | null; biographyEn?: string | null },
   lang: Lang,
 ): string | null {
-  return pick(hero.biographyRu, hero.biographyUz ?? "", lang) || null;
+  return pick(hero.biographyRu, hero.biographyUz ?? "", lang, hero.biographyEn) || null;
 }
 
 /** Portret ostidagi qisqacha ma'lumot (JSON matni). Zaxira qoidasi `heroBiography` bilan bir xil. */
 export function heroSummary(
-  hero: { summaryUz?: string | null; summaryRu?: string | null },
+  hero: { summaryUz?: string | null; summaryRu?: string | null; summaryEn?: string | null },
   lang: Lang,
 ): string | null {
-  return pick(hero.summaryRu, hero.summaryUz ?? "", lang) || null;
+  return pick(hero.summaryRu, hero.summaryUz ?? "", lang, hero.summaryEn) || null;
 }

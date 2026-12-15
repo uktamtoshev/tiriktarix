@@ -109,6 +109,26 @@ const TXT: Texts<{
     saveXpHint: "Если создашь аккаунт, твой XP и этот результат будут тебя ждать.",
     toTasks: "К моим заданиям",
   },
+  en: {
+    loading: "Loading…",
+    notFound: "No such link found. Ask the teacher for the code again.",
+    closed: "This assignment is closed. Talk to the teacher.",
+    unsupported: "This assignment cannot be solved by link. Talk to the teacher.",
+    home: "Home",
+    nameTitle: "What is your name?",
+    nameHint: "Just your name — no password or other data. The teacher will see the result.",
+    nameLabel: "Write your name",
+    namePlaceholder: "For example, Sanjar",
+    nameBad: "The name is 2 to 40 letters (no @, and not only digits)",
+    start: "Start",
+    overdue: "The deadline has passed — you can still solve it",
+    overline: "Assignment",
+    sent: (name) => `The result was sent to the teacher, ${name}!`,
+    sentNoName: "The result was sent to the teacher!",
+    saveXp: "Create an account and save XP",
+    saveXpHint: "If you create an account, your XP and this result will be waiting for you.",
+    toTasks: "To my assignments",
+  },
 };
 
 /** Taymer qiyinlikka qarab, /testlar dagidek: OSON — yo'q, O'RTA — 2 daqiqa, QIYIN — 1 daqiqa. */

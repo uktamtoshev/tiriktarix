@@ -23,7 +23,15 @@ import uz.tiriktarix.config.IpRateLimiter;
 public class ChatController {
 
     public record ChatRequest(@NotBlank @Size(max = 64) String clientId,
-                              @NotBlank @Size(max = 500) String question) {
+                              @NotBlank @Size(max = 500) String question,
+                              @Size(max = 8) String lang) {
+        public ChatRequest(String clientId, String question) {
+            this(clientId, question, null);
+        }
+
+        boolean english() {
+            return "en".equalsIgnoreCase(lang);
+        }
     }
 
     /** «Meni sinab ko'r» (B19): yangi savol so'rash. */
@@ -61,7 +69,7 @@ public class ChatController {
         probeService.requireOwnerIfLinked(request.clientId(), principal == null ? null : principal.clientId());
         limiter.hit("chat", IpRateLimiter.clientIp(http), MAX_CHAT_PER_IP, CHAT_WINDOW_MS);
         limiter.hit("chat-client", request.clientId(), MAX_CHAT_PER_CLIENT, CHAT_WINDOW_MS);
-        return chatService.ask(heroSlug, request.clientId(), request.question());
+        return chatService.ask(heroSlug, request.clientId(), request.question(), request.english());
     }
 
     /**

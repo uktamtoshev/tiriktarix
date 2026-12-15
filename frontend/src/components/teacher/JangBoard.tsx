@@ -6,6 +6,7 @@ import { boardColumns, type Tile } from "@/lib/sinfJangi";
 const TXT = {
   uz: { tile: "Lavha", board: "Savollar doskasi", right: "to'g'ri", wrong: "noto'g'ri" },
   ru: { tile: "Плитка", board: "Доска вопросов", right: "верно", wrong: "неверно" },
+  en: { tile: "Tile", board: "Question board", right: "correct", wrong: "wrong" },
 };
 
 /** Tailwind klasslari literal bo'lishi shart, shuning uchun jadval. */

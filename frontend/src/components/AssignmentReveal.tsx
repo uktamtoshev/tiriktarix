@@ -61,6 +61,21 @@ const TXT: Texts<{
     srRight: "Верно:",
     srWrong: "Неверно:",
   },
+  en: {
+    loading: "The result is loading…",
+    failed: "Could not load the result. Check your internet and try again.",
+    retry: "Retry",
+    revealTitle: "Test result",
+    reviewWrong: "Review the mistakes",
+    notYet: (date) => (date ? `Answers will open on ${date}` : "Answers will open after the deadline"),
+    noResult: "No answers were sent for this test",
+    correctAnswer: "Correct answer:",
+    unanswered: "Unanswered",
+    perfect: "Excellent! All answers are correct.",
+    region: "Test review",
+    srRight: "Correct:",
+    srWrong: "Wrong:",
+  },
 };
 
 type State =

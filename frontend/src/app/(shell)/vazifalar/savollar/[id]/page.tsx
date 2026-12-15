@@ -72,6 +72,25 @@ const TXT: Texts<{
     locked: "Срок вышел — контрольная закрыта.",
     variantNote: "Это твой личный вариант",
   },
+  en: {
+    overline: "Teacher's assignment",
+    title: "Working on mistakes",
+    subtitle: "Read the questions carefully. Answer all of them correctly and the assignment is done.",
+    loading: "Loading the questions…",
+    failed: "Could not load the questions. Check your internet and try again.",
+    gone: "This assignment was not found or is closed.",
+    guest: "The assignment is visible only to a class pupil. Sign in first.",
+    signIn: "Sign in",
+    retry: "Retry",
+    back: "To the assignments",
+    after: "The result will appear in \"Tasks\", the XP bonus is awarded there too.",
+    honestSubtitle: "A test from the teacher. Read the questions carefully.",
+    sealedIntro: (date) =>
+      `This is a test: answers and the result will open on ${date}. Don't rush — you can change an answer until you send.`,
+    accepted: (date) => `✔ Answers received — the result and correct answers will open on ${date}`,
+    locked: "The deadline has passed — the test is closed.",
+    variantNote: "This is your personal variant",
+  },
 };
 
 type State =

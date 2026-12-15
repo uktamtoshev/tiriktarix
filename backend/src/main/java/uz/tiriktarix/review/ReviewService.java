@@ -223,7 +223,8 @@ public class ReviewService {
             itemRepository.save(item);
             reviews.add(new AnswerReview(question.getId(), answer.chosenIndex(),
                     question.getCorrectIndex(), correct, question.getExplanationUz(),
-                    question.getExplanationRu()));
+                    question.getExplanationRu(), null, null, null, null, null, null, false,
+                    question.getExplanationEn(), null, null));
         }
         int xp = paidCount * XP_PER_CLOSED;
         LearnerProfile profile = profileService.recordActivity(clientId, xp);

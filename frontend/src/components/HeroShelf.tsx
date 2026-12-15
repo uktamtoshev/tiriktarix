@@ -10,6 +10,7 @@ import HeroMedallion from "@/components/ui/HeroMedallion";
 const TXT = {
   uz: { title: "Ajdodlar", all: "Barchasi", aria: "Ajdodlar — surib ko'ring" },
   ru: { title: "Предки", all: "Все", aria: "Предки — листайте" },
+  en: { title: "Ancestors", all: "All", aria: "Ancestors — swipe to browse" },
   uk: { title: "Предки", all: "Усі", aria: "Предки — гортайте" },
 };
 

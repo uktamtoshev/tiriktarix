@@ -210,6 +210,7 @@ function RealCap({ cap, accent, dark }: { cap: Cap; accent: string; dark: string
 
 const TXT = {
   ru: { yourHero: "Твой герой" },
+  en: { yourHero: "Your hero" },
   uz: { yourHero: "Sening qahramoning" },
   uk: { yourHero: "Твій герой" },
 };

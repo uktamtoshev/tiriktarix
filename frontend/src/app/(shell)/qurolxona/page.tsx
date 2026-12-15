@@ -43,6 +43,36 @@ const TXT = {
     task: "Задание",
     rare: "Редкое",
   },
+  en: {
+    slots: {
+      HEAD: "Head",
+      BODY: "Outerwear",
+      WEAPON: "Weapon",
+      SHIELD: "Shield",
+      ACCESSORY: "Ornament",
+    } as Record<EquipSlot, string>,
+    status: { all: "All", open: "Open", locked: "Locked" },
+    materials: { "mis-": "Copper", "kumush-": "Silver", "oltin-": "Gold" } as Record<string, string>,
+    error: "Error",
+    guestSubtitle: "To equip your hero, you first need to sign up.",
+    guestHint:
+      "Sign up — your hero will appear. The XP and streak earned before will be kept.",
+    signUp: "Sign up",
+    signIn: "Sign in",
+    loading: "Loading…",
+    overline: "Gate VII",
+    title: "Armoury",
+    subtitle:
+      "Take quizzes, solve riddles, chat with ancestors — that is how gear unlocks. XP is not spent.",
+    yourHero: "Your hero",
+    unlockedCount: (open: number, total: number) => `Gear unlocked: ${open} / ${total}`,
+    all: "All",
+    empty: "No gear for this selection.",
+    takeOff: "Take off",
+    putOn: "Put on",
+    task: "Task",
+    rare: "Rare",
+  },
   uz: {
     slots: {
       HEAD: "Bosh",

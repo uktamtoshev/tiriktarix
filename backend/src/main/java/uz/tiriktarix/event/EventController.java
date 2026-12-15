@@ -17,12 +17,14 @@ public class EventController {
 
     public record EventDto(Long id, Long eraId, String titleUz, Integer yearFrom,
                            Integer yearTo, String locationUz, String descriptionUz,
-                           String titleRu, String descriptionRu, String locationRu) {
+                           String titleRu, String descriptionRu, String locationRu,
+                           String titleEn, String descriptionEn, String locationEn) {
 
         static EventDto from(HistoricalEvent e) {
             return new EventDto(e.getId(), e.getEraId(), e.getTitleUz(), e.getYearFrom(),
                     e.getYearTo(), e.getLocationUz(), e.getDescriptionUz(),
-                    e.getTitleRu(), e.getDescriptionRu(), e.getLocationRu());
+                    e.getTitleRu(), e.getDescriptionRu(), e.getLocationRu(),
+                    e.getTitleEn(), e.getDescriptionEn(), e.getLocationEn());
         }
     }
 

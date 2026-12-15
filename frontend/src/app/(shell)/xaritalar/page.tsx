@@ -48,6 +48,26 @@ const TXT = {
     draftText:
       "Точные границы средневековых государств в документах расходятся. Поэтому слои территорий и путей нарисованы приблизительно и ждут подтверждения методиста-историка. Города поставлены по настоящим координатам.",
   },
+  en: {
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "Whole map",
+    kind: { TERRITORY: "Territory", CITY: "City", ROUTE: "Route" },
+    overline: "Gate III",
+    title: "Maps of eras",
+    subtitle:
+      "Move the scale or press \"Auto\" — borders shift, cities light up, campaign routes are traced. Tap a layer to read its description.",
+    mapAria: (era: string) => `Map: ${era}`,
+    era: "Era",
+    schematic: "Schematic",
+    loadingLayers: "Loading the layers…",
+    pickLayer: "Tap a territory, city or route on the map — the description will appear here.",
+    layersOf: (era: string) => `Layers: ${era}`,
+    noLayers: "No layers have been added for this era yet.",
+    draftTitle: "Schematic borders.",
+    draftText:
+      "The exact borders of medieval states differ across documents. So the layers of territories and routes are drawn approximately and await a history methodologist's confirmation. Cities are placed at their real coordinates.",
+  },
   uz: {
     kind: { TERRITORY: "Hudud", CITY: "Shahar", ROUTE: "Yo'l" },
     overline: "Darvoza III",

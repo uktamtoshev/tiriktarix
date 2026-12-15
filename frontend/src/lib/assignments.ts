@@ -27,6 +27,15 @@ export const ASSIGNMENT_KIND_LABEL: Texts<Record<AssignmentKind, string>> = {
     QUESTIONS: "Список вопросов",
     GAME: "Игра",
   },
+  en: {
+    QUIZ_ERA: "Era quiz",
+    QUIZ_HERO: "Quiz about an ancestor",
+    FILM: "Film",
+    HERO_TALK: "Chat with an ancestor",
+    CARDS: "Flashcards",
+    QUESTIONS: "List of questions",
+    GAME: "Game",
+  },
 };
 
 /**
@@ -140,6 +149,12 @@ export const GAME_GOAL_TXT: Texts<{
     keepPlaying: "Продолжить игру",
     goalShort: (g) => `цель ${g} ${ruPlural(g, "очко", "очка", "очков")}`,
   },
+  en: {
+    points: (p, g) => `${p} / ${g} ${g === 1 ? "point" : "points"}`,
+    play: "Play",
+    keepPlaying: "Keep playing",
+    goalShort: (g) => `goal ${g} ${g === 1 ? "point" : "points"}`,
+  },
 };
 
 // ============================ Halol nazorat (B91) ============================
@@ -186,5 +201,13 @@ export const HONEST_TXT: Texts<{
     honestPill: "🔒 После срока",
     variantPill: "🎲 Варианты",
     resultOn: (date) => `🔒 Результат ${date}`,
+  },
+  en: {
+    sealedBadge: (date) => `🔒 Sent · result ${date}`,
+    reviewReady: "Answers are open",
+    seeAnswers: "See the answers →",
+    honestPill: "🔒 After the deadline",
+    variantPill: "🎲 Variants",
+    resultOn: (date) => `🔒 Result ${date}`,
   },
 };

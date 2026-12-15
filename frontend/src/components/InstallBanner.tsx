@@ -30,6 +30,12 @@ const TXT: Texts<{ text: string; install: string; later: string; aria: string }>
     later: "Позже",
     aria: "Предложение установить приложение",
   },
+  en: {
+    text: "Install on your phone — opens with one tap from the home screen",
+    install: "Install",
+    later: "Later",
+    aria: "Offer to install the app",
+  },
 };
 
 /** Test, o'yin, duel va boshqa faol sahifalar: banner tugmalarni yopib qo'ymasin. */

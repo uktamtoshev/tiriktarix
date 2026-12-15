@@ -62,6 +62,24 @@ const TXT: Texts<{
     sent: (a, s) => (s > 0 ? `Отправлено: ${a}. Пропущено (уже хвалили сегодня): ${s}` : `Отправлено: ${a}`),
     failed: "Не удалось отправить похвалу. Попробуйте ещё раз.",
   },
+  en: {
+    title: "Send praise",
+    to: "To:",
+    wholeClass: "The whole class",
+    wholeClassN: (n) => `The whole class (${n})`,
+    onlyThis: (name) => `Only ${name}`,
+    pick: "Pick a tile",
+    xp: (n) => `+${n} XP`,
+    noteLabel: "A few words (optional)",
+    notePlaceholder: "The child will read this in the letter",
+    send: "Send",
+    sending: "Sending…",
+    cancel: "Cancel",
+    close: "Close",
+    limit: "One sticker per day per pupil.",
+    sent: (a, s) => (s > 0 ? `Sent: ${a}. Skipped (already praised today): ${s}` : `Sent: ${a}`),
+    failed: "Could not send the praise. Please try again.",
+  },
 };
 
 export type AwardTarget = { profileId: number; name: string };
@@ -120,7 +138,7 @@ export default function AwardSheet({
   const who = single
     ? single.length === 1
       ? single[0].name
-      : `${single.length} ${lang === "ru" ? ruPlural(single.length, "ученик", "ученика", "учеников") : "o'quvchi"}`
+      : `${single.length} ${lang === "ru" ? ruPlural(single.length, "ученик", "ученика", "учеников") : lang === "en" ? "pupils" : "o'quvchi"}`
     : classSize !== undefined
       ? t.wholeClassN(classSize)
       : t.wholeClass;

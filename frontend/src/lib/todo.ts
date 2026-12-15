@@ -11,6 +11,7 @@ import type { Lang } from "@/lib/lang";
 export const WEEKDAY_LABELS: Record<Lang, readonly string[]> = {
   uz: ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"],
   ru: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 };
 
 export type WeekDay = { date: Date; label: string };

@@ -54,6 +54,22 @@ const TXT: Texts<{
     otherTopic: "Другая тема",
     date: "Дата",
   },
+  en: {
+    won: "Victory! The fortress stood",
+    held: "The fortress withstood the siege!",
+    lost: "The army reached the wall",
+    lostText: "Nobody lost — this time the army was stronger. A rematch?",
+    yorliq: (cls, topic) =>
+      cls ? `CERTIFICATE · Class ${cls} defended the fortress "${topic}"` : `CERTIFICATE · The class defended the fortress "${topic}"`,
+    hits: (h, n) => `Correct answers: ${h} of ${n}`,
+    praise: "Praise the class",
+    praised: "Praise sent",
+    noClassHint: "To send praise, pick a class before starting",
+    revansh: "Rematch",
+    again: "Play again",
+    otherTopic: "Another topic",
+    date: "Date",
+  },
 };
 
 /**
@@ -92,7 +108,7 @@ export default function QalaFinish({
   const victory = siegeVictory(siege);
   const hitsLine = t.hits(siege.hits, siegeUsedCount(siege));
   const title = siege.outcome === "held" ? t.held : victory ? t.won : t.lost;
-  const date = new Date().toLocaleDateString(lang === "ru" ? "ru-RU" : "uz-UZ");
+  const date = new Date().toLocaleDateString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-GB" : "uz-UZ");
 
   return (
     <div ref={rootRef} className="mx-auto max-w-3xl min-w-0 space-y-6 text-center">

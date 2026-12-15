@@ -56,6 +56,7 @@ export type Game = {
 export const DYNASTIES: Texts<string[]> = {
   uz: ["Temuriylar", "Somoniylar", "Xorazmshohlar", "Shayboniylar"],
   ru: ["Темуриды", "Саманиды", "Хорезмшахи", "Шейбаниды"],
+  en: ["Timurids", "Samanids", "Khwarazmshahs", "Shaybanids"],
 };
 
 export const POINTS_CORRECT = 10;

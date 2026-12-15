@@ -5,6 +5,7 @@ import { useT } from "@/lib/lang";
 
 const TXT = {
   ru: { open: "Подробнее", close: "Свернуть", loading: "Загружается…", failed: "Не удалось загрузить текст. Попробуйте ещё раз." },
+  en: { open: "More", close: "Collapse", loading: "Loading…", failed: "Could not load the text. Please try again." },
   uz: { open: "Batafsil", close: "Yopish", loading: "Yuklanmoqda…", failed: "Matnni yuklab bo'lmadi. Qaytadan urinib ko'r." },
   uk: { open: "Докладніше", close: "Згорнути", loading: "Завантажується…", failed: "Не вдалося завантажити текст. Спробуйте ще раз." },
 };

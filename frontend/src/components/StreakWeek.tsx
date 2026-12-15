@@ -27,6 +27,15 @@ const TXT = {
     today: "сегодня",
     weekAria: "Последние 7 дней",
   },
+  en: {
+    days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    shields: (n: number) => `Shield: ${n}/2`,
+    hint: "A shield keeps your streak if you miss a day. +1 shield for every 7 days of streak and for a quiz with no mistakes (maximum 2).",
+    active: "practised",
+    missed: "missed",
+    today: "today",
+    weekAria: "The last 7 days",
+  },
 };
 
 /** Bugungi hafta kuni, Toshkent vaqti bilan: 0 — dushanba … 6 — yakshanba. */

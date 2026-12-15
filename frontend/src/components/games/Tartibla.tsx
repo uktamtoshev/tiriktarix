@@ -15,6 +15,12 @@ const TXT = {
     down: (name: string) => `Ниже: ${name}`,
     right: (n: number) => `Верное место: ${n}`,
   },
+  en: {
+    hint: "Put the events in time order: the earliest on top.",
+    up: (name: string) => `Higher: ${name}`,
+    down: (name: string) => `Lower: ${name}`,
+    right: (n: number) => `Correct place: ${n}`,
+  },
   uz: {
     hint: "Voqealarni vaqt tartibida qo'y: tepada — eng avvalgisi.",
     up: (name: string) => `Yuqoriga: ${name}`,

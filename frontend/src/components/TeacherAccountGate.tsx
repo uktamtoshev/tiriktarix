@@ -30,6 +30,26 @@ const TXT = {
     welcome: "Теперь вы учитель! 🎓",
     login: "Логин",
   },
+  en: {
+    loading: "Loading…",
+    overline: "Profile",
+    title: "Teacher account",
+    subtitle: "There is no hero, mascot or ranking here: they are only for pupils.",
+    pending:
+      "Your application is under review. We do not email or call: check back later — once the methodologist confirms it, a link to the teacher panel will appear here.",
+    rejected:
+      "The application was rejected. If this is a mistake, apply again — or write to the methodologist and give your login.",
+    reapply: "Apply again",
+    reapplying: "Sending…",
+    reapplyFailed: "Could not send the application. Please try again a little later.",
+    contactLead: "Questions about the application:",
+    contactNone: "Questions about the application — ask your school's methodologist or the project administrator.",
+    approved: "The account is confirmed. Classes, assignments and reports are in the teacher panel.",
+    open: "Go to the teacher panel",
+    signOut: "Sign out",
+    welcome: "You are a teacher now! 🎓",
+    login: "Login",
+  },
   uz: {
     loading: "Yuklanmoqda…",
     overline: "Profil",

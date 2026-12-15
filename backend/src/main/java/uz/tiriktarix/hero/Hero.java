@@ -370,4 +370,77 @@ public class Hero {
     public void setCountry(String country) {
         this.country = country;
     }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String nameEn;
+
+    private String titleEn;
+
+    private String bioEn;
+
+    private String greetingEn;
+
+    private String portraitCaptionEn;
+
+    private String biographyEn;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String summaryEn;
+
+    public String getNameEn() {
+        return nameEn;
+    }
+
+    public void setNameEn(String nameEn) {
+        this.nameEn = nameEn;
+    }
+
+    public String getTitleEn() {
+        return titleEn;
+    }
+
+    public void setTitleEn(String titleEn) {
+        this.titleEn = titleEn;
+    }
+
+    public String getBioEn() {
+        return bioEn;
+    }
+
+    public void setBioEn(String bioEn) {
+        this.bioEn = bioEn;
+    }
+
+    public String getGreetingEn() {
+        return greetingEn;
+    }
+
+    public void setGreetingEn(String greetingEn) {
+        this.greetingEn = greetingEn;
+    }
+
+    public String getPortraitCaptionEn() {
+        return portraitCaptionEn;
+    }
+
+    public void setPortraitCaptionEn(String portraitCaptionEn) {
+        this.portraitCaptionEn = portraitCaptionEn;
+    }
+
+    public String getBiographyEn() {
+        return biographyEn;
+    }
+
+    public void setBiographyEn(String biographyEn) {
+        this.biographyEn = biographyEn;
+    }
+
+    public String getSummaryEn() {
+        return summaryEn;
+    }
+
+    public void setSummaryEn(String summaryEn) {
+        this.summaryEn = summaryEn;
+    }
 }

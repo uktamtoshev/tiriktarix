@@ -6,6 +6,7 @@ import Panel from "./Panel";
 const TXT: Texts<{ loading: string }> = {
   uz: { loading: "Yuklanmoqda…" },
   ru: { loading: "Загрузка…" },
+  en: { loading: "Loading…" },
 };
 
 /*

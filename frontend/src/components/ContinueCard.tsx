@@ -52,6 +52,19 @@ const TXT = {
       era: "Эпоха",
     } as Record<LastKind, string>,
   },
+  en: {
+    overline: "Continue",
+    title: "You can continue here:",
+    cta: "Continue →",
+    ctaAria: "Continue:",
+    kinds: {
+      hero: "Chat with an ancestor",
+      quiz: "Challenge",
+      library: "Library",
+      film: "Film",
+      era: "Era",
+    } as Record<LastKind, string>,
+  },
 };
 
 /** Tur belgisi — emoji, matn emas: ekran o'quvchisi uchun yashirin. */

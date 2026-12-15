@@ -44,6 +44,24 @@ const TXT = {
     },
     guide: "Памятка: первый урок за 45 минут →",
   },
+  en: {
+    title: "First lesson: 4 steps",
+    hide: "Hide",
+    hideLabel: "Hide the checklist",
+    progress: (n: number) => `${n} / 4`,
+    done: "Done",
+    steps: {
+      sinf: { title: "Create a class", hint: "Enter a name — the code is generated automatically", action: "Create class" },
+      oquvchi: {
+        title: "Add pupils or hand out the code/QR",
+        hint: "On the class page: create logins in bulk or tell the children the class code",
+        action: "Class page",
+      },
+      jang: { title: "Run a \"Class battle\"", hint: "On one screen, without phones for the children", action: "Class battle" },
+      hisobot: { title: "View the report", hint: "Who has stopped and the weakest topic", action: "Report" },
+    },
+    guide: "Cheat sheet: the first lesson in 45 minutes →",
+  },
 };
 
 const ACTION_CLASS =

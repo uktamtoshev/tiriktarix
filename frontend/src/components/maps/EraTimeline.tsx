@@ -45,6 +45,18 @@ const TXT: Texts<T> = {
     pauseAria: "Остановить автопрокрутку",
     hint: "Авто — каждые 3 секунды следующая эпоха",
   },
+  en: {
+    sliderAria: "Era scale",
+    valueText: (name, span) => `${name}, ${span}`,
+    prev: "Previous era",
+    next: "Next era",
+    play: "Auto",
+    pause: "Pause",
+    restart: "Restart",
+    playAria: "Flip through the eras automatically",
+    pauseAria: "Stop the auto-play",
+    hint: "Auto — the next era every 3 seconds",
+  },
   uk: {
     sliderAria: "Шкала епох",
     valueText: (name, span) => `${name}, ${span}`,

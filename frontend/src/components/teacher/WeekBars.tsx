@@ -14,6 +14,11 @@ const TXT = {
     weeksAgo: (n: number) => `${n} нед. назад`,
     line: (q: number, c: number) => `${q} ${ruPlural(q, "тест", "теста", "тестов")} · ${c} ${ruPlural(c, "беседа", "беседы", "бесед")} · `,
   },
+  en: {
+    weeks: ["This week", "Last week", "2 weeks ago", "3 weeks ago"],
+    weeksAgo: (n: number) => `${n} wk ago`,
+    line: (q: number, c: number) => `${q} ${q === 1 ? "quiz" : "quizzes"} · ${c} ${c === 1 ? "chat" : "chats"} · `,
+  },
 };
 
 /**

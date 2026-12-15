@@ -22,6 +22,11 @@ const TXT = {
     cta: "Повторить →",
     aria: "Тетрадь ошибок",
   },
+  en: {
+    text: (due: number) => `Fix your mistakes — waiting: ${due}`,
+    cta: "Review →",
+    aria: "Mistakes notebook",
+  },
 };
 
 export default function ReviewNudge() {

@@ -51,12 +51,19 @@ public class QuizService {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     public record QuestionDto(Long id, String questionUz, List<String> options,
-                              String questionRu, List<String> optionsRu) {
+                              String questionRu, List<String> optionsRu,
+                              String questionEn, List<String> optionsEn) {
+
+        /** Inglizcha matnsiz qisqa shakl (eski chaqiruvlar va testlar uchun). */
+        public QuestionDto(Long id, String questionUz, List<String> options,
+                           String questionRu, List<String> optionsRu) {
+            this(id, questionUz, options, questionRu, optionsRu, null, null);
+        }
 
         /** Ochiq: xatolar daftari ({@code ReviewService}) ham shu xaritalashdan foydalanadi. */
         public static QuestionDto from(QuizQuestion q) {
             return new QuestionDto(q.getId(), q.getQuestionUz(), q.getOptions(),
-                    q.getQuestionRu(), q.getOptionsRu());
+                    q.getQuestionRu(), q.getOptionsRu(), q.getQuestionEn(), q.getOptionsEn());
         }
     }
 
@@ -67,7 +74,8 @@ public class QuizService {
     public record StarterQuestionDto(Long id, String questionUz, List<String> options,
                                      String questionRu, List<String> optionsRu,
                                      String heroSlug, String heroNameUz, String heroNameRu,
-                                     String portraitUrl, String portraitEmoji, String eraCode) {
+                                     String portraitUrl, String portraitEmoji, String eraCode,
+                                     String questionEn, List<String> optionsEn, String heroNameEn) {
     }
 
     /**
@@ -146,13 +154,24 @@ public class QuizService {
                                boolean correct, String explanationUz,
                                String explanationRu, Long factCardId,
                                String factUz, String factRu, String heroSlug,
-                               String heroNameUz, String heroNameRu, boolean hintUsed) {
+                               String heroNameUz, String heroNameRu, boolean hintUsed,
+                               String explanationEn, String factEn, String heroNameEn) {
+
+        /** Inglizcha matnsiz shakl (eski chaqiruvlar va testlar uchun). */
+        public AnswerReview(Long questionId, int chosenIndex, int correctIndex,
+                            boolean correct, String explanationUz, String explanationRu,
+                            Long factCardId, String factUz, String factRu, String heroSlug,
+                            String heroNameUz, String heroNameRu, boolean hintUsed) {
+            this(questionId, chosenIndex, correctIndex, correct, explanationUz, explanationRu,
+                    factCardId, factUz, factRu, heroSlug, heroNameUz, heroNameRu, hintUsed,
+                    null, null, null);
+        }
 
         /** Kartochka, qahramon va maslahatsiz qisqa shakl (eski chaqiruvlar va testlar uchun). */
         public AnswerReview(Long questionId, int chosenIndex, int correctIndex,
                             boolean correct, String explanationUz, String explanationRu) {
             this(questionId, chosenIndex, correctIndex, correct, explanationUz, explanationRu,
-                    null, null, null, null, null, null, false);
+                    null, null, null, null, null, null, false, null, null, null);
         }
     }
 
@@ -160,7 +179,11 @@ public class QuizService {
      * Savolga maslahat (B22): fakt kartochkasining birinchi mos jumlasi.
      * {@code hintRu} — ruscha matn yo'q bo'lsa null (mijoz o'zbekchasini ko'rsatadi).
      */
-    public record HintDto(Long questionId, String hintUz, String hintRu, Long factCardId) {
+    public record HintDto(Long questionId, String hintUz, String hintRu, Long factCardId, String hintEn) {
+
+        public HintDto(Long questionId, String hintUz, String hintRu, Long factCardId) {
+            this(questionId, hintUz, hintRu, factCardId, null);
+        }
     }
 
     /**
@@ -388,7 +411,8 @@ public class QuizService {
         return new StarterQuestionDto(q.getId(), q.getQuestionUz(), q.getOptions(), q.getQuestionRu(),
                 q.getOptionsRu(), hasHero ? hero.getSlug() : null, hasHero ? hero.getNameUz() : null,
                 hasHero ? hero.getNameRu() : null, hasHero ? hero.getPortraitUrl() : null,
-                hasHero ? hero.getPortraitEmoji() : null, eraCode);
+                hasHero ? hero.getPortraitEmoji() : null, eraCode,
+                q.getQuestionEn(), q.getOptionsEn(), hasHero ? hero.getNameEn() : null);
     }
 
     /**
@@ -746,7 +770,10 @@ public class QuizService {
                 hero == null ? null : hero.getSlug(),
                 hero == null ? null : hero.getNameUz(),
                 hero == null ? null : hero.getNameRu(),
-                hintUsed);
+                hintUsed,
+                question.getExplanationEn(),
+                card == null ? null : card.getFactEn(),
+                hero == null ? null : hero.getNameEn());
     }
 
     /** Savolning tasdiqlangan fakt kartochkasi; bog'lanmagan yoki tasdiqlanmagan bo'lsa null. */
@@ -779,7 +806,10 @@ public class QuizService {
         String hintRu = card.getFactRu() == null || card.getFactRu().isBlank() ? null
                 : safeHint(card.getFactRu(), optionAt(question.getOptionsRu(), question.getCorrectIndex()),
                         card.getTopicRu() != null ? card.getTopicRu() : card.getTopicUz());
-        return new HintDto(question.getId(), hintUz, hintRu, card.getId());
+        String hintEn = card.getFactEn() == null || card.getFactEn().isBlank() ? null
+                : safeHint(card.getFactEn(), optionAt(question.getOptionsEn(), question.getCorrectIndex()),
+                        card.getTopicEn() != null ? card.getTopicEn() : card.getTopicUz());
+        return new HintDto(question.getId(), hintUz, hintRu, card.getId(), hintEn);
     }
 
     private static String optionAt(List<String> options, int index) {

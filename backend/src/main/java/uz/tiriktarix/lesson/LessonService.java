@@ -223,7 +223,8 @@ public class LessonService {
         boolean hasDetail = c.getDetailUz() != null && !c.getDetailUz().isBlank();
         return new FactCardDto(c.getId(), c.getHeroId(), c.getEraId(), c.getTopicUz(),
                 c.getQuestionUz(), c.getFactUz(), null, hasDetail, c.getSource(),
-                c.getTopicRu(), c.getQuestionRu(), c.getFactRu(), null);
+                c.getTopicRu(), c.getQuestionRu(), c.getFactRu(), null,
+                c.getTopicEn(), c.getQuestionEn(), c.getFactEn(), null);
     }
 
     // ============================ Bazadan o'qish ============================

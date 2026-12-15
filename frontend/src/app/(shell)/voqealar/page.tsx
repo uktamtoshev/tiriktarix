@@ -36,6 +36,21 @@ const TXT = {
     found: (n: number) => `Найдено: ${n}`,
     emptyQuery: (q: string) => `По запросу «${q}» событий не найдено.`,
   },
+  en: {
+    expand: "Read more",
+    more: (n: number) => `${n} more`,
+    overline: "Gate II",
+    title: "Timeline",
+    subtitle:
+      "From the Selungur cave to independence — important events in chronological order. Pick an era to see only its time.",
+    all: "All",
+    empty: "No events found for this era.",
+    searchPlaceholder: "Name, place or year…",
+    searchAria: "Search events",
+    clear: "Clear",
+    found: (n: number) => `Found: ${n}`,
+    emptyQuery: (q: string) => `No events found for "${q}".`,
+  },
   uz: {
     overline: "Darvoza II",
     title: "Vaqt lentasi",

@@ -32,7 +32,7 @@ public class AvatarService {
                            String requirementUz, boolean unlocked,
                            int progress, int target,
                            String nameRu, String descriptionRu,
-                           String rarity) {
+                           String rarity, String nameEn, String descriptionEn) {
     }
 
     public record AvatarState(String gender, String archetype, Map<String, String> equipped,
@@ -41,7 +41,11 @@ public class AvatarService {
 
     /** Sinov natijasida yangi ochilgan jihoz. */
     /** `nameRu` — ruscha nom (V334), interfeys rus tilida bo'lsa ko'rsatiladi. */
-    public record UnlockedItem(String code, String nameUz, String nameRu, String slot) {
+    public record UnlockedItem(String code, String nameUz, String nameRu, String slot, String nameEn) {
+
+        public UnlockedItem(String code, String nameUz, String nameRu, String slot) {
+            this(code, nameUz, nameRu, slot, null);
+        }
     }
 
     private final AvatarItemRepository itemRepository;
@@ -83,7 +87,7 @@ public class AvatarService {
                     item.getUnlockRef(), AvatarUnlockService.requirementUz(item, labels),
                     unlocked, Math.min(p[0], p[1]), p[1],
                     item.getNameRu(), item.getDescriptionRu(),
-                    item.getRarity()));
+                    item.getRarity(), item.getNameEn(), item.getDescriptionEn()));
         }
         return new AvatarState(profile.getAvatarGender(), archetypeOf(profile), equipped, views,
                 profile.getMascot());
@@ -328,7 +332,7 @@ public class AvatarService {
         for (AvatarItem item : itemRepository.findAllByOrderByOrdinalAsc()) {
             if (!AvatarUnlockService.isUnlocked(item, before)
                     && AvatarUnlockService.isUnlocked(item, after)) {
-                result.add(new UnlockedItem(item.getCode(), item.getNameUz(), item.getNameRu(), item.getSlot()));
+                result.add(new UnlockedItem(item.getCode(), item.getNameUz(), item.getNameRu(), item.getSlot(), item.getNameEn()));
             }
         }
         return result;

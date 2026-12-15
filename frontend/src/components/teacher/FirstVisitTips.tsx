@@ -23,6 +23,15 @@ const TXT = {
     ],
     ok: "Понятно",
   },
+  en: {
+    title: "Class page: 3 tips",
+    tips: [
+      ["🔑", "Code, link and QR — top right"],
+      ["📅", "Switch the ranking period (week/month)"],
+      ["👆", "Tap a child's name for their detail page"],
+    ],
+    ok: "Got it",
+  },
 };
 
 /**

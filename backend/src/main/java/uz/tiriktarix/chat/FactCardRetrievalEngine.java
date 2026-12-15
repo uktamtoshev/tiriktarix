@@ -69,6 +69,15 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
 
     @Override
     public DialogueAnswer answer(Hero hero, String question) {
+        return answer(hero, question, false);
+    }
+
+    /**
+     * {@code english} — savol inglizcha deb qaraladi: kartochkaning inglizcha mavzusi va savolidan
+     * olingan o'zaklar ham solishtiriladi (faqat shunda — o'zbekcha savolga aralashmasin).
+     */
+    @Override
+    public DialogueAnswer answer(Hero hero, String question, boolean english) {
         String normalized = TextNormalizer.normalize(question);
 
         // 4-qoida: vafotdan keyingi yillar haqida qahramon hech narsa bilmaydi.
@@ -93,12 +102,14 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
                         java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .toList();
         List<Set<String>> russianStems = russianStems(cards, hero);
+        List<Set<String>> englishStems = english ? englishStems(cards, hero) : null;
         FactCard best = null;
         int bestScore = 0;
         for (int i = 0; i < cards.size(); i++) {
             FactCard card = cards.get(i);
             int score = matchScore(normalized, card.getKeywords())
-                    + matchStems(normalized, russianStems.get(i));
+                    + matchStems(normalized, russianStems.get(i))
+                    + (english ? matchStems(normalized, englishStems.get(i)) : 0);
             if (score > bestScore) {
                 bestScore = score;
                 best = card;
@@ -108,7 +119,7 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
             return new DialogueAnswer(best.getFactUz(), ChatMessage.RefusalType.NONE, best);
         }
 
-        return isOnTopic(normalized, hero)
+        return isOnTopic(normalized, hero) || (english && isOnTopicEn(normalized, hero))
                 ? new DialogueAnswer(properties.chat().refusalNoFact(), ChatMessage.RefusalType.NO_FACT, null)
                 : new DialogueAnswer(properties.chat().refusalOffTopic(), ChatMessage.RefusalType.OFF_TOPIC, null);
     }
@@ -165,6 +176,63 @@ public class FactCardRetrievalEngine implements HeroDialogueEngine {
             stems.removeIf(stem -> frequency.get(stem) >= common);
         }
         return perCard;
+    }
+
+    /** Inglizcha savol shakli so'zlari — mavzuni ajratmaydi. */
+    private static final Set<String> EN_STOP = Set.of(
+            "when", "where", "what", "which", "whom", "whose", "why", "how", "tell", "about",
+            "your", "yours", "were", "have", "from", "with", "that", "this", "does",
+            "year", "years", "into", "they", "them", "their", "there", "also", "only", "very");
+
+    private static final Pattern LATIN_WORD = Pattern.compile("[a-z]{4,}");
+
+    private static final Pattern GENERIC_ON_TOPIC_EN = Pattern.compile(
+            "\\b(you|your|yours|who|when|where|what|born|died|life|lived|history|century|era|tell)\\b");
+
+    /** Inglizcha o'zak: ko'plik/qo'shimchasiz boshlanish («campaigns» → «campa», «built» → «buil»). */
+    static String stemEn(String word) {
+        return word.length() <= 5 ? word : word.substring(0, 5);
+    }
+
+    static Set<String> stemsOfEn(String normalized) {
+        Set<String> stems = new HashSet<>();
+        Matcher m = LATIN_WORD.matcher(normalized);
+        while (m.find()) {
+            String word = m.group();
+            if (!EN_STOP.contains(word)) {
+                stems.add(stemEn(word));
+            }
+        }
+        return stems;
+    }
+
+    /** Ruscha o'zaklar kabi: ajdod nomi va ko'p kartochkada takrorlanuvchi o'zaklar tashlanadi. */
+    private static List<Set<String>> englishStems(List<FactCard> cards, Hero hero) {
+        Set<String> nameStems = stemsOfEn(TextNormalizer.normalize(
+                nullToEmpty(hero.getNameUz()) + " " + nullToEmpty(hero.getTitleUz())));
+        List<Set<String>> perCard = new ArrayList<>(cards.size());
+        Map<String, Integer> frequency = new HashMap<>();
+        for (FactCard card : cards) {
+            Set<String> stems = stemsOfEn(TextNormalizer.normalize(
+                    nullToEmpty(card.getTopicEn()) + " " + nullToEmpty(card.getQuestionEn())));
+            stems.removeIf(stem -> nameStems.stream()
+                    .anyMatch(name -> stem.startsWith(name) || name.startsWith(stem)));
+            perCard.add(stems);
+            for (String stem : stems) {
+                frequency.merge(stem, 1, Integer::sum);
+            }
+        }
+        int common = Math.max(3, (int) Math.ceil(cards.size() * 0.4));
+        for (Set<String> stems : perCard) {
+            stems.removeIf(stem -> frequency.get(stem) >= common);
+        }
+        return perCard;
+    }
+
+    private static boolean isOnTopicEn(String normalizedQuestion, Hero hero) {
+        return GENERIC_ON_TOPIC_EN.matcher(normalizedQuestion).find()
+                || stemsOfEn(TextNormalizer.normalize(nullToEmpty(hero.getNameUz()))).stream()
+                        .anyMatch(normalizedQuestion::contains);
     }
 
     /** Normallashtirilgan matndagi kirill so'zlarining o'zaklari (to'xtash so'zlarisiz). */

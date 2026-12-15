@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FactCard } from "@/lib/api";
 import { Lang, pick, useT } from "@/lib/lang";
+import { byLang } from "@/lib/pickText";
 
 /**
  * Fakt kartochkasidan «batafsil» ga o'tish havolasi.
@@ -22,6 +23,11 @@ const TXT = {
     detail: "Подробнее",
     era: "Смотреть эпоху",
     aria: (subject: string) => `Подробнее о «${subject}»`,
+  },
+  en: {
+    detail: "More",
+    era: "View the era",
+    aria: (subject: string) => `More about "${subject}"`,
   },
   uz: {
     detail: "Batafsil",
@@ -46,8 +52,8 @@ const TXT = {
  */
 export function factTarget(
   card: FactCard,
-  heroSlugById: Map<number, { slug: string; nameUz: string; nameRu?: string | null }>,
-  eraCodeById: Map<number, { code: string; nameUz: string; nameRu?: string | null }>,
+  heroSlugById: Map<number, { slug: string; nameUz: string; nameRu?: string | null; nameEn?: string | null }>,
+  eraCodeById: Map<number, { code: string; nameUz: string; nameRu?: string | null; nameEn?: string | null }>,
   lang: Lang,
 ): Target | null {
   const t = pick(TXT, lang);
@@ -57,7 +63,7 @@ export function factTarget(
       return {
         href: `/qahramonlar/${hero.slug}/tarjimai-hol`,
         label: t.detail,
-        ariaSubject: (lang === "ru" && hero.nameRu) || hero.nameUz,
+        ariaSubject: byLang(lang, hero.nameUz, hero.nameRu, hero.nameEn),
       };
     }
   }
@@ -67,7 +73,7 @@ export function factTarget(
       return {
         href: `/davrlar/${era.code}`,
         label: t.era,
-        ariaSubject: (lang === "ru" && era.nameRu) || era.nameUz,
+        ariaSubject: byLang(lang, era.nameUz, era.nameRu, era.nameEn),
       };
     }
   }

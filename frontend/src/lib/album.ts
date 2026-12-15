@@ -59,6 +59,7 @@ export const TIER_ORDER: FameTier[] = ["S", "A", "B", "C"];
 export const RARITY_TXT: Texts<Record<FameTier, string>> = {
   uz: { S: "Afsonaviy", A: "Noyob", B: "Kamyob", C: "Oddiy" },
   ru: { S: "Легендарная", A: "Очень редкая", B: "Редкая", C: "Обычная" },
+  en: { S: "Legendary", A: "Very rare", B: "Rare", C: "Common" },
   uk: { S: "Легендарна", A: "Дуже рідкісна", B: "Рідкісна", C: "Звичайна" },
 };
 

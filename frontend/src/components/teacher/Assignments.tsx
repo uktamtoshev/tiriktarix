@@ -256,6 +256,120 @@ const TXT = {
     gameTitle: (game: string, era: string) => `Игра · ${game} · ${era}`,
     allErasLower: "все эпохи",
   },
+  en: {
+    title: "Assignments",
+    newOne: "New assignment",
+    loading: "Loading…",
+    empty: "No assignments yet. With the \"New assignment\" button give the class a task with a deadline — the site counts the completion itself.",
+    created: "The assignment is given",
+    due: (date: string) => `Due: ${date}`,
+    daysLeft: (n: number) =>
+      n > 0
+        ? `${n} ${n === 1 ? "day" : "days"} left`
+        : n === 0 ? "Today is the last day" : `Overdue (${-n} ${-n === 1 ? "day" : "days"})`,
+    progress: (done: number, total: number) => `${done}/${total} completed`,
+    partial: (n: number) => `${n} more ${n === 1 ? "pupil" : "pupils"} got a result below the threshold`,
+    closedPill: "Closed",
+    toClass: "Whole class",
+    toSome: (n: number) => `${n} ${n === 1 ? "pupil" : "pupils"}`,
+    open: "Open",
+    steps: ["What?", "Who?", "Deadline"],
+    stepOf: (n: number) => `Step ${n} of 3`,
+    back: "Back",
+    next: "Next",
+    give: "Assign",
+    cancel: "Cancel",
+    kindHint: "Assignment type",
+    topic: "Topic",
+    topicPlaceholder: "Pick a topic…",
+    topicLoading: "Loading the topics…",
+    topicFailed: "Could not load the topics. Check your internet and refresh the page.",
+    groupEras: "Eras",
+    groupHeroes: "Ancestors",
+    whoHint: "Who does it?",
+    whole: "Whole class",
+    chosen: "Choose",
+    pickPupils: "Select the pupils",
+    noPupils: "The class has no pupils yet.",
+    selectedN: (n: number) => `Selected: ${n}`,
+    dueDate: "Deadline (until the end of that day)",
+    minScore: "Minimum result, %",
+    minScoreHint: "If left empty — completing it is enough",
+    attempts: "Number of attempts (optional)",
+    titleLabel: "Title",
+    bonusNote: "Whoever completes it on time gets bonus XP, whoever is late — half.",
+    pastDate: "The deadline cannot be earlier than today.",
+    saveFailed: "Could not assign: ",
+    rejected:
+      "The assignment was not accepted: there is already an open assignment on this topic (extend or close it), there are too many open assignments, or the data is wrong.",
+    badScore: "The minimum result is from 1 to 100.",
+    badTries: "The number of attempts is from 1 to 20.",
+    backToList: "← Assignments",
+    gridHead: ["Pupil", "Status", "Attempts", "Date"],
+    questionsGrid: "By question",
+    doneOk: (pct: number | null) => (pct === null ? "Done ✓" : `Done ✓ ${pct}%`),
+    doneLow: (pct: number | null) => (pct === null ? "Done" : `Done ${pct}%`),
+    notStarted: "Not started",
+    late: "Late",
+    notDoneTitle: "Not completed",
+    notDoneHint: "Ready text for the Telegram group:",
+    everyoneDone: "Everyone completed it. No reminder needed.",
+    copy: "Copy",
+    copied: "Text copied",
+    copySelect: "The text is selected — press Ctrl+C (on a phone: \"Copy\")",
+    extendTitle: "Extend the deadline",
+    plus3: "+3 days",
+    plus7: "+7 days",
+    saveDate: "Save",
+    extended: "The deadline is extended",
+    csv: "Download CSV",
+    closeIt: "Close the assignment",
+    confirmClose: "Close the assignment? Pupils will no longer see it.",
+    closedDone: "The assignment is closed",
+    actionFailed: "Could not do it: ",
+    attemptsN: (n: number) => `${n} ${n === 1 ? "attempt" : "attempts"}`,
+    gamePick: "Game",
+    gameEra: "Era",
+    eraPlaceholder: "Pick an era…",
+    allEras: "All eras",
+    allOnlyNote: "Across all eras — no need to pick an era",
+    notAvailable: "There is too little data for this era — pick another game or era",
+    goal: "Goal: sum of points",
+    goalPreset: (r: number, p: number) => `≈${r} ${r === 1 ? "round" : "rounds"} · ${p}`,
+    goalPresetsLabel: "Ready goals",
+    goalHint:
+      "Every correct answer is 1 point. The pupil plays as much as they like, points add up — even a weaker pupil will complete it by simply playing more.",
+    goalHintQachon:
+      "In \"Qachon?\" every 100 game points are 1 assignment point. The pupil plays as much as they like, points add up — even a weaker pupil will complete it by simply playing more.",
+    badGoal: "The goal is from 1 to 200 points.",
+    gridHeadGame: ["Pupil", "Points", "Rounds", "Date"],
+    roundsN: (n: number) => `${n} ${n === 1 ? "round" : "rounds"}`,
+    gameStarted: (n: number) => `${n} more ${n === 1 ? "pupil has" : "pupils have"} started playing`,
+    honestTitle: "Honest test",
+    revealLabel: "Answers open",
+    revealNow: "Immediately",
+    revealAfter: "After the deadline",
+    variantLabel: "A separate variant for everyone",
+    no: "No",
+    yes: "Yes",
+    oneAttempt: "The test has one attempt: after sending, the answer does not change",
+    poolOk: (n: number, p: number) =>
+      `Each pupil gets ${n} ${n === 1 ? "question" : "questions"} out of ${p} on the topic`,
+    poolSmall: (p: number) =>
+      `This topic has few questions (${p}) — the variants will almost coincide. Pick another topic or give it without variants.`,
+    poolLoading: "Checking the number of questions…",
+    honestLine: (reveal: boolean, variant: boolean, n: number, p: number | null) =>
+      [
+        reveal ? "Answers will open after the deadline" : null,
+        variant
+          ? `${reveal ? "each" : "Each"} gets ${n} ${n === 1 ? "question" : "questions"}${p !== null ? ` (of ${p})` : ""}`
+          : null,
+      ].filter(Boolean).join(" · "),
+    gameLine: (g: number, label: string) => `Goal: ${g} ${g === 1 ? "point" : "points"} · game: ${label}`,
+    previewGame: "Preview the game →",
+    gameTitle: (game: string, era: string) => `Game · ${game} · ${era}`,
+    allErasLower: "all eras",
+  },
 };
 
 /** Mavzular katalogi — jadval ochilganda bir marta yuklanadi. */
@@ -265,7 +379,7 @@ type Catalog = { eras: Era[]; heroes: Hero[]; films: Film[] };
 type TopicOption = { scope: string; label: string };
 
 /** Tanlangan tur uchun mavzular: davr, ajdod, film (faqat ko'rish mumkinlari) yoki davr+ajdod. */
-function topicGroups(kind: AssignmentKind, cat: Catalog, lang: "uz" | "ru", t: { groupEras: string; groupHeroes: string }) {
+function topicGroups(kind: AssignmentKind, cat: Catalog, lang: Lang, t: { groupEras: string; groupHeroes: string }) {
   const eras: TopicOption[] = cat.eras.map((e) => ({ scope: `era:${e.code}`, label: inLang(e.nameRu, e.nameUz, lang) }));
   const heroes: TopicOption[] = cat.heroes.map((h) => ({ scope: `hero:${h.slug}`, label: inLang(h.nameRu ?? null, h.nameUz, lang) }));
   const films: TopicOption[] = cat.films

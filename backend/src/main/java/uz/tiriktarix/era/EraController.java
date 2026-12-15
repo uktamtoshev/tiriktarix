@@ -15,14 +15,16 @@ public class EraController {
                          Integer yearFrom, Integer yearTo, String descriptionUz,
                          String biographyUz, String biographySources,
                          boolean biographyVerified,
-                         String nameRu, String descriptionRu) {
+                         String nameRu, String descriptionRu,
+                         String nameEn, String descriptionEn, String biographyEn) {
 
         static EraDto from(Era e) {
             return new EraDto(e.getId(), e.getCode(), e.getNameUz(), e.getOrdinal(),
                     e.getYearFrom(), e.getYearTo(), e.getDescriptionUz(),
                     e.getBiographyUz(), e.getBiographySources(),
                     e.isBiographyVerified(),
-                    e.getNameRu(), e.getDescriptionRu());
+                    e.getNameRu(), e.getDescriptionRu(),
+                    e.getNameEn(), e.getDescriptionEn(), e.getBiographyEn());
         }
     }
 

@@ -38,7 +38,9 @@ public class LibraryController {
                               String questionUz, String factUz, String detailUz,
                               boolean hasDetail, String source,
                               String topicRu, String questionRu, String factRu,
-                              String detailRu) {
+                              String detailRu,
+                              String topicEn, String questionEn, String factEn,
+                              String detailEn) {
 
         static FactCardDto from(FactCard c, boolean includeDetail) {
             boolean hasDetail = c.getDetailUz() != null && !c.getDetailUz().isBlank();
@@ -47,7 +49,9 @@ public class LibraryController {
                     includeDetail ? c.getDetailUz() : null,
                     hasDetail, c.getSource(),
                     c.getTopicRu(), c.getQuestionRu(), c.getFactRu(),
-                    includeDetail ? c.getDetailRu() : null);
+                    includeDetail ? c.getDetailRu() : null,
+                    c.getTopicEn(), c.getQuestionEn(), c.getFactEn(),
+                    includeDetail ? c.getDetailEn() : null);
         }
     }
 

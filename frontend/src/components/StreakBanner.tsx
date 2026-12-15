@@ -26,6 +26,11 @@ const TXT = {
     cta: "К тестам →",
     close: "Закрыть",
   },
+  en: {
+    text: (n: number) => `Your streak is at risk (${n} d.) — solve 1 quiz`,
+    cta: "To the quizzes →",
+    close: "Close",
+  },
 };
 
 export const STREAK_BANNER_KEY = "tirik-seriya-banner";

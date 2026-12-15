@@ -8,6 +8,7 @@ const YT_NOCOOKIE_ORIGIN = "https://www.youtube-nocookie.com";
 
 const TXT = {
   ru: { close: "Закрыть", author: "Автор", openOnYoutube: "Открыть на YouTube" },
+  en: { close: "Close", author: "Author", openOnYoutube: "Open on YouTube" },
   uz: { close: "Yopish", author: "Muallif", openOnYoutube: "YouTube'da ochish" },
   uk: { close: "Закрити", author: "Автор", openOnYoutube: "Відкрити на YouTube" },
 };

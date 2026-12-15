@@ -52,6 +52,21 @@ const TXT = {
     } as Record<string, string>,
     xp: (n: number) => `до +${n} XP`,
   },
+  en: {
+    title: "Next step",
+    subtitle: "Not a catalogue, but a step just for you",
+    resultTitle: "Next steps for you",
+    go: "Start →",
+    kind: {
+      ASSIGNMENT: "Teacher's assignment",
+      WEAK_TOPIC: "Review the topic",
+      MASTER: "Toward master",
+      NEXT_ERA: "Next era",
+      HERO_TALK: "Chat with an ancestor",
+      FILM: "Film",
+    } as Record<string, string>,
+    xp: (n: number) => `up to +${n} XP`,
+  },
 };
 
 /** Tur belgisi — bezak (ekran o'quvchisi uchun yashirin). Noma'lum tur uchun umumiy belgi. */

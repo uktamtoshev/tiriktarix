@@ -49,6 +49,26 @@ const TXT = {
       `Оценка: ≥${th.five} → 5, ${th.four}–${th.five - 1} → 4, ${th.three}–${th.four - 1} → 3, <${th.three} → 2, не делал — пусто`,
     gradeLabel: (g: Grade | null) => (g === null ? "Нет оценки" : `Оценка ${g}`),
   },
+  en: {
+    title: "For the register",
+    head: ["Name", "Score", "Grade"],
+    copy: "Copy the table",
+    copied: "Copied — paste into Kundalik or Excel",
+    csv: "CSV",
+    print: "Print",
+    transferred: "Checked — transferred to the register",
+    transferredPill: "Transferred ✔",
+    thresholds: "Grade thresholds",
+    reset: "Default",
+    saved: "saved",
+    notDone: "did not take it",
+    invalid: "Thresholds must descend",
+    empty: "No pupils.",
+    localNote: "The thresholds and the \"checked\" mark are stored in this browser.",
+    legend: (th: Thresholds) =>
+      `Grade: ≥${th.five} → 5, ${th.four}–${th.five - 1} → 4, ${th.three}–${th.four - 1} → 3, <${th.three} → 2, did not take it — empty`,
+    gradeLabel: (g: Grade | null) => (g === null ? "No grade" : `Grade ${g}`),
+  },
 };
 
 const TOUCH = "min-h-[44px]";
@@ -183,7 +203,7 @@ export default function GradeTable({
         return `<tr><td>${escapeHtml(r.name)}</td><td>${ball}</td><td>${r.grade ?? ""}</td></tr>`;
       })
       .join("");
-    const date = new Date().toLocaleDateString(lang === "ru" ? "ru-RU" : "uz-UZ");
+    const date = new Date().toLocaleDateString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-GB" : "uz-UZ");
     w.document.write(
       `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
         `<style>body{font:14px/1.4 Arial,sans-serif;color:#000;background:#fff;margin:24px}h1{font-size:18px;margin:0 0 4px}` +

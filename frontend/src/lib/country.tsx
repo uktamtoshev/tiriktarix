@@ -28,8 +28,8 @@ export const COUNTRIES: Country[] = ["UZ"];
 export const COUNTRY_FLAG: Record<Country, string> = { UZ: "🇺🇿" };
 
 /** Tarixning nomi. */
-export const COUNTRY_NAME: Record<Country, { uz: string; ru: string; uk: string }> = {
-  UZ: { uz: "O‘zbekiston tarixi", ru: "История Узбекистана", uk: "Історія Узбекистану" },
+export const COUNTRY_NAME: Record<Country, { uz: string; ru: string; uk: string; en: string }> = {
+  UZ: { uz: "O‘zbekiston tarixi", ru: "История Узбекистана", uk: "Історія Узбекистану", en: "History of Uzbekistan" },
 };
 
 const STORAGE_KEY = "tirik-mamlakat";
@@ -117,7 +117,7 @@ export function countryQuery(country: Country, separator: "?" | "&" = "?"): stri
  * mazmunni esa metodist-tarixchi kiritadi. Bola bo'sh sahifani ko'rib
  * «buzilibdi» deb o'ylamasligi kerak — nima bo'layotgani ochiq yoziladi.
  */
-export const COUNTRY_EMPTY: Record<"ru" | "uz" | "uk", { title: string; hint: string }> = {
+export const COUNTRY_EMPTY: Record<"ru" | "uz" | "uk" | "en", { title: string; hint: string }> = {
   ru: {
     title: "Эта история ещё готовится",
     hint: "Материал собирает и проверяет методист-историк. Пока можно вернуться к истории Узбекистана — флаг переключается в профиле.",
@@ -129,5 +129,9 @@ export const COUNTRY_EMPTY: Record<"ru" | "uz" | "uk", { title: string; hint: st
   uk: {
     title: "Ця історія ще готується",
     hint: "Матеріал збирає та перевіряє методист-історик. Поки що можна повернутися до історії Узбекистану — прапор перемикається у профілі.",
+  },
+  en: {
+    title: "This history is still being prepared",
+    hint: "A history methodologist is collecting and checking the material. For now you can go back to the history of Uzbekistan — the flag switches in your profile.",
   },
 };

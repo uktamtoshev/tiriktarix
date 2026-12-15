@@ -24,6 +24,13 @@ const TXT = {
     open: "Открыть альбом",
     progress: "Собранные карточки",
   },
+  en: {
+    title: "Album of ancestors",
+    collected: "cards collected",
+    fresh: (n: number) => `+${n} new ${n === 1 ? "card" : "cards"}`,
+    open: "Open the album",
+    progress: "Collected cards",
+  },
   uk: {
     title: "Альбом предків",
     collected: "карток зібрано",

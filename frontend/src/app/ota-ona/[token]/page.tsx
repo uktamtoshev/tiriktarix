@@ -45,6 +45,13 @@ const TXT: Texts<{
     tooMany: "Слишком много попыток. Откройте чуть позже.",
     preview: "Предпросмотр: так видят родители",
   },
+  en: {
+    loading: "Loading…",
+    deadLink: "The link does not work",
+    deadHint: "The link was turned off or replaced. Ask your child for a new one.",
+    tooMany: "Too many attempts. Open it a little later.",
+    preview: "Preview: this is how parents see it",
+  },
   uk: {
     loading: "Завантаження…",
     deadLink: "Посилання не працює",

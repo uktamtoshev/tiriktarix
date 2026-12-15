@@ -24,6 +24,14 @@ const RU_FIELDS = {
     bio: "Биография (ru)",
     summary: "Краткая справка (ru, JSON)",
   },
+  en: {
+    name: "Name (ru)",
+    title: "Title (ru)",
+    shortBio: "Short biography (ru)",
+    caption: "Image caption (ru)",
+    bio: "Biography (ru)",
+    summary: "Short summary (ru, JSON)",
+  },
 };
 
 /** Ajdodlar — qahramonlar katalogi va ularning tarjimai hollari. */

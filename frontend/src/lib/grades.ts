@@ -146,6 +146,7 @@ export function topicScores(topic: object): Map<number, PupilScore> | null {
 const HEAD: Record<Lang, string[]> = {
   uz: ["Ism", "Ball", "Baho"],
   ru: ["Имя", "Балл", "Оценка"],
+  en: ["Name", "Score", "Grade"],
 };
 
 /** «Ball» ustuni: 8/10, aks holda 80%, aks holda bo'sh. */

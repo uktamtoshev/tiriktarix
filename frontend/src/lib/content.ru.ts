@@ -25,25 +25,32 @@ import { Lang } from "@/lib/lang";
  * ukrainalik bola uchun ruscha matn o'zbek lotinidan ancha tushunarli.
  * Interfeys esa ukraincha qoladi — u alohida tarjima qilingan.
  */
-function pick<T extends string | null>(ru: string | null | undefined, uz: T, lang: Lang): T | string {
-  if (lang === "uz") return uz;
+function pick<T extends string | null>(
+  ru: string | null | undefined,
+  uz: T,
+  lang: Lang,
+  en?: string | null,
+): T | string {
+  // `en`: inglizcha ustun (V357+/V404). Bo'sh bo'lsa — o'zbekcha asl (ruscha emas).
+  if (lang === "en") return en != null && en.trim() !== "" ? en : uz;
+  if (lang !== "ru") return uz;
   return ru != null && ru.trim() !== "" ? ru : uz;
 }
 
 /** Davr nomi. */
 export function eraName(
-  era: { nameUz: string; nameRu?: string | null },
+  era: { nameUz: string; nameRu?: string | null; nameEn?: string | null },
   lang: Lang,
 ): string {
-  return pick(era.nameRu, era.nameUz, lang);
+  return pick(era.nameRu, era.nameUz, lang, era.nameEn);
 }
 
 /** Davr tavsifi. */
 export function eraDescription(
-  era: { descriptionUz: string; descriptionRu?: string | null },
+  era: { descriptionUz: string; descriptionRu?: string | null; descriptionEn?: string | null },
   lang: Lang,
 ): string {
-  return pick(era.descriptionRu, era.descriptionUz, lang);
+  return pick(era.descriptionRu, era.descriptionUz, lang, era.descriptionEn);
 }
 
 /** Vaqt lentasi voqeasi. */
@@ -55,13 +62,16 @@ export function eventCard(
     titleRu?: string | null;
     descriptionRu?: string | null;
     locationRu?: string | null;
+    titleEn?: string | null;
+    descriptionEn?: string | null;
+    locationEn?: string | null;
   },
   lang: Lang,
 ): { title: string; description: string; location: string | null } {
   return {
-    title: pick(event.titleRu, event.titleUz, lang),
-    description: pick(event.descriptionRu, event.descriptionUz, lang),
-    location: event.locationUz === null ? null : pick(event.locationRu, event.locationUz, lang),
+    title: pick(event.titleRu, event.titleUz, lang, event.titleEn),
+    description: pick(event.descriptionRu, event.descriptionUz, lang, event.descriptionEn),
+    location: event.locationUz === null ? null : pick(event.locationRu, event.locationUz, lang, event.locationEn),
   };
 }
 
@@ -72,12 +82,14 @@ export function filmCard(
     synopsisUz: string | null;
     titleRu?: string | null;
     synopsisRu?: string | null;
+    titleEn?: string | null;
+    synopsisEn?: string | null;
   },
   lang: Lang,
 ): { title: string; synopsis: string | null } {
   return {
-    title: pick(film.titleRu, film.titleUz, lang),
-    synopsis: film.synopsisUz === null ? null : pick(film.synopsisRu, film.synopsisUz, lang),
+    title: pick(film.titleRu, film.titleUz, lang, film.titleEn),
+    synopsis: film.synopsisUz === null ? null : pick(film.synopsisRu, film.synopsisUz, lang, film.synopsisEn),
   };
 }
 
@@ -88,13 +100,15 @@ export function mapFeature(
     descriptionUz: string | null;
     nameRu?: string | null;
     descriptionRu?: string | null;
+    nameEn?: string | null;
+    descriptionEn?: string | null;
   },
   lang: Lang,
 ): { name: string; description: string | null } {
   return {
-    name: pick(feature.nameRu, feature.nameUz, lang),
+    name: pick(feature.nameRu, feature.nameUz, lang, feature.nameEn),
     description:
-      feature.descriptionUz === null ? null : pick(feature.descriptionRu, feature.descriptionUz, lang),
+      feature.descriptionUz === null ? null : pick(feature.descriptionRu, feature.descriptionUz, lang, feature.descriptionEn),
   };
 }
 
@@ -105,12 +119,14 @@ export function avatarItem(
     descriptionUz: string;
     nameRu?: string | null;
     descriptionRu?: string | null;
+    nameEn?: string | null;
+    descriptionEn?: string | null;
   },
   lang: Lang,
 ): { name: string; description: string } {
   return {
-    name: pick(item.nameRu, item.nameUz, lang),
-    description: pick(item.descriptionRu, item.descriptionUz, lang),
+    name: pick(item.nameRu, item.nameUz, lang, item.nameEn),
+    description: pick(item.descriptionRu, item.descriptionUz, lang, item.descriptionEn),
   };
 }
 
@@ -130,9 +146,23 @@ export function factCard(
     questionRu?: string | null;
     factRu?: string | null;
     detailRu?: string | null;
+    // Inglizcha matn (V357+): bo'sh bo'lsa o'zbekcha asl ko'rsatiladi (metodist ko'rmagan tarjima).
+    topicEn?: string | null;
+    questionEn?: string | null;
+    factEn?: string | null;
+    detailEn?: string | null;
   },
   lang: Lang,
 ): { topic: string; question: string | null; fact: string; detail: string | null } {
+  if (lang === "en") {
+    const en = (v: string | null | undefined, uz: string) => (v != null && v.trim() !== "" ? v : uz);
+    return {
+      topic: en(card.topicEn, card.topicUz),
+      question: card.questionUz === null ? null : en(card.questionEn, card.questionUz),
+      fact: en(card.factEn, card.factUz),
+      detail: card.detailUz === null ? null : en(card.detailEn, card.detailUz),
+    };
+  }
   return {
     topic: pick(card.topicRu, card.topicUz, lang),
     question: card.questionUz === null ? null : pick(card.questionRu, card.questionUz, lang),
@@ -155,22 +185,28 @@ export function quizQuestion(
     options: string[];
     questionRu?: string | null;
     optionsRu?: string[] | null;
+    questionEn?: string | null;
+    optionsEn?: string[] | null;
   },
   lang: Lang,
 ): { question: string; options: string[] } {
-  const ru = q.optionsRu;
-  const optionsOk = lang !== "uz" && ru != null && ru.length === q.options.length;
+  const tr = lang === "en" ? q.optionsEn : lang === "ru" ? q.optionsRu : null;
+  const optionsOk = (lang === "ru" || lang === "en") && tr != null && tr.length === q.options.length;
   return {
-    question: optionsOk ? pick(q.questionRu, q.questionUz, lang) : q.questionUz,
-    options: optionsOk ? ru : q.options,
+    question: optionsOk ? pick(q.questionRu, q.questionUz, lang, q.questionEn) : q.questionUz,
+    options: optionsOk ? tr : q.options,
   };
 }
 
 /** Javob tahlilidagi izoh (V108). */
 export function quizExplanation(
-  review: { explanationUz: string | null; explanationRu?: string | null },
+  review: {
+    explanationUz: string | null;
+    explanationRu?: string | null;
+    explanationEn?: string | null;
+  },
   lang: Lang,
 ): string | null {
   if (!review.explanationUz) return null;
-  return pick(review.explanationRu, review.explanationUz, lang);
+  return pick(review.explanationRu, review.explanationUz, lang, review.explanationEn);
 }

@@ -1,5 +1,7 @@
 package uz.tiriktarix.event;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -127,5 +129,37 @@ public class HistoricalEvent {
 
     public void setCountry(String country) {
         this.country = country;
+    }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String titleEn;
+
+    private String locationEn;
+
+    private String descriptionEn;
+
+    public String getTitleEn() {
+        return titleEn;
+    }
+
+    public void setTitleEn(String titleEn) {
+        this.titleEn = titleEn;
+    }
+
+    public String getLocationEn() {
+        return locationEn;
+    }
+
+    public void setLocationEn(String locationEn) {
+        this.locationEn = locationEn;
+    }
+
+    public String getDescriptionEn() {
+        return descriptionEn;
+    }
+
+    public void setDescriptionEn(String descriptionEn) {
+        this.descriptionEn = descriptionEn;
     }
 }

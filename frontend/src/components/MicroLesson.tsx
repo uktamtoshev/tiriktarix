@@ -19,6 +19,7 @@ import Button, { ButtonLink } from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
 import { Star } from "@/components/ui/Ornament";
 import { useHtmlFlag } from "@/lib/useHtmlFlag";
+import { byLang } from "@/lib/pickText";
 
 const TXT = {
   uz: {
@@ -86,6 +87,39 @@ const TXT = {
     progress: "Этапы урока",
     celebrate: (xp: number) => `Урок пройден! +${xp} XP`,
     happyMsg: "Хороший урок!",
+  },
+  en: {
+    lessonOf: (i: number, n: number) => `Micro-lesson ${i} / ${n}`,
+    minutes: "~3 minutes",
+    done: "All lessons completed — review",
+    cardOf: (i: number, n: number) => `Card ${i} / ${n}`,
+    questionOf: (i: number, n: number) => `Question ${i} / ${n}`,
+    source: "Source:",
+    nextCard: "Next card →",
+    toQuestions: "To the questions →",
+    next: "Next →",
+    finish: "Finish",
+    submitting: "Sending…",
+    correct: "Correct! ✔",
+    wrong: "Wrong…",
+    correctAnswer: "Correct answer:",
+    checkFailed: "Could not check the answer. Check your connection and tap again.",
+    submitFailed: "Could not send the result. Check your connection and tap again.",
+    loadFailed: "Could not load the next lesson. Try again.",
+    resultTitle: "Lesson result",
+    great: "Excellent! You learned the lesson well.",
+    good: "Good! One more lesson — one more step.",
+    tryAgain: "No worries — reread the cards and try again.",
+    practiceMode: "Practice mode — XP is awarded on the first attempt",
+    unlockedTitle: "New gear unlocked",
+    equipInArmoury: "Equip in the Armoury →",
+    nextLesson: "Next lesson →",
+    loading: "Loading…",
+    backEra: "Back to the era",
+    backHero: "Back to the ancestor",
+    progress: "Lesson steps",
+    celebrate: (xp: number) => `Lesson complete! +${xp} XP`,
+    happyMsg: "A good lesson!",
   },
 };
 
@@ -302,7 +336,7 @@ function LessonRun({
               </p>
               <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
                 {result.newlyUnlocked
-                  .map((u) => (lang === "ru" && u.nameRu ? u.nameRu : u.nameUz))
+                  .map((u) => byLang(lang, u.nameUz, u.nameRu, u.nameEn))
                   .join(" · ")}
               </p>
               <Link

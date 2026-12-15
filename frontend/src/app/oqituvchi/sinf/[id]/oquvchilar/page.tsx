@@ -106,6 +106,53 @@ const TXT = {
     errBad: "Не удалось выполнить запрос — проверьте данные",
     errTooMany: "Слишком много попыток — попробуйте чуть позже",
   },
+  en: {
+    loading: "Loading…",
+    back: "← Class",
+    classFallback: "Class",
+    classCode: "Class code",
+    addTitle: "Add pupils",
+    addHint: "One pupil per line: \"First name Last name\". The separator is a space, comma or semicolon. On first sign-in the child only picks a nickname and a mascot.",
+    placeholder: "Ali Valiyev\nMadina Karimova",
+    textareaLabel: "List of pupils",
+    preview: "Preview",
+    previewHead: ["No.", "First name", "Last name", "Example login"],
+    badLine: (line: number, text: string) => `Line ${line}: "${text}" — a first and last name are needed`,
+    tooMany: (n: number) => `You cannot add more than ${n} pupils at once — split the list`,
+    create: (n: number) => `Create accounts (${n})`,
+    creating: "Creating…",
+    createdN: (n: number) => `Created ${n} ${n === 1 ? "account" : "accounts"}`,
+    skippedTitle: "Skipped",
+    skippedLine: (line: number) => `line ${line}`,
+    warnOnce: "The passwords are visible only now — print or save them.",
+    resultHead: ["Pupil", "Login", "Password", ""],
+    copy: "Copy",
+    copied: "Copied",
+    copyFail: "Could not copy — select manually",
+    print: "Print the cards",
+    printHint: "8 per A4 sheet, with a dotted line for cutting",
+    loginsTitle: "Logins",
+    loginsHint: "Passwords are not stored or shown — if forgotten, \"Reset password\" gives a new one.",
+    loginsHead: ["Pupil", "Login", "Nickname", "Password", ""],
+    nickChosen: "chosen",
+    nickPending: "not chosen",
+    noLogins: "No accounts yet.",
+    reset: "Reset password",
+    confirmReset: (name: string) => `A new password will be issued for ${name}, the old one will stop working. Continue?`,
+    newPassword: "New password",
+    shownOnce: "visible only now",
+    loadFail: "Class not found",
+    errorsAria: "Errors",
+    skipReasons: {
+      BAD_NAME: "the first and last name must consist of letters only",
+      DUPLICATE_IN_LIST: "a duplicate in the list",
+      ALREADY_IN_CLASS: "already in this class",
+    } as Record<string, string>,
+    errForbidden: "The password cannot be reset for this account",
+    errNotFound: "Class or pupil not found",
+    errBad: "Could not complete the request — check the data",
+    errTooMany: "Too many attempts — try a little later",
+  },
 };
 
 type Banner = { tone: "ok" | "error" | "info"; text: string } | null;
@@ -152,7 +199,7 @@ export default function OquvchilarPage() {
 
   /** Server xabarlari o'zbekcha: ruscha interfeysda holat kodi bo'yicha o'z tilimizda ko'rsatamiz. */
   const errorText = (e: unknown): string => {
-    if (e instanceof TeacherApiError && lang === "ru") {
+    if (e instanceof TeacherApiError && lang !== "uz") {
       if (e.status === 403) return t.errForbidden;
       if (e.status === 404) return t.errNotFound;
       if (e.status === 429) return t.errTooMany;

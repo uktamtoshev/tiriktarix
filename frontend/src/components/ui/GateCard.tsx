@@ -8,6 +8,7 @@ import EraSceneLazy from "@/components/EraSceneLazy";
 
 const TXT = {
   ru: { enter: "Войти во врата" },
+  en: { enter: "Enter the gate" },
   uz: { enter: "Darvozadan kir" },
   uk: { enter: "Увійти в браму" },
 };

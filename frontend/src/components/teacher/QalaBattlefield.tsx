@@ -46,6 +46,20 @@ const TXT: Texts<{
     pushed: "Войско отступило на шаг",
     wall: "Крепость",
   },
+  en: {
+    region: "Fortress defence",
+    army: "Army strength",
+    track: "The army's path to the fortress",
+    distance: (n) => `To the wall: ${n} ${n === 1 ? "step" : "steps"}`,
+    shield: "Shield",
+    shieldAria: (n) => `Shield: ${n}`,
+    hit: (d) => `Hit! Army strength −${d}`,
+    step: "The army came one step closer",
+    shieldStop: "The shield stopped the army",
+    tarozi: "Scales: the mistake does not count",
+    pushed: "The army fell back a step",
+    wall: "Fortress",
+  },
 };
 
 /** Oxirgi voqea matni: bir nechta ta'sir bo'lsa — « · » bilan. */

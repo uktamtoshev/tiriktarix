@@ -45,6 +45,17 @@ const TXT = {
     failed: "Не удалось загрузить набор",
     hero: "Выбранный предок:",
   },
+  en: {
+    platform: "Teacher platform",
+    title: "Today's lesson",
+    back: "← All eras",
+    grade: (g: number) => `Grade ${g}`,
+    gradesLabel: "Grade",
+    loading: "Loading…",
+    notFound: "No such era found",
+    failed: "Could not load the kit",
+    hero: "Chosen ancestor:",
+  },
 };
 
 /** «Bugungi dars» sahifasi (B64): bir davr uchun dars to'plami. ?hero=slug — shu ajdod savollari birinchi. */

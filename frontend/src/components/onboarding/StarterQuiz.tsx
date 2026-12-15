@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnswerReview, SubmitResult, api, getClientId } from "@/lib/api";
 import { useBackdropEra } from "@/lib/backdrop";
 import { useLite } from "@/lib/lite";
-import { useLang, useT } from "@/lib/lang";
+import { useLang, useT, type Lang } from "@/lib/lang";
 import { optionOrders } from "@/lib/quiz";
 import HeroMedallion from "@/components/ui/HeroMedallion";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
+import { byLang } from "@/lib/pickText";
+import { quizQuestion } from "@/lib/content.ru";
 
 /**
  * «Birinchi sandiq» uchun 3 savollik kirish sinovi (B34).
@@ -26,6 +28,9 @@ export type StarterQuestion = {
   options: string[];
   questionRu: string | null;
   optionsRu: string[] | null;
+  questionEn?: string | null;
+  optionsEn?: string[] | null;
+  heroNameEn?: string | null;
   heroSlug: string | null;
   heroNameUz: string | null;
   heroNameRu: string | null;
@@ -50,6 +55,21 @@ const TXT = {
     sendFailed: "Не удалось отправить ответы — похоже, пропала связь. Они сохранены.",
     sendRetry: "Отправить ещё раз",
     optionsAria: "Варианты ответа",
+  },
+  en: {
+    loading: "Preparing the questions…",
+    loadFailed: "Could not load the questions. Check your connection.",
+    retry: "Again",
+    progress: (n: number, total: number) => `Question ${n} of ${total}`,
+    next: "Next →",
+    last: "Open the chest →",
+    right: "Correct!",
+    wrong: "Not quite.",
+    answerWas: (text: string) => `Answer: ${text}`,
+    sending: "Sending…",
+    sendFailed: "Could not send the answers — the connection seems lost. They are saved.",
+    sendRetry: "Send again",
+    optionsAria: "Answer options",
   },
   uz: {
     loading: "Savollar tayyorlanmoqda…",
@@ -201,10 +221,10 @@ export default function StarterQuiz({
 
   const q = questions[index];
   const order = orders[index] ?? [];
-  const useRu = lang === "ru" && q.questionRu && q.optionsRu && q.optionsRu.length === q.options.length;
-  const questionText = useRu ? q.questionRu! : q.questionUz;
-  const optionTexts = useRu ? q.optionsRu! : q.options;
-  const heroName = (lang === "ru" && q.heroNameRu) || q.heroNameUz || "";
+  const shownQ = quizQuestion(q, lang);
+  const questionText = shownQ.question;
+  const optionTexts = shownQ.options;
+  const heroName = byLang(lang, q.heroNameUz ?? "", q.heroNameRu, q.heroNameEn);
   const chosenOriginal = picked[index];
   const review = reviews[index];
   const answered = chosenOriginal !== null;
@@ -311,8 +331,8 @@ export default function StarterQuiz({
 }
 
 /** Izoh bir qatorda: ruscha bo'lsa ruscha, bo'sh bo'lsa fakt kartochkasi matni. */
-function explanationOf(review: AnswerReview, lang: "uz" | "ru"): string {
+function explanationOf(review: AnswerReview, lang: Lang): string {
   const text =
-    (lang === "ru" ? review.explanationRu || review.factRu : null) || review.explanationUz || review.factUz || "";
+    (lang === "ru" ? review.explanationRu || review.factRu : lang === "en" ? review.explanationEn || review.factEn : null) || review.explanationUz || review.factUz || "";
   return text.length > 140 ? `${text.slice(0, 137)}…` : text;
 }

@@ -21,6 +21,7 @@ import { useLang, useT } from "@/lib/lang";
 import StreakBanner from "@/components/StreakBanner";
 import NotificationBell from "@/components/NotificationBell";
 import { badgeCount, readBadgeCache, writeBadgeCache } from "@/lib/todo";
+import { rankText } from "@/lib/pickText";
 
 /**
  * Bo'limlar tartibi. Yozuvlar TXT dan olinadi — manzillar esa hech qachon
@@ -73,6 +74,42 @@ const TXT = {
     closeMenu: "Закрыть меню",
     offline: "Без интернета",
     offlineShort: "Офлайн",
+  },
+  en: {
+    tagline: "Living History",
+    home: "Home",
+    homeAria: "Tirik tarix — home",
+    nav: {
+      "/qahramonlar": "Ancestors",
+      "/voqealar": "Events",
+      "/xaritalar": "Maps",
+      "/filmlar": "Films",
+      "/testlar": "Challenges",
+      "/bellashuv": "Duels",
+      "/kutubxona": "Library",
+      "/qurolxona": "Armoury",
+    } as Record<string, string>,
+    achievements: "Achievements",
+    myClass: "My class",
+    todo: "Assignments",
+    todoAria: (n: number) => (n > 0 ? `Assignments — ${n}` : "Assignments"),
+    letters: "Teacher's letters",
+    lettersAria: (n: number) => `Letters from the teacher: ${n}`,
+    teacherPanel: "Teacher panel",
+    days: "d.",
+    streakAria: (n: number) => `Streak: ${n} d.`,
+    shieldsAria: (n: number) => `Shields: ${n}`,
+    streakToday: "You practised today — the streak is saved",
+    streakNotYet: "You have not practised today yet",
+    level: (n: number) => `Level ${n}`,
+    myHero: "My hero",
+    signOut: "Sign out",
+    signIn: "Sign in",
+    signUp: "Sign up",
+    openMenu: "Open the menu",
+    closeMenu: "Close the menu",
+    offline: "No internet",
+    offlineShort: "Offline",
   },
   uz: {
     tagline: "Jonli tarix",
@@ -524,7 +561,7 @@ export default function Header() {
                 <Link
                   href="/profil"
                   onClick={() => setMenuOpen(false)}
-                  title={`${profile.rankEmoji} ${lang === "ru" && profile.rankRu ? profile.rankRu : profile.rankUz} — ${t.level(profile.level)}`}
+                  title={`${profile.rankEmoji} ${rankText(lang, profile.rankUz, profile.rankRu)} — ${t.level(profile.level)}`}
                   className="flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.04em] text-zar-bright transition hover:border-zar/70 hover:bg-zar/20 sm:px-3 sm:tracking-[0.12em]"
                 >
                   <Star className="h-3 w-3" />

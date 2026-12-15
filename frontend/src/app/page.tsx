@@ -114,6 +114,60 @@ const TXT = {
       "Каждый ответ героя, каждый вопрос теста и каждое событие берутся из карточки факта, проверенной методистом-историком. Если ответа в карточке нет, герой прямо говорит: «Об этом история молчит».",
     principleCta: "Смотреть карточки",
   },
+  en: {
+    gates: {
+      "/qahramonlar": {
+        title: "Chat with ancestors",
+        text: "Ask Amir Temur, Mirzo Ulugbek or Alisher Navoi a question — they answer based on verified facts.",
+      },
+      "/voqealar": {
+        title: "Historical events",
+        text: "From the Avesta to independence — nine eras and more than sixty events on a timeline.",
+      },
+      "/xaritalar": {
+        title: "Maps of eras",
+        text: "Pick an era — borders shift, cities light up, campaign routes are traced.",
+      },
+      "/filmlar": {
+        title: "Documentary films",
+        text: "Short historical clips and documentaries — each one rests on verified data.",
+      },
+      "/testlar": {
+        title: "Challenges",
+        text: "Quizzes by era, a daily riddle, XP and a streak — test your knowledge in battle.",
+      },
+      "/kutubxona": {
+        title: "Treasury — the library",
+        text: "All fact cards: filters by heroes and eras.",
+      },
+    } as Record<string, { title: string; text: string }>,
+    statLabels: ["Fact cards", "Historical eras", "Events", "Quiz questions"],
+    h1a: "Don't read",
+    h1b: "about heroes —",
+    h1gold: "\"talk\" to them",
+    lead:
+      "Chats with great ancestors, maps of eras, documentary films and challenges. Completely free.",
+    ctaPrimary: "Enter the gates →",
+    ctaStart: "Start →",
+    yourGrade: "Your grade",
+    ctaSecondary: "See the gates",
+    quote: "\"History is not dead dates, but living voices.\"",
+    menuOverline: "Menu",
+    menuTitle: "Six gates",
+    menuSubtitle: "Each gate is a separate world of history. You choose where to start.",
+    chronicleOverline: "Chronicle",
+    chronicleTitle: "Nine eras",
+    chronicleSubtitle: "From the Selungur cave to independence — the whole path on one line.",
+    riddleOverline: "A new one every day",
+    riddleTitle: "Daily riddle",
+    riddleText: "A question from the ancestors awaits you. A correct answer is 10 XP.",
+    riddleOpen: "Unroll the scroll",
+    principleOverline: "Principle No. 1",
+    principleTitle: "Artificial intelligence creates the form — people answer for the truth",
+    principleSubtitle:
+      "Every hero's answer, every quiz question and every event comes from a fact card checked by a history methodologist. If the card has no answer, the hero says plainly: \"History is silent about this\".",
+    principleCta: "View the cards",
+  },
   uz: {
     gates: {
       "/qahramonlar": {

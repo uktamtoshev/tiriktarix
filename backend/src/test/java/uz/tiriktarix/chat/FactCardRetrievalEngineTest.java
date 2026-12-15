@@ -243,4 +243,38 @@ class FactCardRetrievalEngineTest {
         assertEquals("семь", FactCardRetrievalEngine.stem("семья"));
         assertEquals("дети", FactCardRetrievalEngine.stem("дети"));
     }
+
+    // ==================== Inglizcha savol ====================
+
+    private static FactCard enCard(String topicUz, String factUz, String topicEn, String questionEn) {
+        FactCard c = card(topicUz, factUz);
+        c.setTopicEn(topicEn);
+        c.setQuestionEn(questionEn);
+        c.setFactEn("EN: " + factUz);
+        return c;
+    }
+
+    /** Inglizcha mavzu (taklif tugmasi matni) o'z kartochkasini topadi. */
+    @Test
+    void englishQuestionFindsCardByEnglishTopic() {
+        FactCardRetrievalEngine engine = engineWith(
+                enCard("Davlat asoslashi", "Uz1", "Founding of the state", "Which year did you found the state?"),
+                enCard("Harbiy yurishlar", "Uz2", "Military campaigns", "Which campaigns did you lead?"),
+                enCard("Oila", "Uz3", "Family", "Who were your children?"),
+                enCard("Tug'ilishi", "Uz4", "Birth story", "When were you born?"));
+        DialogueAnswer a = engine.answer(russianHero(), "Founding of the state", true);
+        assertEquals(ChatMessage.RefusalType.NONE, a.refusalType());
+        assertEquals("Uz1", a.textUz());
+        assertEquals("Uz2", engine.answer(russianHero(), "Tell me about your military campaigns", true).textUz());
+    }
+
+    /** Inglizcha o'zaklar faqat inglizcha rejimda qo'llanadi. */
+    @Test
+    void englishStemsIgnoredWhenNotEnglish() {
+        FactCardRetrievalEngine engine = engineWith(
+                enCard("Davlat asoslashi", "Uz1", "Founding of the state", "x"),
+                enCard("Oila", "Uz3", "Family", "y"),
+                enCard("Tug'ilishi", "Uz4", "Birth story", "z"));
+        assertEquals(ChatMessage.RefusalType.OFF_TOPIC, engine.answer(russianHero(), "Founding of the state").refusalType());
+    }
 }

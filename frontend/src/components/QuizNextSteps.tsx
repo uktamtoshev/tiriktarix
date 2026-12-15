@@ -20,6 +20,18 @@ const TXT = {
     otherEra: "Другая эпоха",
     groupAria: "Что делать после теста",
   },
+  en: {
+    overline: "What next",
+    lowHint: "First review the cards, then try again",
+    eraCards: "Cards of this era",
+    allCards: "Fact cards",
+    heroCards: (name: string) => `Cards: ${name}`,
+    retry: "Again (practice)",
+    talk: "Talk to the ancestor",
+    otherLevel: "Another level",
+    otherEra: "Another era",
+    groupAria: "What to do after the quiz",
+  },
   uz: {
     overline: "Keyingi qadam",
     lowHint: "Avval kartochkalar bilan takrorla, keyin yana urin",

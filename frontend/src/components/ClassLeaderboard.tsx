@@ -7,6 +7,7 @@ import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
 import FilterChip from "@/components/ui/FilterChip";
 import AvatarFigure from "@/components/ui/AvatarFigure";
+import { rankText } from "@/lib/pickText";
 
 const TXT = {
   uz: {
@@ -44,6 +45,24 @@ const TXT = {
     offlineTitle: "Нет связи",
     offlineHint: "Не удалось загрузить рейтинг. Проверь интернет и попробуй ещё раз.",
     retry: "Попробовать снова",
+  },
+  en: {
+    title: "Class ranking",
+    place: (n: number, total: number) => `Place ${n} in the class (of ${total})`,
+    periodLabel: "Ranking period",
+    week: "Week",
+    all: "All time",
+    podiumTitle: "Podium of the week",
+    podiumEmpty: "Nobody has earned XP this week yet — be the first!",
+    podiumSpot: (n: number, name: string, xp: number) => `Place ${n}: ${name}, ${xp} XP`,
+    listLabel: "Pupils of the class",
+    you: "You",
+    level: (n: number) => `Level ${n}`,
+    streak: (n: number) => `🔥 ${n}`,
+    loading: "The class ranking is loading",
+    offlineTitle: "No connection",
+    offlineHint: "Could not load the ranking. Check your internet and try again.",
+    retry: "Try again",
   },
 };
 
@@ -111,7 +130,7 @@ export default function ClassLeaderboard() {
 
   if (status === "ready" && !board) return null;
 
-  const rankLabel = (r: LeaderboardRow) => (lang === "ru" && r.rankRu ? r.rankRu : r.rankUz);
+  const rankLabel = (r: LeaderboardRow) => rankText(lang, r.rankUz, r.rankRu);
 
   return (
     <section className="mt-10" aria-labelledby="sinf-reytingi">

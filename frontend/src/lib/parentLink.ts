@@ -94,6 +94,7 @@ export function parentShareUrl(pageUrl: string, text: string): string {
 export const SHARE_TEXT: Texts<string> = {
   uz: "Tirik tarix: mening haftalik kartam — ko'rib qo'ying! Har ochganingizda yangilanadi.",
   ru: "Tirik tarix: моя карточка за неделю — посмотрите! Обновляется при каждом открытии.",
+  en: "Tirik tarix: my weekly card — take a look! It updates every time you open it.",
   uk: "Tirik tarix: моя картка за тиждень — подивіться! Оновлюється щоразу, коли ви її відкриваєте.",
 };
 
@@ -112,6 +113,7 @@ export function weekVerdict(activeDays: number): WeekVerdict {
 const WEEKDAYS: Record<Lang, string[]> = {
   uz: ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"],
   ru: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 };
 
 /** Kunning qisqa nomi — sananing o'zidan (brauzer mintaqasidan qat'i nazar). */
@@ -124,6 +126,7 @@ const MONTHS: Record<Lang, string[]> = {
   uz: ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"],
   // Qaratqich kelishigi: «4 декабря»
   ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
 };
 
 function dayMonth(iso: string): { day: number; month: number; year: number } {
@@ -146,5 +149,5 @@ export function dayRangeLabel(fromIso: string, toIso: string, lang: Lang): strin
 export function parentName(name: string | null | undefined, lang: Lang): string {
   const n = name?.trim();
   if (n) return n;
-  return lang === "ru" ? "Ученик" : "O'quvchi";
+  return lang === "ru" ? "Ученик" : lang === "en" ? "Pupil" : "O'quvchi";
 }

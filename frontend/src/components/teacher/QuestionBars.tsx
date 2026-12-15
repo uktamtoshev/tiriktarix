@@ -22,6 +22,15 @@ const TXT = {
       `${letter}: ${text} — ${n} раз${right ? " (верный)" : ""}`,
     group: "Распределение ответов",
   },
+  en: {
+    noAnswer: "no answer",
+    correct: "Correct answer",
+    viewCard: "Open the card →",
+    hints: (n: number) => `With a hint: ${n}`,
+    pickedTimes: (letter: string, text: string, n: number, right: boolean) =>
+      `${letter}: ${text} — ${n} time${n === 1 ? "" : "s"}${right ? " (correct)" : ""}`,
+    group: "Answer distribution",
+  },
 };
 
 const LETTERS = "ABCDEFGH";

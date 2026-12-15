@@ -77,20 +77,21 @@ export function fmtAgo(iso: string | null | undefined, lang: Lang, now: number =
   if (Number.isNaN(at)) return "";
   const diff = Math.max(0, now - at);
   const ru = lang === "ru";
+  const en = lang === "en";
 
-  if (diff < MINUTE) return ru ? "только что" : "hozirgina";
+  if (diff < MINUTE) return ru ? "только что" : en ? "just now" : "hozirgina";
   if (diff < HOUR) {
     const n = Math.floor(diff / MINUTE);
-    return ru ? `${n} ${ruUnit(n, "минуту", "минуты", "минут")} назад` : `${n} daqiqa oldin`;
+    return ru ? `${n} ${ruUnit(n, "минуту", "минуты", "минут")} назад` : en ? `${n} min ago` : `${n} daqiqa oldin`;
   }
   if (diff < DAY) {
     const n = Math.floor(diff / HOUR);
-    return ru ? `${n} ${ruUnit(n, "час", "часа", "часов")} назад` : `${n} soat oldin`;
+    return ru ? `${n} ${ruUnit(n, "час", "часа", "часов")} назад` : en ? `${n} h ago` : `${n} soat oldin`;
   }
-  if (diff < 2 * DAY) return ru ? "вчера" : "kecha";
+  if (diff < 2 * DAY) return ru ? "вчера" : en ? "yesterday" : "kecha";
   if (diff < 30 * DAY) {
     const n = Math.floor(diff / DAY);
-    return ru ? `${n} ${ruUnit(n, "день", "дня", "дней")} назад` : `${n} kun oldin`;
+    return ru ? `${n} ${ruUnit(n, "день", "дня", "дней")} назад` : en ? `${n} d ago` : `${n} kun oldin`;
   }
   const d = new Date(at);
   const pad = (x: number) => String(x).padStart(2, "0");

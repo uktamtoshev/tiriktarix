@@ -51,6 +51,21 @@ const TXT: Texts<{
     scan: "Отсканируй камерой или введи код на сайте",
     qrFailed: "QR не нарисовался — запишите код на доске",
   },
+  en: {
+    copy: "Copy the code",
+    link: "Link",
+    qr: "Show QR",
+    codeShort: "Code",
+    qrShort: "QR",
+    copied: "Copied",
+    linkCopied: "Link copied",
+    copyFailed: "Could not copy — select it manually",
+    copyAria: "Copy the class code",
+    qrAria: "Show the class QR code",
+    close: "Close",
+    scan: "Scan with the camera or enter the code on the site",
+    qrFailed: "The QR did not draw — write the code on the board",
+  },
 };
 
 /**

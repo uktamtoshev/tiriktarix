@@ -20,12 +20,14 @@ public class MapController {
 
     public record MapFeatureDto(Long id, String kind, String nameUz, String geometry,
                                 String descriptionUz, String source, boolean verified,
-                                String nameRu, String descriptionRu) {
+                                String nameRu, String descriptionRu,
+                                String nameEn, String descriptionEn) {
 
         static MapFeatureDto from(MapFeature f) {
             return new MapFeatureDto(f.getId(), f.getKind(), f.getNameUz(), f.getGeometry(),
                     f.getDescriptionUz(), f.getSource(), f.isVerified(),
-                    f.getNameRu(), f.getDescriptionRu());
+                    f.getNameRu(), f.getDescriptionRu(),
+                    f.getNameEn(), f.getDescriptionEn());
         }
     }
 

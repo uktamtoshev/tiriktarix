@@ -44,6 +44,17 @@ const TXT = {
     notYetText: "Ошибки вернутся в нужный день: через 1, 3, 7 и 14 дней.",
     toTests: "К испытаниям",
   },
+  en: {
+    loading: "The notebook is opening…",
+    failed: "Could not open the notebook. Check your internet and try again.",
+    retry: "Retry",
+    emptyTitle: "No mistakes — well done",
+    emptyText: "Nothing to review yet. Take a new challenge — mistakes will land here.",
+    notYet: (open: number) =>
+      `Too early to review — ${open} ${open === 1 ? "mistake" : "mistakes"} later`,
+    notYetText: "Mistakes come back on the right day: after 1, 3, 7 and 14 days.",
+    toTests: "To the challenges",
+  },
 };
 
 type Props = {

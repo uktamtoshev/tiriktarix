@@ -1,5 +1,7 @@
 package uz.tiriktarix.film;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -183,5 +185,27 @@ public class Film {
 
     public void setCountry(String country) {
         this.country = country;
+    }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String titleEn;
+
+    private String synopsisEn;
+
+    public String getTitleEn() {
+        return titleEn;
+    }
+
+    public void setTitleEn(String titleEn) {
+        this.titleEn = titleEn;
+    }
+
+    public String getSynopsisEn() {
+        return synopsisEn;
+    }
+
+    public void setSynopsisEn(String synopsisEn) {
+        this.synopsisEn = synopsisEn;
     }
 }

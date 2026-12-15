@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { AnswerReview } from "@/lib/api";
 import { Lang, useT } from "@/lib/lang";
 import { quizExplanation } from "@/lib/content.ru";
+import { byLang } from "@/lib/pickText";
 
 const TXT = {
   ru: {
@@ -13,6 +14,14 @@ const TXT = {
     readCard: "Читать карточку",
     askHero: "Спросить предка",
     hintBadge: "с подсказкой",
+  },
+  en: {
+    correct: "Correct! ✔",
+    wrong: "Wrong…",
+    correctAnswer: "Correct answer:",
+    readCard: "Read the card",
+    askHero: "Ask the ancestor",
+    hintBadge: "with a hint",
   },
   uz: {
     correct: "To'g'ri! ✔",
@@ -75,7 +84,7 @@ export default function QuestionFeedback({
   const t = useT(TXT);
   const explanation =
     quizExplanation(review, lang) ||
-    (lang === "ru" && review.factRu ? review.factRu : review.factUz) ||
+    byLang(lang, review.factUz ?? "", review.factRu, review.factEn) ||
     null;
   const askText = question ?? "";
 

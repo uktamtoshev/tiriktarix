@@ -30,6 +30,13 @@ const TXT = {
     backHero: "К предку",
     home: "На главную",
   },
+  en: {
+    loading: "Preparing the lesson…",
+    noLesson: "There is no lesson for this topic yet",
+    backEra: "Back to the era",
+    backHero: "Back to the ancestor",
+    home: "Home",
+  },
 };
 
 export default function MicroLessonPage({

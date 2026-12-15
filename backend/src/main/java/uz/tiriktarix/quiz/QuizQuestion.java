@@ -142,4 +142,37 @@ public class QuizQuestion {
         this.optionsRu = optionsRu;
     }
 
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String questionEn;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<String> optionsEn;
+
+    private String explanationEn;
+
+    public String getQuestionEn() {
+        return questionEn;
+    }
+
+    public void setQuestionEn(String questionEn) {
+        this.questionEn = questionEn;
+    }
+
+    public List<String> getOptionsEn() {
+        return optionsEn;
+    }
+
+    public void setOptionsEn(List<String> optionsEn) {
+        this.optionsEn = optionsEn;
+    }
+
+    public String getExplanationEn() {
+        return explanationEn;
+    }
+
+    public void setExplanationEn(String explanationEn) {
+        this.explanationEn = explanationEn;
+    }
 }

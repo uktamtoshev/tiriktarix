@@ -45,7 +45,8 @@ public class AchievementService {
     /** Interfeysga chiqadigan yutuq — ta'rif + shu bolaning holati. */
     public record Achievement(String code, String titleUz, String descriptionUz, String emoji,
                               boolean earned, int progress, int target,
-                              String titleRu, String descriptionRu) {
+                              String titleRu, String descriptionRu,
+                              String titleEn, String descriptionEn) {
     }
 
     /**
@@ -92,7 +93,8 @@ public class AchievementService {
                     int target = d.getTarget();
                     return new Achievement(d.getCode(), d.getTitleUz(), d.getDescriptionUz(),
                             d.getEmoji(), progress >= target, Math.min(progress, target), target,
-                            d.getTitleRu(), d.getDescriptionRu());
+                            d.getTitleRu(), d.getDescriptionRu(),
+                            d.getTitleEn(), d.getDescriptionEn());
                 })
                 .toList();
     }

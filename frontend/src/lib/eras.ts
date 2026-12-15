@@ -32,6 +32,7 @@ export function eraEmoji(code: string): string {
 */
 const TXT = {
   ru: { bc: (y: number) => `${y} до н. э.`, open: "по сей день" },
+  en: { bc: (y: number) => `${y} BC`, open: "to this day" },
   uz: { bc: (y: number) => `${y} m.a.`, open: "hozirgacha" },
   uk: { bc: (y: number) => `${y} до н. е.`, open: "донині" },
 };

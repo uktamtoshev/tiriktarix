@@ -14,6 +14,7 @@ import BottomSheet from "@/components/ui/BottomSheet";
 const TXT = {
   uz: { loading: "Yuklanmoqda…", platform: "O'qituvchi platformasi", classes: "Sinflar", stats: "Statistika", battle: "Sinf jangi", guide: "Qo'llanma", profile: "Profil", signOut: "Chiqish", menu: "Menyu", close: "Yopish" },
   ru: { loading: "Загрузка…", platform: "Платформа учителя", classes: "Классы", stats: "Статистика", battle: "Битва класса", guide: "Памятка", profile: "Профиль", signOut: "Выйти", menu: "Меню", close: "Закрыть" },
+  en: { loading: "Loading…", platform: "Teacher platform", classes: "Classes", stats: "Statistics", battle: "Class battle", guide: "Guide", profile: "Profile", signOut: "Sign out", menu: "Menu", close: "Close" },
 };
 
 /**

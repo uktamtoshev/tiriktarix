@@ -43,6 +43,15 @@ const TXT = {
     toTasks: "К заданиям →",
     due: (date: string) => `Срок: ${date}`,
   },
+  en: {
+    goalTask: (title: string) => `🎯 Assignment: ${title}`,
+    goalRule: "Every round counts — XP once a day, and points always add up.",
+    goalRuleQachon:
+      "In \"Qachon?\" every 100 game points are 1 assignment point. XP once a day, and assignment points always add up.",
+    goalDone: (xp: number) => `✓ Assignment done! +${xp} XP`,
+    toTasks: "To the assignments →",
+    due: (date: string) => `Due: ${date}`,
+  },
 };
 
 export default function AssignmentGoal({

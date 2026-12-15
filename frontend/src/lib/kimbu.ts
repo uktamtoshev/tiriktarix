@@ -96,10 +96,18 @@ export function toRoman(n: number): string {
   return out;
 }
 
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+function ordinalEn(n: number): string {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
 /** Asr: uz «XIV asr» / «mil. avv. IV asr», ru «XIV век» / «IV век до н. э.». */
 export function centuryLabel(century: number, lang: Lang): string {
   const roman = toRoman(Math.abs(century));
   if (lang === "ru") return century < 0 ? `${roman} век до н. э.` : `${roman} век`;
+  if (lang === "en") return century < 0 ? `${ordinalEn(Math.abs(century))} century BC` : `${ordinalEn(century)} century`;
   return century < 0 ? `mil. avv. ${roman} asr` : `${roman} asr`;
 }
 
@@ -274,6 +282,53 @@ export const KIMBU_TXT: Texts<KimBuText> = {
     mascotLose: "Завтра ждёт новый предок!",
     shareLine: (n) => `Сегодня угадали ${n}%.`,
     shareAsk: "А ты?",
+  },
+  en: {
+    overline: "Riddle of the day",
+    title: "Kim bu?",
+    subtitle: "One ancestor — for the whole country. 4 attempts, a new hint after each mistake.",
+    attempt: (n) => `Attempt ${n}/4`,
+    hintsTitle: "Hints",
+    hintEra: "Era",
+    hintCentury: "Century of birth",
+    hintTitle: "Title",
+    hintPortrait: "Portrait",
+    hintLocked: (n) => `Hint ${n} — unlocks after a mistake`,
+    pick: "Pick an ancestor",
+    answer: (name) => `Answer: ${name}`,
+    sending: "Checking…",
+    wrong: (name) => `${name} — wrong`,
+    chosen: "chosen",
+    solved: (name) => `Correct! It is ${name}`,
+    failed: (name) => `Not this time. It was ${name}`,
+    attempts: (n) => `${n}/4 ${n === 1 ? "attempt" : "attempts"}`,
+    attemptsFailed: "✗/4 attempts",
+    pct: (n) => `${n}% guessed it today`,
+    first: "You are among the first today!",
+    album: "📖 The card is in your album!",
+    openAlbum: "Open the album",
+    shareTg: "Share on Telegram",
+    copy: "Copy",
+    copied: "Copied ✓",
+    talk: () => "Talk to the ancestor",
+    tomorrow: "A new riddle tomorrow at 00:00 (Tashkent time)",
+    stale: "The riddle has been updated",
+    refresh: "Refresh",
+    none: "No riddle today — come back tomorrow",
+    signInTitle: "Sign in to play \"Kim bu?\"",
+    mosaicAlt: "Portrait of the ancestor (blurred)",
+    optionsLabel: "Ancestors",
+    teaserTitle: "🕵️ Kim bu? · Riddle of the day",
+    teaserText: "Guess today's ancestor in 4 attempts",
+    teaserGo: "Try to guess",
+    teaserContinue: (n) => `Continue · attempt ${n}/4`,
+    teaserDone: (n) => `✓ Today: ${n}/4 ${n === 1 ? "attempt" : "attempts"}`,
+    teaserFailed: "No luck today — a new ancestor tomorrow",
+    teaserResult: "Result and share",
+    mascotWin: "Well done, the riddle of the day is solved!",
+    mascotLose: "A new ancestor awaits tomorrow!",
+    shareLine: (n) => `${n}% guessed it today.`,
+    shareAsk: "And you?",
   },
   uk: {
     overline: "Загадка дня",

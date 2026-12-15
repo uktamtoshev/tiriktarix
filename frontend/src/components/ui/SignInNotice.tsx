@@ -16,6 +16,11 @@ const TXT: Texts<{ hint: string; signIn: string; signUp: string }> = {
     signIn: "Войти",
     signUp: "Регистрация",
   },
+  en: {
+    hint: "Someone signed in on this device before — sign in again or sign up to continue.",
+    signIn: "Sign in",
+    signUp: "Sign up",
+  },
 };
 
 /**

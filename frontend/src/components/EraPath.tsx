@@ -41,6 +41,23 @@ const TXT = {
     here: "Следующий шаг",
     step: (n: number) => `Шаг ${n}`,
   },
+  en: {
+    title: "Path of the era",
+    sub: "Step by step: tap the nodes",
+    talk: "Talk to the ancestor",
+    talkDone: (k: number, n: number) => `You talked to ${k} of ${n} ancestors`,
+    talkTodo: (n: number) => `The ancestors of this era are waiting: ${n}`,
+    micro: "Micro-lesson",
+    microHint: "5 cards and 3 questions — 3 minutes",
+    quiz: "Era quiz",
+    quizDone: (b: number, t: number) => `Best result: ${b} / ${t}`,
+    quizTodo: "Not solved yet",
+    game: "Game",
+    gameHint: "Juftlash: match the ancestors with their descriptions",
+    done: "Completed",
+    here: "Next step",
+    step: (n: number) => `Step ${n}`,
+  },
 };
 
 /** Test «o'tdi» deb sanaladigan ulush. */

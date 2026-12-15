@@ -32,6 +32,14 @@ const TXT: Texts<{
     retry: "Попробовать снова",
     loading: "События загружаются…",
   },
+  en: {
+    title: "In this era",
+    all: "All events →",
+    empty: "The events of this era have not been added yet.",
+    error: "Could not load the events.",
+    retry: "Try again",
+    loading: "Loading the events…",
+  },
   uk: {
     title: "У цю епоху",
     all: "Усі події →",

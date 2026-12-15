@@ -19,6 +19,12 @@ const TXT: Texts<{ title: string; hint: string; home: string; heroes: string }> 
     home: "На главную",
     heroes: "В зал предков",
   },
+  en: {
+    title: "There is no such page",
+    hint: "Maybe the address has a typo. Start from the home page.",
+    home: "Home",
+    heroes: "To the Hall of Ancestors",
+  },
 };
 
 /** 404 — mavjud bo'lmagan manzil. Bolaga yo'l ko'rsatamiz, ayblamaymiz. */

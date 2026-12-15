@@ -28,15 +28,15 @@ import { protect, translit, type UzScript } from "@/lib/translit";
  * yozuvlari `useT`/`pick` ichida, bazadan kelgan matn — `useUz()` orqali.
  * Foydalanuvchi yozgani (taxallus, sinf nomi, xabar) o'girilmaydi.
  */
-export type Lang = "uz" | "ru";
+export type Lang = "uz" | "ru" | "en";
 
 /** Tanlagichdagi variant: til + (o'zbekcha uchun) yozuv. localStorage'da shu saqlanadi. */
-export type LangChoice = "uz-cyrl" | "uz" | "uz-yangi" | "ru";
+export type LangChoice = "uz-cyrl" | "uz" | "uz-yangi" | "ru" | "en";
 
-export const LANG_CHOICES: LangChoice[] = ["uz-cyrl", "uz", "uz-yangi", "ru"];
+export const LANG_CHOICES: LangChoice[] = ["uz-cyrl", "uz", "uz-yangi", "ru", "en"];
 
 /** Что написано на кнопке переключателя. */
-export const LANG_LABEL: Record<LangChoice, string> = { "uz-cyrl": "ЎЗ", uz: "UZ", "uz-yangi": "ÖZ", ru: "RU" };
+export const LANG_LABEL: Record<LangChoice, string> = { "uz-cyrl": "ЎЗ", uz: "UZ", "uz-yangi": "ÖZ", ru: "RU", en: "EN" };
 
 /** Полное название — для aria-label и подсказок. */
 export const LANG_NAME: Record<LangChoice, string> = {
@@ -44,6 +44,7 @@ export const LANG_NAME: Record<LangChoice, string> = {
   uz: "O‘zbekcha (lotin)",
   "uz-yangi": "Özbekça (yangi lotin)",
   ru: "Русский",
+  en: "English",
 };
 
 const STORAGE_KEY = "tirik-til";
@@ -51,11 +52,11 @@ const DEFAULT_CHOICE: LangChoice = "uz";
 const DEFAULT_LANG: Lang = "uz";
 
 function isChoice(value: unknown): value is LangChoice {
-  return value === "uz" || value === "ru" || value === "uz-cyrl" || value === "uz-yangi";
+  return value === "uz" || value === "ru" || value === "en" || value === "uz-cyrl" || value === "uz-yangi";
 }
 
 function langOf(choice: LangChoice): Lang {
-  return choice === "ru" ? "ru" : "uz";
+  return choice === "ru" ? "ru" : choice === "en" ? "en" : "uz";
 }
 
 function scriptOf(choice: LangChoice): UzScript {
@@ -154,7 +155,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   // <html lang> нужен браузеру и программам чтения с экрана: по нему
   // выбираются правила переноса слов и голос озвучки страницы.
   useEffect(() => {
-    document.documentElement.lang = script === "cyrl" ? "uz-Cyrl" : lang;
+    document.documentElement.lang = lang === "uz" && script === "cyrl" ? "uz-Cyrl" : lang;
   }, [lang, script]);
 
   return <>{children}</>;
@@ -255,7 +256,7 @@ function uzTexts<T>(texts: Texts<T>, script: UzScript): T {
  * <p>`uz` va `ru` majburiy — ikkalasi ham saytda ko'rsatiladi; `uk` ixtiyoriy
  * (eski fayllarda turibdi, ko'rsatilmaydi). Ruscha bo'lmasa — o'zbekcha.
  */
-export type Texts<T> = Record<"uz" | "ru", T> & Partial<Record<"uk", T>>;
+export type Texts<T> = Record<"uz" | "ru" | "en", T> & Partial<Record<"uk", T>>;
 
 export function useT<T>(texts: Texts<T>): T {
   const { lang, script } = useLang();

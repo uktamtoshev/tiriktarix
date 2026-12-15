@@ -54,6 +54,26 @@ const TXT = {
     found: (n: number) => `Найдено: ${n}`,
     emptyQuery: (q: string) => `По запросу «${q}» карточек не найдено.`,
   },
+  en: {
+    overline: "Gate VI",
+    title: "Treasury",
+    subtitle:
+      "All fact cards — each one verified. These very cards underlie the ancestors' answers, the quiz questions and the film scripts.",
+    flashcards: "Flashcards",
+    addCard: "+ To flashcards",
+    addedCard: "In flashcards",
+    addCardAria: (topic: string) => `Add "${topic}" to flashcards`,
+    cardAdded: "The card is added",
+    cardNotSaved: "Not saved. Check your connection",
+    showMore: (rest: number) => `Show more (${rest} left)`,
+    all: "All",
+    empty: "No cards found for this filter.",
+    searchPlaceholder: "Search by topic or word…",
+    searchAria: "Search the library",
+    clear: "Clear",
+    found: (n: number) => `Found: ${n}`,
+    emptyQuery: (q: string) => `No cards found for "${q}".`,
+  },
   uz: {
     overline: "Darvoza VI",
     title: "Xazina",
@@ -287,7 +307,7 @@ export default function LibraryPage() {
           if (c.eraId === null || eraById.get(c.eraId)?.code !== filter.slice(4)) return false;
         }
         return matchesQuery(
-          [c.topicUz, c.factUz, c.questionUz, c.topicRu, c.factRu, c.questionRu],
+          [c.topicUz, c.factUz, c.questionUz, c.topicRu, c.factRu, c.questionRu, c.topicEn, c.factEn, c.questionEn],
           deferred,
         );
       }),

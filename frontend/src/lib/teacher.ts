@@ -101,7 +101,8 @@ export async function teacherApi<T>(path: string, init?: RequestInit): Promise<T
     headers: jsonHeaders(init, token ? { Authorization: `Bearer ${token}` } : undefined),
   });
   if (!res.ok) {
-    let message = currentLang() === "ru" ? `Ошибка: ${res.status}` : `Xato: ${res.status}`;
+    const cl = currentLang();
+    let message = cl === "ru" ? `Ошибка: ${res.status}` : cl === "en" ? `Error: ${res.status}` : `Xato: ${res.status}`;
     try {
       const body = await res.json();
       if (body?.message) message = body.message;
@@ -127,6 +128,15 @@ type AdminLoginResponse = { token: string | null; username: string; role: string
  */
 export function notTeacherMessage(teacherStatus: string | null | undefined, lang: Lang): string {
   const ru = lang === "ru";
+  if (lang === "en") {
+    if (teacherStatus === "PENDING") {
+      return "Your application is still under review. The status is visible on the site's \"Profile\" page; once the methodologist confirms access, the panel will open.";
+    }
+    if (teacherStatus === "REJECTED") {
+      return "The application was rejected. If this is a mistake, contact the methodologist (the contact is on the \"Profile\" page).";
+    }
+    return "This account is not a teacher account. Teacher access is granted by the methodologist.";
+  }
   if (teacherStatus === "PENDING") {
     return ru
       ? "Ваша заявка ещё рассматривается. Статус виден на странице «Профиль» сайта; когда методист подтвердит доступ, панель откроется."
@@ -294,7 +304,7 @@ export function fmtDate(iso: string | null | undefined, lang: Lang = "uz"): stri
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-GB" : "uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 /** To'liq ism (taxallus) — o'qituvchi bolani haqiqiy ismidan taniydi. */
@@ -330,6 +340,7 @@ export const PERIODS: Period[] = ["WEEK", "MONTH", "ALL"];
 export const PERIOD_LABEL: Texts<Record<Period, string>> = {
   uz: { WEEK: "Hafta", MONTH: "Oy", ALL: "Hammasi" },
   ru: { WEEK: "Неделя", MONTH: "Месяц", ALL: "Всё время" },
+  en: { WEEK: "Week", MONTH: "Month", ALL: "All time" },
 };
 
 export function xpFor(p: ClassPupil, period: Period): number {
@@ -382,6 +393,8 @@ const CSV_HEAD: Texts<string[]> = {
     "Testlar", "Testlar (hafta)", "O'rtacha %", "Xatosiz testlar", "Suhbatlar", "Ajdodlar", "Filmlar", "Yutuqlar", "Oxirgi faollik"],
   ru: ["Имя", "Фамилия", "Ник", "Уровень", "Звание", "XP", "XP (неделя)", "XP (месяц)", "Серия (дней)",
     "Тесты", "Тесты (неделя)", "Средний %", "Тесты без ошибок", "Беседы", "Предки", "Фильмы", "Достижения", "Последняя активность"],
+  en: ["First name", "Last name", "Nickname", "Level", "Rank", "XP", "XP (week)", "XP (month)", "Streak (days)",
+    "Quizzes", "Quizzes (week)", "Average %", "Quizzes with no mistakes", "Chats", "Ancestors", "Films", "Achievements", "Last activity"],
 };
 
 export function pupilsCsv(pupils: ClassPupil[], lang: Lang = "uz"): string {
@@ -483,6 +496,7 @@ export const fetchPupilLogins = (classId: number | string) =>
 const CARD_TEXT: Texts<{ site: string; login: string; password: string; code: string }> = {
   uz: { site: "Sayt", login: "Login", password: "Parol", code: "Sinf kodi" },
   ru: { site: "Сайт", login: "Логин", password: "Пароль", code: "Код класса" },
+  en: { site: "Site", login: "Login", password: "Password", code: "Class code" },
 };
 
 /** Bitta kartochka matni — «Nusxa olish» tugmasi uchun. */
@@ -761,6 +775,8 @@ const REMINDER: Texts<(title: string, names: string, date: string) => string> = 
     `Assalomu alaykum! «${title}» topshirig'ini hali bajarmaganlar: ${names}. Muddat: ${date}. Sayt: tiriktarix.uz`,
   ru: (title, names, date) =>
     `Здравствуйте! Задание «${title}» ещё не выполнили: ${names}. Срок: ${date}. Сайт: tiriktarix.uz`,
+  en: (title, names, date) =>
+    `Hello! The assignment "${title}" has not been completed by: ${names}. Due: ${date}. Site: tiriktarix.uz`,
 };
 
 /**
@@ -795,6 +811,13 @@ const ASSIGNMENT_CSV: Texts<{
     status: { DONE_THRESHOLD: "Выполнил", DONE: "Выполнил (ниже порога)", NOT_STARTED: "Не начал" },
     statusGame: { DONE_THRESHOLD: "Выполнил", DONE: "Играет (цель не достигнута)", NOT_STARTED: "Не начал" },
     late: "Да",
+  },
+  en: {
+    head: ["First name", "Last name", "Status", "Best %", "Completion date", "Late"],
+    headGame: "Points",
+    status: { DONE_THRESHOLD: "Done", DONE: "Done (below the threshold)", NOT_STARTED: "Not started" },
+    statusGame: { DONE_THRESHOLD: "Done", DONE: "Playing (goal not reached)", NOT_STARTED: "Not started" },
+    late: "Yes",
   },
 };
 
@@ -848,6 +871,7 @@ export function pickedQuestionIds(stats: QuestionStat[], selected: Set<number> |
 const QUESTIONS_CSV: Texts<string[]> = {
   uz: ["Savol", "Urinishlar", "O'quvchilar", "Xato %", "To'g'ri javob", "A/B/C/D taqsimot", "Maslahat"],
   ru: ["Вопрос", "Попытки", "Ученики", "Ошибок %", "Правильный ответ", "Распределение A/B/C/D", "Подсказки"],
+  en: ["Question", "Attempts", "Pupils", "Mistakes %", "Correct answer", "Distribution A/B/C/D", "Hints"],
 };
 
 /**
@@ -945,12 +969,12 @@ export type AwardSkillCode = "BARAKALLA" | "FAOL" | "DARSDA_SORAYMAN" | "YANA_UR
  * bir xil (classroom/AwardSkill.java) — o'zgarsa ikkalasini birga o'zgartiring.
  */
 export const AWARD_SKILLS: { code: AwardSkillCode; emoji: string; xp: number; title: Texts<string> }[] = [
-  { code: "BARAKALLA", emoji: "🌟", xp: 10, title: { uz: "Barakalla!", ru: "Молодец!" } },
-  { code: "FAOL", emoji: "🙋", xp: 5, title: { uz: "Faol ishtirok", ru: "Активное участие" } },
-  { code: "DARSDA_SORAYMAN", emoji: "📣", xp: 5, title: { uz: "Darsda javobingni kutaman", ru: "Жду твой ответ на уроке" } },
-  { code: "YANA_URIN", emoji: "💪", xp: 5, title: { uz: "Yana urinib ko'r", ru: "Попробуй ещё" } },
-  { code: "TEZ_OSDI", emoji: "🚀", xp: 10, title: { uz: "Tez o'sding", ru: "Быстро растёшь" } },
-  { code: "YORDAMCHI", emoji: "🤝", xp: 10, title: { uz: "Sinfdoshga yordam", ru: "Помог однокласснику" } },
+  { code: "BARAKALLA", emoji: "🌟", xp: 10, title: { uz: "Barakalla!", ru: "Молодец!", en: "Well done!" } },
+  { code: "FAOL", emoji: "🙋", xp: 5, title: { uz: "Faol ishtirok", ru: "Активное участие", en: "Active participation" } },
+  { code: "DARSDA_SORAYMAN", emoji: "📣", xp: 5, title: { uz: "Darsda javobingni kutaman", ru: "Жду твой ответ на уроке", en: "I await your answer in class" } },
+  { code: "YANA_URIN", emoji: "💪", xp: 5, title: { uz: "Yana urinib ko'r", ru: "Попробуй ещё", en: "Try again" } },
+  { code: "TEZ_OSDI", emoji: "🚀", xp: 10, title: { uz: "Tez o'sding", ru: "Быстро растёшь", en: "You are growing fast" } },
+  { code: "YORDAMCHI", emoji: "🤝", xp: 10, title: { uz: "Sinfdoshga yordam", ru: "Помог однокласснику", en: "Helped a classmate" } },
 ];
 
 /** Qo'shimcha matn uzunligi — serverdagi `TeacherAwardService.MAX_TEXT` bilan bir xil. */

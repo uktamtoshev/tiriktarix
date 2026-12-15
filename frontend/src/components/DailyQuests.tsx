@@ -27,6 +27,7 @@ import {
 import { countryQuery, useCountry } from "@/lib/country";
 import { formatDue, nextTeacherTask } from "@/lib/todo";
 import { PairStreakLine } from "@/components/PairStreak";
+import { byLang } from "@/lib/pickText";
 
 /**
  * «Bugun» bloki — kunning uchta topshirig'i va sandiq (bosh sahifa va profil).
@@ -96,6 +97,35 @@ const TXT = {
     streakKept: "Серия на сегодня сохранена 🔥",
     unlocked: (name: string) => `Новый предмет: ${name}`,
     listLabel: "Задания на сегодня",
+    progressOf: (name: string, progress: number, target: number) =>
+      `${name}: ${progress} / ${target}`,
+  },
+  en: {
+    overline: "Today",
+    title: "Three tasks of the day",
+    subtitle: "Complete all three — a chest will open",
+    quest: {
+      QUIZ: "Solve 1 quiz",
+      CHAT: "Ask an ancestor 2 questions",
+      RIDDLE: "Solve the riddle of the day",
+      FILM: "Watch 1 film",
+    } as Record<string, string>,
+    go: "Do it →",
+    teacherTask: "Teacher's assignment",
+    teacherLate: "Overdue",
+    lessonName: "Micro-lesson",
+    lessonHint: "3 minutes: 5 cards, 3 questions, +XP",
+    lessonGo: "Start →",
+    extra: "Extra",
+    done: "Done",
+    chestLocked: "Chest: complete all three",
+    chestReady: "Open the chest",
+    chestOpened: (xp: number) => `Today's chest is open: +${xp} XP`,
+    chestToast: (xp: number) => `Chest opened! +${xp} XP`,
+    opening: "Opening…",
+    streakKept: "Today's streak is saved 🔥",
+    unlocked: (name: string) => `New item: ${name}`,
+    listLabel: "Tasks for today",
     progressOf: (name: string, progress: number, target: number) =>
       `${name}: ${progress} / ${target}`,
   },
@@ -214,7 +244,7 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
   const celebrate = async (result: ChestResult) => {
     const message = t.chestToast(result.xpEarned);
     const items = result.newlyUnlocked.map((item) =>
-      t.unlocked(lang === "ru" && item.nameRu ? item.nameRu : item.nameUz),
+      t.unlocked(byLang(lang, item.nameUz, item.nameRu, item.nameEn)),
     );
     setToasts((q) => [...q, message, ...items]);
     tellMascot("celebrate", message);

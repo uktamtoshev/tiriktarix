@@ -32,6 +32,18 @@ const TXT = {
     pill: { warn: "Внимание", info: "Напоминание", ok: "Хорошо" },
     list: "Что требует внимания",
   },
+  en: {
+    attention: "Needs attention",
+    refresh: "Refresh",
+    refreshing: "Refreshing…",
+    updatedAt: (t: string) => `Updated: ${t}`,
+    allGood: "All is well — classes are active, deadlines are met",
+    sinceVisit: (d: string, n: number, m: number) => `Since your last visit (${d}): +${n} quizzes, +${m} chats`,
+    stopped: (k: number) => `${k} stopped practising`,
+    close: "Close",
+    pill: { warn: "Attention", info: "Reminder", ok: "Good" },
+    list: "What needs attention",
+  },
 };
 
 const ICON: Record<InsightKind, string> = {

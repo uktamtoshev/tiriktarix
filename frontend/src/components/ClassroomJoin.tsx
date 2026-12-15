@@ -16,6 +16,14 @@ const TXT = {
     open: "Мой класс",
     haveCode: "У меня есть код класса",
   },
+  en: {
+    title: "Class",
+    inClass: (name: string) => `You are in the class "${name}"`,
+    school: (s: string) => `School: ${s}`,
+    place: (n: number) => `Place ${n} in the class`,
+    open: "My class",
+    haveCode: "I have a class code",
+  },
   uz: {
     title: "Sinf",
     inClass: (name: string) => `Sen «${name}» sinfidasan`,

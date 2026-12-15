@@ -68,6 +68,38 @@ class ChatServiceTest {
         assertEquals(OFF_TOPIC_RU, s.answerRu(new DialogueAnswer("So'ra.", ChatMessage.RefusalType.OFF_TOPIC, null)));
     }
 
+    // ===== Inglizcha javob (LLM tarjimasi; rad javoblari qat'iy) =====
+
+    @Test
+    void englishRefusalsAreFixedTexts() {
+        ChatService s = service();
+        assertEquals(ChatService.REFUSAL_NO_FACT_EN,
+                s.answerEn(new DialogueAnswer("Sukut.", ChatMessage.RefusalType.NO_FACT, null)));
+        assertEquals(ChatService.REFUSAL_OFF_TOPIC_EN,
+                s.answerEn(new DialogueAnswer("So'ra.", ChatMessage.RefusalType.OFF_TOPIC, null)));
+    }
+
+    /** Inglizcha tarjima yo'q (retrieval rejimi) — null: interfeys o'zbekchasini ko'rsatadi. */
+    @Test
+    void englishFactAnswerIsEngineTranslationOrNull() {
+        ChatService s = service();
+        assertEquals("Samarkand was the capital.", s.answerEn(
+                new DialogueAnswer("Samarqand poytaxt edi.", ChatMessage.RefusalType.NONE, null, "Samarkand was the capital.")));
+        assertNull(s.answerEn(new DialogueAnswer("Samarqand poytaxt edi.", ChatMessage.RefusalType.NONE, null)));
+    }
+
+    @Test
+    void englishAskUsesEnglishEngineAndReturnsAnswerEn() {
+        Rig rig = new Rig();
+        when(rig.engine.answer(any(), any(), org.mockito.ArgumentMatchers.eq(true))).thenReturn(
+                new DialogueAnswer("Javob", ChatMessage.RefusalType.NONE, card("Fakt.", null), "Answer"));
+        ChatService.ChatAnswer a = rig.service.ask("temur", "c1", "savol", true);
+        assertEquals("Javob", a.answerUz());
+        assertEquals("Answer", a.answerEn());
+        // Oddiy so'rovda inglizcha javob umuman so'ralmaydi
+        assertNull(rig.ask(ChatMessage.RefusalType.NONE).answerEn());
+    }
+
     // ===== Suhbat uchun XP (B19) =====
 
     /** Mock bilan yig'ilgan xizmat: ajdod, suhbat va xabarlar ro'yxati sinov ichida boshqariladi. */

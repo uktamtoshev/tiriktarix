@@ -42,14 +42,17 @@ public class AdminFactCardController {
     public record FactCardDto(Long id, Long heroId, Long eraId, String topicUz, String questionUz,
                               String factUz, String detailUz, List<String> keywords, String source,
                               boolean verified, long usedInQuiz, long usedInChat,
-                              String topicRu, String questionRu, String factRu, String detailRu) {
+                              String topicRu, String questionRu, String factRu, String detailRu,
+                              String topicEn, String questionEn, String factEn, String detailEn) {
     }
 
     public record FactCardRequest(Long heroId, Long eraId, String topicUz, String questionUz,
                                   String factUz, String detailUz, List<String> keywords,
                                   String source, Boolean verified,
                                   String topicRu, String questionRu, String factRu,
-                                  String detailRu) {
+                                  String detailRu,
+                                  String topicEn, String questionEn, String factEn,
+                                  String detailEn) {
     }
 
     public record VerifyRequest(Boolean verified) {
@@ -160,6 +163,11 @@ public class AdminFactCardController {
         card.setQuestionRu(optional(request.questionRu()));
         card.setFactRu(optional(request.factRu()));
         card.setDetailRu(optional(request.detailRu()));
+        // Inglizcha tarjima (V357): bo'sh qoldirilsa — o'zbekcha asl
+        card.setTopicEn(optional(request.topicEn()));
+        card.setQuestionEn(optional(request.questionEn()));
+        card.setFactEn(optional(request.factEn()));
+        card.setDetailEn(optional(request.detailEn()));
     }
 
     private FactCardDto toDto(FactCard c) {
@@ -172,6 +180,7 @@ public class AdminFactCardController {
                 c.getQuestionUz(), c.getFactUz(), c.getDetailUz(),
                 c.getKeywords() == null ? List.of() : c.getKeywords(),
                 c.getSource(), c.isVerified(), usedInQuiz, usedInChat,
-                c.getTopicRu(), c.getQuestionRu(), c.getFactRu(), c.getDetailRu());
+                c.getTopicRu(), c.getQuestionRu(), c.getFactRu(), c.getDetailRu(),
+                c.getTopicEn(), c.getQuestionEn(), c.getFactEn(), c.getDetailEn());
     }
 }

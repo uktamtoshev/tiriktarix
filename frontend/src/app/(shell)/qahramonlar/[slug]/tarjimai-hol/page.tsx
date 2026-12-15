@@ -35,6 +35,16 @@ const TXT = {
     sources: "Использованная литература",
     unverified: "Текст проходит проверку методиста.",
   },
+  en: {
+    notFound: "The ancestor was not found.",
+    loading: "Loading…",
+    backToChat: (name: string) => `Chat: ${name}`,
+    overline: "Biography",
+    title: "Life",
+    empty: "This ancestor's biography has not been compiled yet.",
+    sources: "Literature used",
+    unverified: "The text is being checked by the methodologist.",
+  },
   uz: {
     notFound: "Ajdod topilmadi.",
     loading: "Yuklanmoqda…",

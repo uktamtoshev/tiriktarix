@@ -5,6 +5,7 @@ import { Lang, pick, useT } from "@/lib/lang";
 
 const TXT = {
   ru: { photo: "Фотография", miniature: "Миниатюра", artwork: "Представление художника" },
+  en: { photo: "Photograph", miniature: "Miniature", artwork: "Artist's impression" },
   uz: { photo: "Fotosurat", miniature: "Miniatura", artwork: "Rassom tasavvuri" },
   uk: { photo: "Фотографія", miniature: "Мініатюра", artwork: "Уявлення художника" },
 };

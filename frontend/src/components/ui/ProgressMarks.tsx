@@ -24,6 +24,18 @@ const TXT = {
     noData: "ещё нет",
     done: "есть",
   },
+  en: {
+    unsolved: "Not solved yet",
+    best: (n: number, total: number, level: string) => `Best: ${n}/${total} · ${level}`,
+    levels: { EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" } as Record<QuizDifficulty, string>,
+    talked: "chatted",
+    quiz: "mini-quiz",
+    liteTalked: "✓ chat",
+    liteQuiz: "✓ quiz",
+    progressAria: "Progress with the ancestor",
+    noData: "not yet",
+    done: "done",
+  },
   uz: {
     unsolved: "Hali yechilmagan",
     best: (n: number, total: number, level: string) => `Eng yaxshi: ${n}/${total} · ${level}`,

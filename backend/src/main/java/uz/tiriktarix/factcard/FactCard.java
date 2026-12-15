@@ -66,6 +66,48 @@ public class FactCard {
 
     private String detailRu;
 
+    // ===== Inglizcha matn (V357). NULL — interfeys o'zbekcha aslini beradi. =====
+
+    private String topicEn;
+
+    private String questionEn;
+
+    private String factEn;
+
+    private String detailEn;
+
+    public String getTopicEn() {
+        return topicEn;
+    }
+
+    public String getQuestionEn() {
+        return questionEn;
+    }
+
+    public String getFactEn() {
+        return factEn;
+    }
+
+    public String getDetailEn() {
+        return detailEn;
+    }
+
+    public void setTopicEn(String topicEn) {
+        this.topicEn = topicEn;
+    }
+
+    public void setQuestionEn(String questionEn) {
+        this.questionEn = questionEn;
+    }
+
+    public void setFactEn(String factEn) {
+        this.factEn = factEn;
+    }
+
+    public void setDetailEn(String detailEn) {
+        this.detailEn = detailEn;
+    }
+
     public Long getId() {
         return id;
     }

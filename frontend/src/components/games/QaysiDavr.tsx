@@ -16,6 +16,14 @@ const TXT = {
     yourPick: "Твой ответ",
     right: "Верно",
   },
+  en: {
+    hero: "Ancestor",
+    event: "Event",
+    question: "Which era does it belong to?",
+    progress: (i: number, n: number) => `${i} of ${n}`,
+    yourPick: "Your answer",
+    right: "Correct",
+  },
   uz: {
     hero: "Ajdod",
     event: "Voqea",

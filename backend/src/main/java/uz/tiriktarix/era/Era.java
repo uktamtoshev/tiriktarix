@@ -149,4 +149,36 @@ public class Era {
     public void setCountry(String country) {
         this.country = country;
     }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String nameEn;
+
+    private String descriptionEn;
+
+    private String biographyEn;
+
+    public String getNameEn() {
+        return nameEn;
+    }
+
+    public void setNameEn(String nameEn) {
+        this.nameEn = nameEn;
+    }
+
+    public String getDescriptionEn() {
+        return descriptionEn;
+    }
+
+    public void setDescriptionEn(String descriptionEn) {
+        this.descriptionEn = descriptionEn;
+    }
+
+    public String getBiographyEn() {
+        return biographyEn;
+    }
+
+    public void setBiographyEn(String biographyEn) {
+        this.biographyEn = biographyEn;
+    }
 }

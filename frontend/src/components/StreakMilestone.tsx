@@ -7,6 +7,7 @@ import { ruPlural, useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
 import Button from "@/components/ui/Button";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
+import { byLang } from "@/lib/pickText";
 
 /**
  * Seriya bosqichi bayrami (B05): 3/7/14/30/100 kunda pergamentdagi «muhr» ekrani.
@@ -30,6 +31,14 @@ const TXT = {
     go: "Продолжаем!",
     days: "дн.",
     seal: "Печать серии",
+  },
+  en: {
+    title: (n: number) => `${n}-day streak!`,
+    text: "The seal is set — history remembers you",
+    item: (name: string) => `Gear unlocked: ${name}`,
+    go: "Let's go on!",
+    days: "d.",
+    seal: "Streak seal",
   },
 };
 
@@ -84,7 +93,7 @@ export default function StreakMilestone({
       .then((state) => {
         const item = pickMilestoneItem(state.items ?? [], milestone);
         if (!cancelled && item) {
-          setItemName(lang === "ru" && item.nameRu ? item.nameRu : item.nameUz);
+          setItemName(byLang(lang, item.nameUz, item.nameRu, item.nameEn));
         }
       })
       .catch(() => {});

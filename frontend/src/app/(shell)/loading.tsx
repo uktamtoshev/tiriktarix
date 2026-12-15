@@ -6,6 +6,7 @@ import { useT, type Texts } from "@/lib/lang";
 const TXT: Texts<{ loading: string }> = {
   uz: { loading: "Yuklanmoqda…" },
   ru: { loading: "Загрузка…" },
+  en: { loading: "Loading…" },
 };
 
 /**

@@ -103,6 +103,37 @@ const TXT: Texts<QachonTxt> = {
       )} — 100 очков.`,
     scaleAria: (g, e) => `Твой ответ: ${g}, верный год: ${e}`,
   },
+  en: {
+    askEvent: "When was it?",
+    askBirth: "Year of birth",
+    progress: (i, n) => `${i} of ${n}`,
+    sliderAria: "Pick a year",
+    minus: (n) => `${n} ${n === 1 ? "year" : "years"} earlier`,
+    plus: (n) => `${n} ${n === 1 ? "year" : "years"} later`,
+    answer: "Answer",
+    you: "You",
+    summary: (g, e, diff, p) =>
+      `Your answer: ${g} · Correct: ${e} · ${
+        diff === 0 ? "The exact year!" : `off by ${diff} ${diff === 1 ? "year" : "years"}`
+      } · +${p} ${p === 1 ? "point" : "points"}`,
+    grade: (p) =>
+      p >= 100
+        ? "Exactly!"
+        : p >= 50
+          ? "Very close!"
+          : p > 0
+            ? "Close"
+            : "Quite far — you'll get it next time",
+    finish: "Result",
+    points: "game points",
+    best: (n) => `Record: ${n} ${n === 1 ? "point" : "points"}`,
+    noAnswer: "no answer",
+    row: (e, g, p) => `${e} · you: ${g} · +${p}`,
+    checkFailed: "Could not check the answer",
+    hint: (tol) =>
+      `Move the slider or press the buttons. The closer, the more points: ±${tol} ${tol === 1 ? "year" : "years"} — 100 points.`,
+    scaleAria: (g, e) => `Your answer: ${g}, the correct year: ${e}`,
+  },
 };
 
 /** «ok» chegarasi (server `QACHON_CLOSE` bilan bir xil): rangni matn ham takrorlaydi. */

@@ -30,6 +30,7 @@ import NextSteps from "@/components/NextSteps";
 import { quizExplanation, quizQuestion } from "@/lib/content.ru";
 import { DeckCard, quizToDeck, saveQuizDeck } from "@/lib/flashcards";
 import { useHtmlFlag } from "@/lib/useHtmlFlag";
+import { byLang } from "@/lib/pickText";
 
 const TXT = {
   ru: {
@@ -83,6 +84,58 @@ const TXT = {
     sealedConfirm: "После отправки ответы изменить нельзя",
     sealedMascot: "Ответы приняты! Результат увидишь после срока.",
     sealedSend: "Да, отправить",
+  },
+  en: {
+    unlocked: (name: string) => `New gear unlocked: ${name}!`,
+    perfectStreak: (days: number) => `Not a single mistake! Your streak is ${days} d., you are a champion! 🔥`,
+    perfectMascot: "Well done! Not one mistake! 🎉",
+    goodXp: (xp: number) => `A good result! You earned +${xp} XP!`,
+    goodPractice: "A good result! This was practice — beat your record and you will get XP.",
+    sadMascot: "Don't be sad… Shall we read the cards and try again?",
+    shieldSaved: "The shield saved your streak 🛡️",
+    shieldKept: "🛡️ The shield saved your streak",
+    shieldGained: "🛡️ +1 shield: a quiz with no mistakes!",
+    noQuestions: "No questions found.",
+    unlockedTitle: "New gear unlocked",
+    equipInArmoury: "Equip in the Armoury →",
+    resultTitle: "Challenge result",
+    perfect: "Excellent! All answers are correct.",
+    good: "A good result! Try again.",
+    retry: "Try again — history takes patience.",
+    practiceMode: "Practice mode — XP is given for the first attempt or a new record",
+    practiceHint: (pct: number) => `Practice mode — beat your record (${pct}%) and get half the XP`,
+    recordBeaten: (xp: number) => `Record beaten! +${xp} XP`,
+    recordMascot: "A record! You outdid yourself",
+    streakBadge: (n: number) => `${n} in a row!`,
+    streakBonus: (n: number) => `+${n} XP for the streak`,
+    unanswered: "Unanswered — counted as wrong",
+    correctAnswer: "Correct answer:",
+    prev: "← Previous",
+    next: "Next →",
+    hint: "Hint",
+    hintCost: "With a hint — half the XP",
+    noHint: "There is no hint for this question",
+    hintFailed: "Could not load the hint",
+    hintBadge: "with a hint",
+    timerPaused: "The timer is paused — read the explanation and press \"Next\"",
+    submitting: "Sending…",
+    finish: "Finish",
+    unansweredLeft: (n: number) => `${n} unanswered left. Finish anyway?`,
+    finishAnyway: "Yes, finish",
+    backToQuestions: "Back to the questions",
+    submitFailed: "Could not send the answers — the connection seems lost. The answers are saved, you can send them again.",
+    submitRetry: "Send again",
+    reviewNow: "Review the mistakes now",
+    studyThese: "Study these questions",
+    reviewClosed: (n: number) => `Mistakes closed: ${n}`,
+    reviewRule: "A mistake is closed after two correct answers in a row",
+    reviewCelebrate: (n: number) => `Well done! Mistakes closed: ${n}`,
+    reviewKeepGoing: "Keep going — it will close next time",
+    reviewAgain: "Review the rest",
+    reviewBack: "Back to the challenges",
+    sealedConfirm: "After sending, the answers cannot be changed",
+    sealedMascot: "Answers received! You will see the result after the deadline.",
+    sealedSend: "Yes, send",
   },
   uz: {
     unlocked: (name: string) => `Yangi jihoz ochildi: ${name}!`,
@@ -597,7 +650,7 @@ export default function QuizRunner({
               {t.unlockedTitle}
             </p>
             <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
-              {result.newlyUnlocked.map((u) => (lang === "ru" && u.nameRu ? u.nameRu : u.nameUz)).join(" · ")}
+              {result.newlyUnlocked.map((u) => byLang(lang, u.nameUz, u.nameRu, u.nameEn)).join(" · ")}
             </p>
             <Link
               href="/qurolxona"
@@ -947,7 +1000,7 @@ export default function QuizRunner({
         {hint && (
           <Panel tone="parchment" className="p-4">
             <p className="text-sm leading-relaxed text-[#2b2415]">
-              {lang === "ru" && hint.hintRu ? hint.hintRu : hint.hintUz}
+              {byLang(lang, hint.hintUz, hint.hintRu, hint.hintEn)}
             </p>
             <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5f4a12]">
               {t.hintCost}

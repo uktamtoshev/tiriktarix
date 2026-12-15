@@ -9,6 +9,7 @@ import { useLang, useT } from "@/lib/lang";
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
 import { Star } from "@/components/ui/Ornament";
+import { byLang } from "@/lib/pickText";
 
 /**
  * O'yin natijasini yuborish (hamma o'yinlar uchun umumiy): bir marta yuboradi, xatoda
@@ -137,7 +138,7 @@ export default function GameResultPanel({
     if (result.newlyUnlocked.length > 0) {
       fireConfetti();
       const first = result.newlyUnlocked[0];
-      tellMascot("celebrate", ui.unlocked((lang === "ru" && first.nameRu) || first.nameUz));
+      tellMascot("celebrate", ui.unlocked(byLang(lang, first.nameUz, first.nameRu, first.nameEn)));
     } else if (perfect) {
       fireConfetti();
       tellMascot("celebrate", ui.perfect);

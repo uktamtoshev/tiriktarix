@@ -1,5 +1,7 @@
 package uz.tiriktarix.avatar;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -110,5 +112,27 @@ public class Archetype {
 
     public Integer getOrdinal() {
         return ordinal;
+    }
+
+    // ===== Inglizcha matn (V404). NULL — interfeys o'zbekcha asl matnni beradi. =====
+
+    private String nameEn;
+
+    private String taglineEn;
+
+    public String getNameEn() {
+        return nameEn;
+    }
+
+    public void setNameEn(String nameEn) {
+        this.nameEn = nameEn;
+    }
+
+    public String getTaglineEn() {
+        return taglineEn;
+    }
+
+    public void setTaglineEn(String taglineEn) {
+        this.taglineEn = taglineEn;
     }
 }

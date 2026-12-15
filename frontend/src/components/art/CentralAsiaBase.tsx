@@ -26,6 +26,15 @@ const TXT = {
     tyanshan: "ТЯНЬ-ШАНЬ",
     pomir: "ПАМИР",
   },
+  en: {
+    qizilqum: "KYZYLKUM",
+    qoraqum: "KARAKUM",
+    orol: "ARAL SEA",
+    amudaryo: "AMU DARYA",
+    sirdaryo: "SYR DARYA",
+    tyanshan: "TIEN SHAN",
+    pomir: "PAMIR",
+  },
   uz: {
     qizilqum: "QIZILQUM",
     qoraqum: "QORAQUM",

@@ -64,6 +64,21 @@ const TXT = {
     lower: (pct: number | null) => (pct === null ? "Результат ниже порога" : `Результат ниже порога: ${pct}%`),
     region: "Задания учителя",
   },
+  en: {
+    overline: "Teacher's assignment",
+    start: "Start",
+    retry: "Try more",
+    minScore: (n: number) => `At least ${n}% needed`,
+    left: (n: number) => {
+      const a = Math.abs(n);
+      const word = a === 1 ? "day" : "days";
+      return n > 0 ? `${n} ${word} left` : n === 0 ? "Today is the last day" : `Overdue (${a} ${word})`;
+    },
+    doneOnTime: (xp: number) => `Done ✓ +${xp} XP`,
+    doneLate: (xp: number) => `Done (late) +${xp} XP`,
+    lower: (pct: number | null) => (pct === null ? "Result below the threshold" : `Result below the threshold: ${pct}%`),
+    region: "Teacher's assignments",
+  },
 };
 
 export default function AssignmentCard({ compact = false }: { compact?: boolean }) {

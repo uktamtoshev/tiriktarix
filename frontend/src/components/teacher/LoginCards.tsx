@@ -7,6 +7,7 @@ import { useT } from "@/lib/lang";
 const TXT = {
   uz: { brand: "Tirik tarix", site: "Sayt", login: "Login", password: "Parol", code: "Sinf kodi", qr: "Kirish sahifasi uchun QR kod", scissors: "✂" },
   ru: { brand: "Живая история", site: "Сайт", login: "Логин", password: "Пароль", code: "Код класса", qr: "QR-код страницы входа", scissors: "✂" },
+  en: { brand: "Living History", site: "Site", login: "Login", password: "Password", code: "Class code", qr: "Sign-in page QR code", scissors: "✂" },
 };
 
 /** Bir A4 sahifaga 2×4 = 8 ta kartochka sig'adi. */

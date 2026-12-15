@@ -142,6 +142,7 @@ export function partnerName(name: string | null | undefined, lang: Lang | "uk"):
   const n = name?.trim();
   if (n) return n;
   if (lang === "ru") return "Одноклассник";
+  if (lang === "en") return "Classmate";
   if (lang === "uk") return "Однокласник";
   return "Sinfdosh";
 }

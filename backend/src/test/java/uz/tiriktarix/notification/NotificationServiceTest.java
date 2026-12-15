@@ -216,7 +216,7 @@ class NotificationServiceTest {
 
     private static AchievementService.Achievement ach(String code, boolean earned) {
         return new AchievementService.Achievement(code, "Nom " + code, "tavsif", "🏆", earned, 1, 1,
-                "Имя " + code, "описание");
+                "Имя " + code, "описание", null, null);
     }
 
     @Test

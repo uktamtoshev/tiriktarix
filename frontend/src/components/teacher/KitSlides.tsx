@@ -44,6 +44,24 @@ const TXT = {
     questionOf: (i: number, n: number) => `Вопрос ${i} / ${n}`,
     slides: "Слайды урока",
   },
+  en: {
+    back: "← Back to the lesson",
+    prev: "Back",
+    next: "Next",
+    reveal: "Show the answer",
+    fullscreen: "Full screen",
+    exitFullscreen: "Exit full screen",
+    events: "Events of the era",
+    heroes: "Ancestors of the era",
+    questionsIntro: (n: number) => `${n} questions — find the answer together with the class`,
+    correct: "Correct answer",
+    end: "Lesson over",
+    endHint: "Thank you! Now you can move on to the class battle or an assignment.",
+    counter: (i: number, n: number) => `${i} / ${n}`,
+    hint: "Space or → — next, ← — back, F — full screen",
+    questionOf: (i: number, n: number) => `Question ${i} / ${n}`,
+    slides: "Lesson slides",
+  },
 };
 
 type Slide =

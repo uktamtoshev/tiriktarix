@@ -89,6 +89,35 @@ export default function AdminFactCardsPage() {
         rows: 6,
         inTable: false,
       },
+      // ===== Английский перевод (V357). Пусто — показывается узбекский оригинал. =====
+      {
+        name: "topicEn",
+        label: "Тема · EN",
+        inTable: false,
+        hint: "Пусто — в английском интерфейсе покажется узбекский оригинал. Перевод не проверен методистом",
+      },
+      {
+        name: "questionEn",
+        label: "Вопрос · EN",
+        type: "textarea",
+        rows: 2,
+        inTable: false,
+      },
+      {
+        name: "factEn",
+        label: "Текст факта · EN",
+        type: "textarea",
+        rows: 5,
+        inTable: false,
+        hint: "Голос предка от первого лица. Даты, имена и названия не меняются",
+      },
+      {
+        name: "detailEn",
+        label: "Подробно · EN",
+        type: "textarea",
+        rows: 6,
+        inTable: false,
+      },
       {
         name: "keywords",
         label: "Ключевые слова",

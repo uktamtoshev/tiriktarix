@@ -20,6 +20,12 @@ const TXT: Texts<{ title: string; hint: string; retry: string; home: string }> =
     retry: "Попробовать снова",
     home: "На главную",
   },
+  en: {
+    title: "Something broke",
+    hint: "It is not your fault. Try again or go back to the home page.",
+    retry: "Try again",
+    home: "Home",
+  },
 };
 
 /**

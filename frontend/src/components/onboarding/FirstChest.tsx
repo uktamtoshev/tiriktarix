@@ -8,6 +8,7 @@ import { useLite } from "@/lib/lite";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { Star } from "@/components/ui/Ornament";
+import { byLang } from "@/lib/pickText";
 
 /**
  * «Birinchi sandiq» (B34): 3 savoldan keyin bolaning birinchi mukofoti.
@@ -26,6 +27,15 @@ const TXT = {
     repeat: "Первый сундук уже был открыт раньше.",
     unlocked: (name: string) => `Новый предмет: ${name}`,
     chestAria: "Открытый сундук",
+  },
+  en: {
+    title: "First chest",
+    mascot: "The first chest is yours!",
+    score: (s: number, n: number) => `Correct ${s} of ${n}`,
+    empty: "No XP this time — but there will be more later!",
+    repeat: "The first chest has already been opened.",
+    unlocked: (name: string) => `New item: ${name}`,
+    chestAria: "Open chest",
   },
   uz: {
     title: "Birinchi sandiq",
@@ -86,7 +96,7 @@ export default function FirstChest({ result }: { result: StarterDone }) {
   }, []);
 
   const unlocked = result.newlyUnlocked?.[0];
-  const unlockedName = unlocked ? ((lang === "ru" && unlocked.nameRu) || unlocked.nameUz) : null;
+  const unlockedName = unlocked ? byLang(lang, unlocked.nameUz, unlocked.nameRu, unlocked.nameEn) : null;
 
   return (
     <div data-testid="first-chest">

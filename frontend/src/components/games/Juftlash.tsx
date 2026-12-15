@@ -23,6 +23,7 @@ import GameResultPanel, { GameSubmitStatus, useGameFinish } from "@/components/g
 const KINDS = {
   uz: { hero: "Ajdodlar", title: "Unvonlar", event: "Voqealar", year: "Yillar" } as Record<string, string>,
   ru: { hero: "Предки", title: "Титулы", event: "События", year: "Годы" } as Record<string, string>,
+  en: { hero: "Ancestors", title: "Titles", event: "Events", year: "Years" } as Record<string, string>,
 };
 
 /** To'g'ri juftni yashirishdan oldingi yashil lahza (engil rejimda — darhol). */

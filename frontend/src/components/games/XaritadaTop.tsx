@@ -44,6 +44,20 @@ const TXT = {
       "С клавиатуры: Tab — перейти к карте, стрелки — двигать метку (Shift — быстрее), Enter или пробел — выбрать место.",
     progress: (i: number, n: number) => `${i} из ${n}`,
   },
+  en: {
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "Whole map",
+    find: "Find on the map:",
+    attemptsLeft: (n: number) => (n === 1 ? "1 attempt left" : `Attempts left: ${n}`),
+    hit: "Correct!",
+    miss: "Missed — try again.",
+    shown: "This is where the city is.",
+    mapAria: "Map of Central Asia. Tap the place where the city is.",
+    keyboardHint:
+      "With the keyboard: Tab — go to the map, arrows — move the marker (Shift — faster), Enter or Space — choose the place.",
+    progress: (i: number, n: number) => `${i} of ${n}`,
+  },
   uz: {
     find: "Xaritada top:",
     attemptsLeft: (n: number) => (n === 1 ? "1 ta urinish qoldi" : `Urinishlar: ${n}`),

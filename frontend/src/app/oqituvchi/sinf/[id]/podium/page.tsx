@@ -35,6 +35,19 @@ const TXT = {
     placeLabel: (n: number) => `${n}-е место`,
     autoRefresh: "Обновляется каждую минуту",
   },
+  en: {
+    loading: "Loading…",
+    back: "← Class",
+    title: "Podium of the week",
+    titleAll: "Best of all time",
+    fullscreen: "Full screen",
+    exitFullscreen: "Exit full screen",
+    periodLabel: "Ranking period",
+    empty: "Nobody has earned XP in this period yet.",
+    others: "Others",
+    placeLabel: (n: number) => `Place ${n}`,
+    autoRefresh: "Refreshes every minute",
+  },
 };
 
 /** Podium faqat ikki davrni ko'rsatadi: hafta va butun vaqt. */

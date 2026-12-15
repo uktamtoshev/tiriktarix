@@ -5,6 +5,7 @@ import { useT } from "@/lib/lang";
 
 const TXT = {
   ru: { label: "Таблица лидеров", aria: "Открыть таблицу лидеров" },
+  en: { label: "Leaderboard", aria: "Open the leaderboard" },
   uz: { label: "Reyting jadvali", aria: "Reyting jadvalini ochish" },
   uk: { label: "Таблиця лідерів", aria: "Відкрити таблицю лідерів" },
 };

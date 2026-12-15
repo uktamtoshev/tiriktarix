@@ -26,7 +26,10 @@ public class HeroController {
                           String portraitCaptionRu,
                           String fameTier, int fameScore,
                           // V348: ruscha tarjimai hol va qisqacha ma'lumot — faqat shu (to'liq) javobda
-                          String biographyRu, String summaryRu) {
+                          String biographyRu, String summaryRu,
+                          // V404: inglizcha matn (NULL — interfeys o'zbekchani ko'rsatadi)
+                          String nameEn, String titleEn, String bioEn, String greetingEn,
+                          String portraitCaptionEn, String biographyEn, String summaryEn) {
 
         static HeroDto from(Hero h) {
             return new HeroDto(h.getId(), h.getSlug(), h.getNameUz(), h.getTitleUz(),
@@ -40,7 +43,9 @@ public class HeroController {
                     h.getNameRu(), h.getTitleRu(), h.getBioRu(),
                     h.getPortraitCaptionRu(),
                     h.getFameTier(), h.getFameScore(),
-                    h.getBiographyRu(), h.getSummaryRu());
+                    h.getBiographyRu(), h.getSummaryRu(),
+                    h.getNameEn(), h.getTitleEn(), h.getBioEn(), h.getGreetingEn(),
+                    h.getPortraitCaptionEn(), h.getBiographyEn(), h.getSummaryEn());
         }
     }
 
@@ -60,7 +65,9 @@ public class HeroController {
                               String portraitCaptionUz, String portraitSource,
                               String accent, String fameTier, int fameScore,
                               String nameRu, String titleRu, String bioRu,
-                              String portraitCaptionRu) {
+                              String portraitCaptionRu,
+                              String nameEn, String titleEn, String bioEn, String greetingEn,
+                              String portraitCaptionEn) {
 
         static HeroListDto from(Hero h) {
             return new HeroListDto(h.getId(), h.getSlug(), h.getNameUz(), h.getTitleUz(),
@@ -70,7 +77,9 @@ public class HeroController {
                     h.getPortraitCaptionUz(), h.getPortraitSource(),
                     h.getAccent(), h.getFameTier(), h.getFameScore(),
                     h.getNameRu(), h.getTitleRu(), h.getBioRu(),
-                    h.getPortraitCaptionRu());
+                    h.getPortraitCaptionRu(),
+                    h.getNameEn(), h.getTitleEn(), h.getBioEn(), h.getGreetingEn(),
+                    h.getPortraitCaptionEn());
         }
     }
 

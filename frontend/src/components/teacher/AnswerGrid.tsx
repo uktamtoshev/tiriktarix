@@ -24,6 +24,16 @@ const TXT = {
     caption: "По вопросам: ученик × вопрос",
     noData: "Ответов на вопросы пока нет.",
   },
+  en: {
+    pupil: "Pupil",
+    correctPct: "% correct",
+    ok: "Correct",
+    wrong: "Wrong",
+    empty: "No answer",
+    legend: "Questions",
+    caption: "By question: pupil × question",
+    noData: "No answers to the questions yet.",
+  },
 };
 
 /**

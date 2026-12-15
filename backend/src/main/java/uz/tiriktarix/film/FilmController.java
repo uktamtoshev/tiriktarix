@@ -30,13 +30,15 @@ public class FilmController {
     public record FilmDto(Long id, Long eraId, Long heroId, String titleUz, String kind,
                           Integer durationMinutes, String synopsisUz, String posterEmoji,
                           String status, String videoUrl, String source, boolean verified,
-                          String titleRu, String synopsisRu) {
+                          String titleRu, String synopsisRu,
+                          String titleEn, String synopsisEn) {
 
         static FilmDto from(Film f) {
             return new FilmDto(f.getId(), f.getEraId(), f.getHeroId(), f.getTitleUz(), f.getKind(),
                     f.getDurationMinutes(), f.getSynopsisUz(), f.getPosterEmoji(), f.getStatus(),
                     f.getVideoUrl(), f.getSource(), f.isVerified(),
-                    f.getTitleRu(), f.getSynopsisRu());
+                    f.getTitleRu(), f.getSynopsisRu(),
+                    f.getTitleEn(), f.getSynopsisEn());
         }
     }
 

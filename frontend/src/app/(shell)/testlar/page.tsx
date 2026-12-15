@@ -102,6 +102,61 @@ const TXT = {
     gamesTitle: "Одна тема — шесть игр",
     gamesAria: "Игры",
   },
+  en: {
+    difficulty: {
+      EASY: {
+        label: "Easy",
+        desc: "No timer — think calmly.",
+        xp: "80%+ correct: +15 XP · 50%+: +5 XP",
+      },
+      MEDIUM: {
+        label: "Medium",
+        desc: "Two minutes for everything.",
+        xp: "80%+ correct: +25 XP · 50%+: +15 XP",
+      },
+      HARD: {
+        label: "Hard",
+        desc: "Just one minute — be quick!",
+        xp: "80%+ correct: +35 XP · 50%+: +20 XP",
+      },
+    },
+    otherEra: "Another era",
+    test: "Challenge",
+    loadingQuestions: "Loading the questions…",
+    pickWeapon: "Choose your weapon",
+    pickWeaponSubtitle:
+      "The harder the level, the more XP. Questions are drawn at random from the era's bank, mistakes are reviewed at the end.",
+    goldNeed: (n: number) =>
+      `${n} more ${n === 1 ? "correct answer" : "correct answers"} to gold`,
+    goldDone: "Gold earned ✓",
+    bestPrefix: (n: number, total: number) => `Best: ${n}/${total}`,
+    xpRules:
+      "Full XP for the first attempt, half for a beaten record; every 5 correct in a row +1 XP",
+    seconds: (n: number) => `${n} seconds`,
+    noTimer: "No timer",
+    overline: "Gate V",
+    title: "Challenges",
+    subtitle:
+      "Pick an era and a weapon, test your knowledge and earn XP. Every mistake comes with an explanation.",
+    startTest: "Start the challenge",
+    yourGrade: "Your grade",
+    questionsN: (n: number) => `${n} ${n === 1 ? "question" : "questions"}`,
+    back: "Back",
+    resumeTitle: (era: string, level: string) => `Unfinished challenge: ${era} · ${level}`,
+    resumeGo: "Continue",
+    resumeCancel: "Delete the draft",
+    reviewTitle: (n: number) => `Mistakes notebook: ${n}`,
+    reviewDue: (n: number) => `Ready for review: ${n}`,
+    reviewGo: "Review",
+    studyLast: "Study (the last quiz)",
+    studyTitle: "Quiz questions",
+    reviewEmpty: "No mistakes — well done",
+    reviewNotYet: "Too early to review — mistakes will return on their day",
+    reviewBack: "Challenges",
+    reviewHeading: "Mistakes notebook",
+    gamesTitle: "One topic — six games",
+    gamesAria: "Games",
+  },
   uz: {
     difficulty: {
       EASY: {

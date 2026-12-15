@@ -105,6 +105,7 @@ const REDUCED_MS = 2500;
 
 const TXT = {
   ru: { subtitle: "Говори с предками", skip: "Пропустить", label: "Заставка Tirik tarix", cue: "Нажми, чтобы продолжить" },
+  en: { subtitle: "Talk to the ancestors", skip: "Skip", label: "Tirik tarix intro", cue: "Tap to continue" },
   uz: { subtitle: "Ajdodlar bilan gaplash", skip: "O'tkazib yuborish", label: "Tirik tarix kirish sahnasi", cue: "Davom etish uchun bos" },
   uk: { subtitle: "Говори з предками", skip: "Пропустити", label: "Заставка Tirik tarix", cue: "Натисни, щоб продовжити" },
 };

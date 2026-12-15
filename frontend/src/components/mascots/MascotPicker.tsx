@@ -7,6 +7,7 @@ import Button from "@/components/ui/Button";
 
 const TXT = {
   ru: { random: "🎲 Случайный", chosen: "Твой маскот", pick: "Нажми на картинку, чтобы выбрать" },
+  en: { random: "🎲 Random", chosen: "Your mascot", pick: "Tap a picture to choose" },
   uz: { random: "🎲 Tasodifiy", chosen: "Sening maskoting", pick: "Tanlash uchun rasm ustiga bos" },
   uk: { random: "🎲 Випадковий", chosen: "Твій маскот", pick: "Натисни на картинку, щоб обрати" },
 };

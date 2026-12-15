@@ -10,6 +10,7 @@ import { errorText, LessonKit, TeacherApiError, teacherApi } from "@/lib/teacher
 const TXT = {
   uz: { loading: "Yuklanmoqda…", notFound: "Bunday davr topilmadi", failed: "To'plamni yuklab bo'lmadi" },
   ru: { loading: "Загрузка…", notFound: "Такая эпоха не найдена", failed: "Не удалось загрузить набор" },
+  en: { loading: "Loading…", notFound: "No such era found", failed: "Could not load the kit" },
 };
 
 /** «Slaydlar» sahifasi (B92): /oqituvchi/dars/{davr}/slaydlar — proyektor uchun. ?hero=slug — shu ajdod savollari birinchi. */

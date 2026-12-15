@@ -38,6 +38,18 @@ const TXT = {
     microTitle: "Короткий урок: 5 карточек и 3 вопроса",
     microStart: "Начать микро-урок",
   },
+  en: {
+    loading: "Loading…",
+    notFound: "The era was not found.",
+    backToEvents: "Events of the era",
+    overline: "About the era",
+    empty: "A detailed text for this era has not been compiled yet.",
+    sources: "Literature used",
+    unverified: "The text is being checked by the methodologist.",
+    microOverline: "3 minutes",
+    microTitle: "A short lesson: 5 cards and 3 questions",
+    microStart: "Start the micro-lesson",
+  },
   uz: {
     loading: "Yuklanmoqda…",
     notFound: "Davr topilmadi.",

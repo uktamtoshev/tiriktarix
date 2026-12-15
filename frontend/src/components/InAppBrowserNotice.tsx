@@ -20,6 +20,13 @@ const TXT = {
     close: "Закрыть",
     aria: "Совет открыть в браузере",
   },
+  en: {
+    text: "Opened inside Telegram. In a browser (Chrome or Safari) you can install the site on your phone and stay signed in.",
+    copy: "Copy link",
+    copied: "Copied ✓",
+    close: "Close",
+    aria: "Tip: open in a browser",
+  },
 };
 
 /** Faol sahifalarda (test, o'yin, shakl) maslahat tugmalarni to'smasin. */

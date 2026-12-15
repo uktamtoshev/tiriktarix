@@ -19,6 +19,7 @@ import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { quizQuestion } from "@/lib/content.ru";
 import QuestionFeedback from "@/components/QuestionFeedback";
+import { byLang } from "@/lib/pickText";
 
 const TXT = {
   ru: {
@@ -39,6 +40,25 @@ const TXT = {
     next: "Следующий →",
     submitting: "Отправляется…",
     finish: "Завершить",
+  },
+  en: {
+    unlocked: (name: string) => `New gear unlocked: ${name}!`,
+    xpEarned: (xp: number) => `+${xp} XP for the film quiz!`,
+    goodTry: "A good result! This was practice — XP is given on the first attempt.",
+    tryAgainMascot: "Rewatch the film and try again!",
+    noQuestions: "There are no questions for this film yet.",
+    unlockedTitle: "New gear unlocked",
+    equipInArmoury: "Equip in the Armoury →",
+    resultTitle: "Film quiz result",
+    great: "Excellent! You watched the film carefully.",
+    good: "A good result! Try again.",
+    tryAgain: "Rewatch the film and try again!",
+    practiceMode: "Practice mode — XP is given only on the first attempt",
+    needed: (n: number) => `To get XP you needed at least ${n} correct answers.`,
+    retry: "Again",
+    next: "Next →",
+    submitting: "Sending…",
+    finish: "Finish",
   },
   uz: {
     unlocked: (name: string) => `Yangi jihoz ochildi: ${name}!`,
@@ -186,7 +206,7 @@ export default function FilmQuiz({
               {t.unlockedTitle}
             </p>
             <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
-              {result.newlyUnlocked.map((u) => (lang === "ru" && u.nameRu ? u.nameRu : u.nameUz)).join(" · ")}
+              {result.newlyUnlocked.map((u) => byLang(lang, u.nameUz, u.nameRu, u.nameEn)).join(" · ")}
             </p>
             <Link
               href="/qurolxona"

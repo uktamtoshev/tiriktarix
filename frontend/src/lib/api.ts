@@ -29,6 +29,10 @@ export type Era = {
   /** Ruscha matn (V102). null — interfeys o'zbekcha aslini ko'rsatadi. */
   nameRu: string | null;
   descriptionRu: string | null;
+  // Inglizcha matn (V404). null — o'zbekcha asl ko'rsatiladi.
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  biographyEn?: string | null;
 };
 
 export type Hero = {
@@ -87,6 +91,14 @@ export type Hero = {
   fameTier: "S" | "A" | "B" | "C";
   /** Daraja ichidagi tartib (0–100), kattasi yuqorida. */
   fameScore: number;
+  // Inglizcha matn (V404). null — o'zbekcha asl ko'rsatiladi.
+  nameEn?: string | null;
+  titleEn?: string | null;
+  bioEn?: string | null;
+  greetingEn?: string | null;
+  portraitCaptionEn?: string | null;
+  biographyEn?: string | null;
+  summaryEn?: string | null;
 };
 
 export type HistoricalEvent = {
@@ -101,6 +113,9 @@ export type HistoricalEvent = {
   titleRu: string | null;
   descriptionRu: string | null;
   locationRu: string | null;
+  titleEn?: string | null;
+  descriptionEn?: string | null;
+  locationEn?: string | null;
 };
 
 export type FactCard = {
@@ -125,6 +140,11 @@ export type FactCard = {
   questionRu?: string | null;
   factRu?: string | null;
   detailRu?: string | null;
+  // Inglizcha matn (V357+). null — o'zbekcha asl; metodist tekshirmagan.
+  topicEn?: string | null;
+  questionEn?: string | null;
+  factEn?: string | null;
+  detailEn?: string | null;
 };
 
 export type QuizQuestion = {
@@ -134,6 +154,8 @@ export type QuizQuestion = {
   // ===== Ruscha matn (V108). Variantlar tartibi asl massiv bilan bir xil. =====
   questionRu: string | null;
   optionsRu: string[] | null;
+  questionEn?: string | null;
+  optionsEn?: string[] | null;
 };
 
 /** Test qiyinligi: OSON — taymersiz, O'RTA — 2 daqiqa, QIYIN — 1 daqiqa. */
@@ -211,6 +233,9 @@ export type AnswerReview = {
   heroNameRu?: string | null;
   /** Shu savolda maslahat ishlatilgan (XP yarim). */
   hintUsed?: boolean;
+  explanationEn?: string | null;
+  factEn?: string | null;
+  heroNameEn?: string | null;
 };
 
 /** GET /api/quiz/hint/{id}: kartochkaning birinchi mos jumlasi (ruscha yo'q bo'lsa hintRu null). */
@@ -219,6 +244,7 @@ export type QuizHint = {
   hintUz: string;
   hintRu: string | null;
   factCardId: number | null;
+  hintEn?: string | null;
 };
 
 /** /api/quiz/submit javobi: hintUsed ixtiyoriy, lekin mijoz doim yuboradi. */
@@ -381,6 +407,7 @@ export type Rank = {
   nameUz: string;
   nameRu: string | null;
   emoji: string;
+  nameEn?: string | null;
 };
 
 /** Maskot Ilvirsga xabar yuborish: kayfiyat + gap. */
@@ -404,6 +431,8 @@ export type Achievement = {
   /** Ruscha matn (V107). null — interfeys o'zbekcha aslini ko'rsatadi. */
   titleRu: string | null;
   descriptionRu: string | null;
+  titleEn?: string | null;
+  descriptionEn?: string | null;
 };
 
 export type ProfileStats = {
@@ -863,6 +892,12 @@ export type ChatAnswer = {
    * doim `answerUz` dan o'qiladi — ajdod ovozi o'zbekcha.
    */
   answerRu: string | null;
+  /**
+   * Inglizcha javob: faqat so'rovda `lang: "en"` yuborilganda. Rad javoblari — qat'iy matn,
+   * fakt javobi — modelning kartochka asosidagi tarjimasi (metodist tasdiqlamagan). null —
+   * interfeys o'zbekchasini ko'rsatadi.
+   */
+  answerEn?: string | null;
   refusalType: "NONE" | "NO_FACT" | "OFF_TOPIC";
   source: string | null;
   /** Suhbat uchun XP (B19): ajdodning kunning birinchi fakt javobida 2, qolganda 0. */
@@ -880,6 +915,8 @@ export type ProbeQuestion = {
   questionRu: string | null;
   optionsUz: string[];
   optionsRu: string[] | null;
+  questionEn?: string | null;
+  optionsEn?: string[] | null;
   /** Suhbatda shu paytgacha javob berilgan savollar soni. */
   answered: number;
 };
@@ -889,6 +926,7 @@ export type ProbeResult = {
   correct: boolean;
   factUz: string;
   factRu: string | null;
+  factEn?: string | null;
   source: string | null;
   xpEarned: number;
   totalXp: number;
@@ -961,6 +999,11 @@ const API_ERROR_TEXT: Record<Lang, Record<ApiErrorKind, (status?: number) => str
     offline: () => "Нет связи. Проверь интернет и попробуй ещё раз.",
     timeout: () => "Сервер отвечает слишком долго. Попробуй чуть позже.",
     http: (status) => `Что-то сломалось (${status ?? "?"}). Попробуй ещё раз.`,
+  },
+  en: {
+    offline: () => "No connection. Check your internet and try again.",
+    timeout: () => "The server is taking too long to respond. Try again in a moment.",
+    http: (status) => `Something broke (${status ?? "?"}). Try again.`,
   },
 };
 
@@ -1228,6 +1271,8 @@ export type MapFeature = {
   /** Ruscha matn (V102). null — interfeys o'zbekcha aslini ko'rsatadi. */
   nameRu: string | null;
   descriptionRu: string | null;
+  nameEn?: string | null;
+  descriptionEn?: string | null;
 };
 
 /**
@@ -1251,6 +1296,8 @@ export type Film = {
   /** Ruscha matn (V102). null — interfeys o'zbekcha aslini ko'rsatadi. */
   titleRu: string | null;
   synopsisRu: string | null;
+  titleEn?: string | null;
+  synopsisEn?: string | null;
 };
 
 // ===================== Akkaunt va qahramon jihozlari =====================
@@ -1449,6 +1496,8 @@ export type AvatarItem = {
   descriptionRu: string | null;
   /** COMMON yoki RARE (V308). */
   rarity: Rarity;
+  nameEn?: string | null;
+  descriptionEn?: string | null;
 };
 
 export type AvatarState = {
@@ -1461,7 +1510,13 @@ export type AvatarState = {
 };
 
 /** Sinov natijasida ochilgan jihoz. */
-export type UnlockedItem = { code: string; nameUz: string; nameRu?: string | null; slot: EquipSlot };
+export type UnlockedItem = {
+  code: string;
+  nameUz: string;
+  nameRu?: string | null;
+  nameEn?: string | null;
+  slot: EquipSlot;
+};
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;

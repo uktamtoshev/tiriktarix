@@ -27,6 +27,15 @@ const TXT = {
     note: "Аккаунт тот же, что на сайте. Доступ учителя выдаёт методист. Если вы вошли на сайт учительским аккаунтом — панель откроется сама.",
     failed: "Не удалось войти",
   },
+  en: {
+    platform: "Teacher platform",
+    username: "Nickname",
+    password: "Password",
+    wait: "Please wait…",
+    signIn: "Sign in",
+    note: "The account is the same as on the site. Teacher access is granted by the methodologist. If you signed in to the site with a teacher account, the panel opens by itself.",
+    failed: "Could not sign in",
+  },
 };
 
 /** Platformaga kirish. Bola kirishidan alohida sahifa va alohida token. */

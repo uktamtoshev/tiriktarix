@@ -20,6 +20,12 @@ const TXT: Texts<{ title: string; hint: string; retry: string; home: string }> =
     retry: "Попробовать снова",
     home: "Главная",
   },
+  en: {
+    title: "No internet",
+    hint: "Ilvirs will wait. When the internet is back, everything will be in place — XP and streak too.",
+    retry: "Try again",
+    home: "Home",
+  },
 };
 
 /**

@@ -193,7 +193,11 @@ export function deckQuestion(card: FactCard, lang: Lang): string {
   const text = factCard(card, lang);
   const own = text.question?.trim();
   if (own) return own;
-  return lang === "ru" ? `Что ты знаешь про «${text.topic}»?` : `${text.topic} haqida nima bilasan?`;
+  return lang === "ru"
+    ? `Что ты знаешь про «${text.topic}»?`
+    : lang === "en"
+      ? `What do you know about "${text.topic}"?`
+      : `${text.topic} haqida nima bilasan?`;
 }
 
 /** Xazina kartochkasi → koloda birligi. */

@@ -41,6 +41,31 @@ const TXT = {
     liteNow: "сейчас включён",
     liteOpts: { auto: "Авто", on: "Вкл", off: "Выкл" },
   },
+  en: {
+    columns: { gates: "Gates", knowledge: "Knowledge" },
+    links: {
+      "/qahramonlar": "Chat with ancestors",
+      "/voqealar": "Historical events",
+      "/xaritalar": "Maps of eras",
+      "/filmlar": "Documentary films",
+      "/testlar": "Challenges",
+      "/oyinlar": "Games",
+      "/kim-bu": "Riddle of the day",
+      "/albom": "Album of ancestors",
+      "/kutubxona": "Treasury — the library",
+      "/profil": "Hall of achievements",
+      "/sinfim": "My class",
+    } as Record<string, string>,
+    motto: "\"Artificial intelligence creates the form — people answer for the truth.\"",
+    lead:
+      "Every answer, question and event rests on a fact card checked by a history methodologist.",
+    social: "A social project · Uzbekistan 🇺🇿",
+    admin: "🔑 Admin panel",
+    lite: "Lite mode",
+    liteHint: "No animations or blur — for weak phones. \"Auto\" turns it on by itself on a weak device.",
+    liteNow: "currently on",
+    liteOpts: { auto: "Auto", on: "On", off: "Off" },
+  },
   uz: {
     columns: { gates: "Darvozalar", knowledge: "Bilim" },
     links: {

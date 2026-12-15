@@ -95,6 +95,56 @@ const TXT = {
     greeting: (h: Hero) =>
       `Здравствуй, друг мой! Я — ${h.nameRu ?? h.nameUz}.${h.titleRu ? ` ${h.titleRu}.` : ""} Спроси меня о моей жизни, делах и времени!`,
   },
+  en: {
+    sectionsAria: "Page sections",
+    chatTab: "Chat",
+    microQuizOpen: "Open the mini-quiz",
+    microQuizShort: "Mini-quiz",
+    browserVoice:
+      "The ancestor is speaking with the browser's voice for now — when their own voice is ready, it will change.",
+    connectionLost: "Sorry, the connection dropped. Please try again.",
+    clear: "Clear the chat",
+    restored: "The chat is restored",
+    loading: "Loading…",
+    notFound: "No such ancestor found",
+    notFoundHint: "The link may be outdated or the name is misspelled.",
+    quizFailed: "The questions did not arrive. Try a little later.",
+    backToHall: "Hall of ancestors",
+    microQuiz: "Mini-quiz",
+    microQuizTitle: "Mini-quiz — what did you remember from the chat?",
+    microQuizHint: "You have one minute.",
+    microLesson: "Micro-lesson",
+    microLessonHint: "3 minutes: cards and questions",
+    probe: "Test me",
+    probeHint: "The ancestor will ask about what you discussed",
+    quizLocked: (n: number) => `Ask ${n} more ${n === 1 ? "question" : "questions"} to unlock the mini-quiz`,
+    chatXp: (n: number) => `+${n} XP for the chat`,
+    suggestionsTitle: "What you can ask about",
+    moreTopics: (n: number) => `${n} more topics…`,
+    fewerTopics: "Collapse",
+    transcribing: "Turning your voice into text…",
+    askPlaceholder: (name: string) => `Write a question for "${name}"…`,
+    stopRecording: "Stop recording",
+    askByVoice: "Ask by voice",
+    send: "Send",
+    sendAria: "Send",
+    askAria: "Question for the ancestor",
+    heroDetails: "More ▾",
+    heroCollapse: "Collapse ▴",
+    safety:
+      "Do not write your personal data (name, address, phone). The ancestor answers only on the basis of verified historical facts.",
+    bioOverline: "Biography",
+    noFacts: "Fact cards for this ancestor have not been collected yet.",
+    bioNote:
+      "The biography is built only from verified fact cards — under each paragraph it says where it comes from.",
+    stopVoice: "Stop the voice",
+    readAloud: "Read aloud",
+    stop: "Stop",
+    listen: "Listen",
+    greeting: (h: Hero) =>
+      h.greetingEn?.trim() ||
+      `Hello, my friend! I am ${h.nameEn || h.nameUz}. Ask me about my life, my deeds and my time!`,
+  },
   uz: {
     browserVoice:
       "Ajdod hozir brauzer ovozi bilan gapiryapti — o'z ovozi tayyor bo'lganda almashadi.",
@@ -201,6 +251,8 @@ type Message = {
   text: string;
   /** Ruscha matn (bazadagi ruscha fakt yoki rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
   textRu?: string | null;
+  /** Inglizcha javob (LLM tarjimasi yoki qat'iy rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
+  textEn?: string | null;
   /** Salomlashuv — matni tilga qarab render paytida tuziladi (`t.greeting`). */
   greeting?: boolean;
   source?: string | null;
@@ -309,7 +361,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   /** Tarjimai hol bo'limi shu kartochkalardan yig'iladi — boshqa manba yo'q. */
   const [facts, setFacts] = useState<FactCard[]>([]);
   /** Taklif mavzulari ikki tilda — tugma tanlangan tilda ko'rsatiladi va shu matnni yuboradi. */
-  const [suggestions, setSuggestions] = useState<{ uz: string; ru: string | null }[]>([]);
+  const [suggestions, setSuggestions] = useState<{ uz: string; ru: string | null; en: string | null }[]>([]);
   /*
     Takliflar: avval 8 tasi, «yana» bosilsa — hammasi. Ilgari faqat 6 tasi
     ko'rinardi va bola qolgan 10–20 mavzu borligini bilmasdi.
@@ -388,7 +440,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     api<FactCard[]>(`/api/library/factcards?heroSlug=${slug}`)
       .then((cards) => {
         setFacts(cards);
-        setSuggestions(cards.map((c) => ({ uz: c.topicUz, ru: c.topicRu ?? null })));
+        setSuggestions(cards.map((c) => ({ uz: c.topicUz, ru: c.topicRu ?? null, en: c.topicEn ?? null })));
       })
       .catch(() => {
         setFacts([]);
@@ -683,7 +735,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
     try {
       const answer = await api<ChatAnswer>(`/api/chat/${slug}`, {
         method: "POST",
-        body: JSON.stringify({ clientId: getClientId(), question: text }),
+        body: JSON.stringify({ clientId: getClientId(), question: text, lang }),
       });
       setMessages((m) => [
         ...m,
@@ -691,6 +743,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
           role: "hero",
           text: answer.answerUz,
           textRu: answer.answerRu,
+          textEn: answer.answerEn,
           source: answer.source,
           refusal: answer.refusalType,
         },
@@ -1090,7 +1143,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               <Message
                 key={i}
                 message={m}
-                text={m.greeting && hero ? t.greeting(hero) : (lang === "ru" && m.textRu) || m.text}
+                text={m.greeting && hero ? t.greeting(hero) : (lang === "ru" && m.textRu) || (lang === "en" && m.textEn) || m.text}
                 accent={accent}
                 speaking={speakingIdx === i}
                 onSpeak={voice.tts && m.role === "hero" ? () => speak(m.text, i) : undefined}
@@ -1145,7 +1198,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               {/* Telefonda bir qator — yonga suriladi (balandlik tejaladi); sm+ da avvalgidek o'raladi */}
               <div className="tt-no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                 {(allSuggestions ? suggestions : suggestions.slice(0, SUGGESTIONS_FOLDED)).map((s, i) => {
-                  const label = (lang === "ru" && s.ru) || s.uz;
+                  const label = (lang === "ru" && s.ru) || (lang === "en" && s.en) || s.uz;
                   return (
                     <motion.button
                       key={s.uz}

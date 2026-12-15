@@ -40,7 +40,9 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
             @JsonPropertyDescription("NONE — javob kartochkada bor; NO_FACT — savol qahramon haqida, lekin kartochkalarda javob yo'q yoki vafotidan keyingi davr; OFF_TOPIC — savol mavzudan tashqari")
             String refusalType,
             @JsonPropertyDescription("Javob olingan kartochka raqami (1 dan boshlab), rad etilganda null")
-            Integer factNumber) {
+            Integer factNumber,
+            @JsonPropertyDescription("Faqat tizim ko'rsatmasida so'ralganda: answerUz ning aniq inglizcha tarjimasi (yangi fakt qo'shmasdan), 2-4 gap. So'ralmagan bo'lsa yoki rad etilganda null.")
+            String answerEn) {
     }
 
     private final AnthropicClient client;
@@ -60,6 +62,11 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
 
     @Override
     public DialogueAnswer answer(Hero hero, String question) {
+        return answer(hero, question, false);
+    }
+
+    @Override
+    public DialogueAnswer answer(Hero hero, String question, boolean english) {
         // 4-qoida deterministik tekshiruv: vafotdan keyingi yillar — LLMga
         // yubormasdan rad. Vafot yili noma'lum ajdodlarda chegara qo'llanmaydi
         // (null bo'lsa taqqoslash xatoga olib kelardi).
@@ -78,7 +85,7 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
         }
 
         try {
-            return askLlm(hero, question, cards);
+            return askLlm(hero, question, cards, english);
         } catch (AnthropicServiceException e) {
             log.warn("LLM API xatosi ({}), retrieval rejimiga o'tildi: {}", e.statusCode(), e.getMessage());
             return fallback.answer(hero, question);
@@ -91,14 +98,14 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
         }
     }
 
-    private DialogueAnswer askLlm(Hero hero, String question, List<FactCard> cards) {
+    private DialogueAnswer askLlm(Hero hero, String question, List<FactCard> cards, boolean english) {
         StructuredMessageCreateParams<LlmReply> params = MessageCreateParams.builder()
                 .model(properties.chat().llmModel())
                 .maxTokens(16000L)
                 .thinking(ThinkingConfigAdaptive.builder().build())
                 // Tizim prompti qahramon bo'yicha barqaror — prefiks keshlanadi
                 .systemOfTextBlockParams(List.of(TextBlockParam.builder()
-                        .text(buildSystemPrompt(hero, cards))
+                        .text(buildSystemPrompt(hero, cards, english))
                         .cacheControl(CacheControlEphemeral.builder().build())
                         .build()))
                 .outputConfig(LlmReply.class)
@@ -114,10 +121,10 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
             log.warn("LLM javobida matn bloki yo'q, retrieval rejimiga o'tildi");
             return fallback.answer(hero, question);
         }
-        return toAnswer(reply.get(), cards);
+        return toAnswer(reply.get(), cards, english);
     }
 
-    private DialogueAnswer toAnswer(LlmReply reply, List<FactCard> cards) {
+    private DialogueAnswer toAnswer(LlmReply reply, List<FactCard> cards, boolean english) {
         ChatMessage.RefusalType refusal = parseRefusal(reply.refusalType());
         if (refusal == ChatMessage.RefusalType.NO_FACT) {
             return new DialogueAnswer(properties.chat().refusalNoFact(), refusal, null);
@@ -133,7 +140,9 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
         if (reply.factNumber() != null && reply.factNumber() >= 1 && reply.factNumber() <= cards.size()) {
             used = cards.get(reply.factNumber() - 1);
         }
-        return new DialogueAnswer(reply.answerUz().trim(), ChatMessage.RefusalType.NONE, used);
+        String en = english && reply.answerEn() != null && !reply.answerEn().isBlank()
+                ? reply.answerEn().trim() : null;
+        return new DialogueAnswer(reply.answerUz().trim(), ChatMessage.RefusalType.NONE, used, en);
     }
 
     private ChatMessage.RefusalType parseRefusal(String value) {
@@ -144,7 +153,7 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
         }
     }
 
-    private String buildSystemPrompt(Hero hero, List<FactCard> cards) {
+    private String buildSystemPrompt(Hero hero, List<FactCard> cards, boolean english) {
         StringBuilder sb = new StringBuilder();
         sb.append("Sen ").append(hero.getNameUz());
         if (hero.getTitleUz() != null) {
@@ -173,7 +182,15 @@ public class LlmDialogueEngine implements HeroDialogueEngine {
         }
         sb.append("5. Javob birinchi shaxsda, samimiy, bolaga tushunarli o'zbek (lotin) tilida, 2-4 gap. ")
                 .append("Kartochka matnini savolga moslab qayta ifodalashing mumkin, lekin faktni o'zgartirma.\n");
-        sb.append("6. Javob olingan kartochka raqamini factNumber maydoniga yoz; rad etishda null qoldir.\n\n");
+        sb.append("6. Javob olingan kartochka raqamini factNumber maydoniga yoz; rad etishda null qoldir.\n");
+        if (english) {
+            sb.append("7. answerEn maydoniga answerUz ning aniq inglizcha tarjimasini yoz: xuddi shu mazmun, ")
+                    .append("birinchi shaxsda, bolaga tushunarli ingliz tilida, 2-4 gap. Tarjimada yangi fakt, ")
+                    .append("sana yoki nom qo'shma va o'zgartirma. Rad etishda null qoldir.\n");
+        } else {
+            sb.append("7. answerEn maydonini doim null qoldir.\n");
+        }
+        sb.append("\n");
         sb.append("TASDIQLANGAN FAKT KARTOCHKALARI:\n");
         for (int i = 0; i < cards.size(); i++) {
             FactCard card = cards.get(i);

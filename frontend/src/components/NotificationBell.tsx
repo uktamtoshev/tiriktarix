@@ -30,6 +30,16 @@ const TXT = {
     failed: "Не удалось загрузить. Попробуйте позже.",
     unreadMark: "Новое",
   },
+  en: {
+    aria: "Notifications",
+    ariaCount: (n: number) => `Notifications — new: ${n}`,
+    title: "Notifications",
+    empty: "No notifications yet",
+    markAll: "Mark all as read",
+    loading: "Loading…",
+    failed: "Could not load. Try later.",
+    unreadMark: "New",
+  },
 };
 
 const BASE = "/api/me/notifications";

@@ -21,6 +21,13 @@ const TXT: Texts<{ retry: string; retrying: string; back: string; denied: string
     denied: "Эти данные привязаны к аккаунту — войди, чтобы их увидеть.",
     signIn: "Войти",
   },
+  en: {
+    retry: "Try again",
+    retrying: "Trying…",
+    back: "The internet is back — loading",
+    denied: "This data is tied to an account — sign in to see it.",
+    signIn: "Sign in",
+  },
 };
 
 /** «Uzilgan zanjir» belgisi — aloqa yo'qligini matnsiz ham tushuntiradi. */

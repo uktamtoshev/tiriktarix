@@ -40,12 +40,23 @@ const TXT: Texts<{
     seal: "Печать",
     failed: "Нет связи. Попробуй чуть позже.",
   },
+  en: {
+    sealed: "A letter from the teacher 💌",
+    tapToOpen: "Tap to open",
+    from: (name) => `— ${name}`,
+    xp: (n) => `+${n} XP`,
+    thanks: "Thank you",
+    thanked: "You said thank you ✓",
+    mascot: "The teacher praised you! 🌟",
+    seal: "Seal",
+    failed: "No connection. Try a little later.",
+  },
 };
 
 function dateOf(iso: string, lang: Lang): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : lang === "en" ? "en-GB" : "uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 /** Surg'uch muhr: xat ochilmaguncha ustida turadi. */

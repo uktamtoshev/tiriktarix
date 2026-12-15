@@ -12,8 +12,21 @@ import uz.tiriktarix.hero.Hero;
  */
 public interface HeroDialogueEngine {
 
-    record DialogueAnswer(String textUz, ChatMessage.RefusalType refusalType, FactCard usedFact) {
+    /**
+     * {@code textEn} — inglizcha javob (faqat inglizcha so'ralganda va LLM dvigatelida; aks holda
+     * null — interfeys o'zbekchasini ko'rsatadi). Bu metodist tasdiqlamagan, kartochka asosidagi
+     * tarjima, shuning uchun {@code textUz} asl manba bo'lib qoladi.
+     */
+    record DialogueAnswer(String textUz, ChatMessage.RefusalType refusalType, FactCard usedFact, String textEn) {
+        public DialogueAnswer(String textUz, ChatMessage.RefusalType refusalType, FactCard usedFact) {
+            this(textUz, refusalType, usedFact, null);
+        }
     }
 
     DialogueAnswer answer(Hero hero, String question);
+
+    /** Inglizcha javob ham kerakmi; ingliz tilini bilmaydigan dvigatellar uchun oddiy javob. */
+    default DialogueAnswer answer(Hero hero, String question, boolean english) {
+        return answer(hero, question);
+    }
 }
