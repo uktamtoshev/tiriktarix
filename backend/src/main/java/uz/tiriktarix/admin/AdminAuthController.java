@@ -1,5 +1,6 @@
 package uz.tiriktarix.admin;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,6 +16,7 @@ import uz.tiriktarix.auth.JwtService;
 import uz.tiriktarix.auth.LoginThrottle;
 import uz.tiriktarix.auth.User;
 import uz.tiriktarix.auth.UserRepository;
+import uz.tiriktarix.config.IpRateLimiter;
 
 /**
  * Panelga kirish. O'quvchilar kirishidan alohida turadi, chunki
@@ -40,11 +42,19 @@ public class AdminAuthController {
     private final JwtService jwtService;
     private final AdminAuditService audit;
     private final LoginThrottle loginThrottle;
+    private final IpRateLimiter limiter;
+
+    /** Panelga kirish: bitta IP dan 10 daqiqada shuncha urinish. */
+    private static final int MAX_LOGIN_PER_IP = 30;
+    private static final long WINDOW_MS = 10 * 60_000L;
+    /** Panel hisoblagichlari o'quvchi kirishidan alohida: bola bilan bir xil taxallus aralashmasin. */
+    private static final String THROTTLE_PREFIX = "admin:";
 
     public AdminAuthController(UserRepository userRepository, PasswordEncoder passwordEncoder,
                                JwtService jwtService, AdminAuditService audit,
-                               LoginThrottle loginThrottle) {
+                               LoginThrottle loginThrottle, IpRateLimiter limiter) {
         this.loginThrottle = loginThrottle;
+        this.limiter = limiter;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -53,8 +63,11 @@ public class AdminAuthController {
 
     @PostMapping("/login")
     @Transactional
-    public LoginResponse login(@RequestBody LoginRequest request) {
-        loginThrottle.check(request.username());
+    public LoginResponse login(@RequestBody LoginRequest request, HttpServletRequest http) {
+        String ip = IpRateLimiter.clientIp(http);
+        limiter.hit("admin-login", ip, MAX_LOGIN_PER_IP, WINDOW_MS);
+        String throttleKey = THROTTLE_PREFIX + request.username();
+        loginThrottle.check(throttleKey, ip);
         User user = userRepository.findByUsernameIgnoreCase(
                         request.username() == null ? "" : request.username())
                 .filter(u -> passwordEncoder.matches(
@@ -63,11 +76,11 @@ public class AdminAuthController {
                 // tashqaridan qaysi loginlar admin ekanini aniqlash mumkin bo'lardi.
                 .filter(User::isAdmin)
                 .orElseThrow(() -> {
-                    loginThrottle.failed(request.username());
+                    loginThrottle.failed(throttleKey, ip);
                     return new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                             "Неверный логин или пароль");
                 });
-        loginThrottle.succeeded(request.username());
+        loginThrottle.succeeded(throttleKey, ip);
 
         audit.logLogin(user.getId(), user.getUsername());
         return new LoginResponse(jwtService.issue(user.getId(), null, user.getRole()),

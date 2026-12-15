@@ -24,6 +24,7 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import { useLang, useT } from "@/lib/lang";
 import { useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
+import { safeHref } from "@/lib/safeHref";
 
 const TXT = {
   ru: {
@@ -223,7 +224,7 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
                 <span className="text-zar/80">[{s.n}]</span>{" "}
                 {s.url ? (
                   <a
-                    href={s.url}
+                    href={safeHref(s.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline underline-offset-2 hover:text-marble"

@@ -6,6 +6,8 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "https://api.tiriktarix.uz";
 
 const nextConfig: NextConfig = {
+  // «X-Powered-By: Next.js» sarlavhasi berilmasin — texnologiyani tashqariga oshkor qilmaydi
+  poweredByHeader: false,
   /**
    * Metodist yuklagan portretlar BACKEND papkasida yotadi va u yerdan
    * beriladi. Ularni to'g'ridan-to'g'ri 8080-portdan olish noqulay bo'lardi:

@@ -23,6 +23,7 @@ import SectionTitle from "@/components/ui/SectionTitle";
 import HeroMedallion, { portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
 import { useLang, useT } from "@/lib/lang";
 import { heroBiography, heroCard, portraitCaption } from "@/lib/heroes.ru";
+import { safeHref } from "@/lib/safeHref";
 
 const TXT = {
   ru: {
@@ -195,7 +196,7 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
                         {k > 0 && "; "}
                         {src?.url ? (
                           <a
-                            href={src.url}
+                            href={safeHref(src.url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="underline decoration-[#7a5f1c]/50 underline-offset-2 hover:text-[#2b2415]"
@@ -231,7 +232,7 @@ export default function BiographyPage({ params }: { params: Promise<{ slug: stri
                 <span className="text-zar/80">[{s.n}]</span>{" "}
                 {s.url ? (
                   <a
-                    href={s.url}
+                    href={safeHref(s.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline underline-offset-2 hover:text-marble"

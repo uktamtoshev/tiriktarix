@@ -1,5 +1,6 @@
 package uz.tiriktarix.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import uz.tiriktarix.avatar.AvatarService;
+import uz.tiriktarix.config.IpRateLimiter;
 import uz.tiriktarix.profile.LearnerProfile;
 import uz.tiriktarix.profile.Levels;
 
@@ -95,15 +97,27 @@ public class AuthController {
                                String role, String teacherStatus) {
     }
 
+    /*
+      IP bo'yicha chegaralar. Maktab bitta tashqi IP orqali chiqadi (30 bola bir vaqtda
+      kiradi), shuning uchun saxiy: maqsad — ommaviy terish, hisob yaratish va taxallus
+      ro'yxatini yig'ishni to'xtatish.
+     */
+    private static final long WINDOW_MS = 10 * 60_000L;
+    private static final int MAX_LOGIN_PER_IP = 200;
+    private static final int MAX_REGISTER_PER_IP = 60;
+    private static final int MAX_USERNAME_CHECKS_PER_IP = 600;
+
     private final AuthService authService;
     private final AvatarService avatarService;
     private final LoginThrottle loginThrottle;
+    private final IpRateLimiter limiter;
 
     public AuthController(AuthService authService, AvatarService avatarService,
-                          LoginThrottle loginThrottle) {
+                          LoginThrottle loginThrottle, IpRateLimiter limiter) {
         this.authService = authService;
         this.avatarService = avatarService;
         this.loginThrottle = loginThrottle;
+        this.limiter = limiter;
     }
 
     /**
@@ -113,7 +127,8 @@ public class AuthController {
      * Endi birinchi qadamda darhol aytiladi.
      */
     @GetMapping("/username-available")
-    public UsernameAvailability usernameAvailable(@RequestParam String username) {
+    public UsernameAvailability usernameAvailable(@RequestParam String username, HttpServletRequest http) {
+        limiter.hit("username-check", IpRateLimiter.clientIp(http), MAX_USERNAME_CHECKS_PER_IP, WINDOW_MS);
         return authService.usernameAvailability(username);
     }
 
@@ -121,7 +136,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public AuthResponse register(@RequestBody RegisterRequest request) {
+    public AuthResponse register(@RequestBody RegisterRequest request, HttpServletRequest http) {
+        limiter.hit("register", IpRateLimiter.clientIp(http), MAX_REGISTER_PER_IP, WINDOW_MS);
         var result = authService.register(request, request.anonymousClientId());
         return new AuthResponse(result.token(), result.clientId(), request.username(),
                 ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
@@ -129,19 +145,21 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@RequestBody LoginRequest request) {
-        loginThrottle.check(request.username());
+    public AuthResponse login(@RequestBody LoginRequest request, HttpServletRequest http) {
+        String ip = IpRateLimiter.clientIp(http);
+        limiter.hit("login", ip, MAX_LOGIN_PER_IP, WINDOW_MS);
+        loginThrottle.check(request.username(), ip);
         AuthService.AuthResult result;
         try {
             result = authService.login(request.username(), request.password());
         } catch (ResponseStatusException e) {
             // Faqat noto'g'ri taxallus/parol (401) sanaladi; 403/404 parol to'g'ri bo'lgandan keyin keladi
             if (e.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
-                loginThrottle.failed(request.username());
+                loginThrottle.failed(request.username(), ip);
             }
             throw e;
         }
-        loginThrottle.succeeded(request.username());
+        loginThrottle.succeeded(request.username(), ip);
         return new AuthResponse(result.token(), result.clientId(), request.username(),
                 ProfileDto.from(result.profile(), avatarService.archetypeOf(result.profile())),
                 result.role(), result.teacherStatus());

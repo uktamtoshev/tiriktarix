@@ -3,6 +3,7 @@ package uz.tiriktarix.auth;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeParseException;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,9 @@ public class AuthService {
     private static final int MIN_PASSWORD = 6;
     /** BCrypt kirishi 72 baytdan oshmasligi kerak. */
     private static final int MAX_PASSWORD_BYTES = 72;
+
+    /** Mavjud bo'lmagan taxallus uchun soxta xesh (vaqt tengligi); birinchi kerak bo'lganda yaratiladi. */
+    private volatile String dummyHash;
     private static final int MIN_AGE = 5;
 
     /** {@code teacherStatus} — o'qituvchi arizasi holati (V347); bolalarda null. */
@@ -97,6 +101,11 @@ public class AuthService {
         if (password == null || password.length() < MIN_PASSWORD) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Parol kamida 6 ta belgidan iborat bo'lsin");
+        }
+        // BCrypt 72 baytdan uzun parolda xato beradi (500) — oldindan 400
+        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Parol juda uzun (ko'pi bilan " + MAX_PASSWORD_BYTES + " bayt)");
         }
         if (userRepository.findByUsernameIgnoreCase(username).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bu taxallus band");
@@ -238,6 +247,15 @@ public class AuthService {
         return result(user, profileOf(principal), roleChanged(user.getRole(), principal.role()));
     }
 
+    private String dummyHash() {
+        String h = dummyHash;
+        if (h == null) {
+            h = passwordEncoder.encode(UUID.randomUUID().toString());
+            dummyHash = h;
+        }
+        return h;
+    }
+
     /** Bazadagi rol tokendagi roldan farq qiladimi (null — oddiy foydalanuvchi sifatida). */
     static boolean roleChanged(String dbRole, String tokenRole) {
         return !java.util.Objects.equals(dbRole == null ? User.ROLE_USER : dbRole,
@@ -246,8 +264,15 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResult login(String username, String password) {
-        User user = userRepository.findByUsernameIgnoreCase(username == null ? "" : username)
-                .filter(u -> passwordEncoder.matches(password == null ? "" : password, u.getPasswordHash()))
+        String given = password == null ? "" : password;
+        Optional<User> found = userRepository.findByUsernameIgnoreCase(username == null ? "" : username);
+        // Taxallus yo'q bo'lsa ham BCrypt bir marta ishlaydi: javob vaqti bo'yicha qaysi
+        // taxalluslar mavjudligini aniqlab bo'lmasin.
+        if (found.isEmpty()) {
+            passwordEncoder.matches(given, dummyHash());
+        }
+        boolean matches = found.isPresent() && passwordEncoder.matches(given, found.get().getPasswordHash());
+        User user = found.filter(u -> matches)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Taxallus yoki parol noto'g'ri"));
         // Administratorda o'quvchi profili yo'q — u /admin orqali kiradi.

@@ -197,6 +197,8 @@ export default function GradeTable({
       window.print();
       return;
     }
+    // Yangi oyna bu sahifaga (window.opener) qaytib tegolmasin
+    w.opener = null;
     const body = graded
       .map((r) => {
         const ball = r.score !== null && r.total !== null ? `${r.score}/${r.total}` : r.pct !== null ? `${r.pct}%` : "";

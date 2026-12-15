@@ -84,4 +84,41 @@ class LoginThrottleTest {
         failTimes("ali_valiyev", LoginThrottle.MAX_FAILURES - 1);
         assertDoesNotThrow(() -> throttle.check("ali_valiyev"));
     }
+
+    private void failTimesFrom(String user, String ip, int n) {
+        for (int i = 0; i < n; i++) {
+            throttle.check(user, ip);
+            throttle.failed(user, ip);
+        }
+    }
+
+    @Test
+    void ipLockDoesNotLockOutTheSameUserOnAnotherIp() {
+        failTimesFrom("ali_valiyev", "203.0.113.7", LoginThrottle.MAX_FAILURES);
+        assertThrows(ResponseStatusException.class, () -> throttle.check("ali_valiyev", "203.0.113.7"));
+        // Bola o'z maktabidan (boshqa IP) bemalol kiradi — begona IP uni qulflay olmaydi
+        assertDoesNotThrow(() -> throttle.check("ali_valiyev", "198.51.100.20"));
+    }
+
+    @Test
+    void manyIpsTogetherLockTheAccount() {
+        int perIp = LoginThrottle.MAX_FAILURES - 1;
+        int ips = (LoginThrottle.MAX_GLOBAL_FAILURES + perIp - 1) / perIp;
+        for (int i = 0; i < ips; i++) {
+            for (int k = 0; k < perIp; k++) {
+                throttle.failed("ali_valiyev", "203.0.113." + i);
+            }
+        }
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> throttle.check("ali_valiyev", "198.51.100.20"));
+        assertEquals(429, ex.getStatusCode().value());
+    }
+
+    @Test
+    void successFromIpResetsCounters() {
+        failTimesFrom("ali_valiyev", "203.0.113.7", LoginThrottle.MAX_FAILURES - 1);
+        throttle.succeeded("ali_valiyev", "203.0.113.7");
+        failTimesFrom("ali_valiyev", "203.0.113.7", LoginThrottle.MAX_FAILURES - 1);
+        assertDoesNotThrow(() -> throttle.check("ali_valiyev", "203.0.113.7"));
+    }
 }

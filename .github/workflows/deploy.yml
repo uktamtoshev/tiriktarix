@@ -98,10 +98,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Kalit skript matniga qo'yilmaydi (env orqali): maxsus belgilar buyruqqa aylanib ketmasin
       - name: Prepare SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
 
       # Backend sirlar yo'q bo'lsa ishga tushmaydi (SecretRules). Eski konteyner to'xtatilgandan
@@ -135,13 +139,16 @@ jobs:
           REMOTE
 
       - name: Login GHCR on server
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | ssh \
+          printf '%s' "$GHCR_TOKEN" | ssh \
             -i ~/.ssh/id_rsa \
             -o StrictHostKeyChecking=no \
             -p ${SSH_PORT} \
             ${SSH_USER}@${SERVER_HOST} \
-            "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+            "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
 
       - name: Deploy
         run: |
@@ -153,6 +160,8 @@ jobs:
 
               docker pull ${BACKEND_IMAGE}:latest
               docker pull ${FRONTEND_IMAGE}:latest
+              # Ish tokeni (packages: write) serverda ~/.docker/config.json da qolmasin
+              docker logout ghcr.io || true
 
               docker stop ${BACKEND_SERVICE_NAME} || true
               docker rm ${BACKEND_SERVICE_NAME} || true

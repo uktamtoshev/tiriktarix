@@ -31,6 +31,7 @@ import { SkeletonCards } from "@/components/ui/Skeleton";
 import { countryQuery, useCountry } from "@/lib/country";
 import { eraName, filmCard } from "@/lib/content.ru";
 import { rememberLast } from "@/lib/lastActivity";
+import { safeHref } from "@/lib/safeHref";
 
 const TXT = {
   ru: {
@@ -528,7 +529,7 @@ export default function FilmlarPage() {
                     </div>
                     {selectedVideo.kind === "EXTERNAL" ? (
                       <a
-                        href={selectedVideo.url}
+                        href={safeHref(selectedVideo.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex min-h-11 items-center rounded-sm border border-zar/60 px-3.5 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
@@ -717,7 +718,7 @@ export default function FilmlarPage() {
               {video &&
                 (video.kind === "EXTERNAL" ? (
                   <a
-                    href={video.url}
+                    href={safeHref(video.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"

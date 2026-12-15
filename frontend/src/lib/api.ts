@@ -1176,9 +1176,11 @@ function dropStaleSession(status: number, sentToken: string | null, path: string
  * quruq «API xatosi: 404» emas. Umumiy `api()` esa faqat kodni qaytaradi.
  */
 async function duelCall<T>(path: string, init?: RequestInit): Promise<T> {
+  // Hisobga bog'langan profil bilan o'ynashni server faqat egasiga ruxsat beradi — token kerak
+  const token = getToken();
   const res = await fetch(`${API_URL}/api/duel${path}`, {
     ...init,
-    headers: jsonHeaders(init),
+    headers: jsonHeaders(init, token ? { Authorization: `Bearer ${token}` } : undefined),
   });
   if (!res.ok) {
     let message = `API xatosi: ${res.status}`;

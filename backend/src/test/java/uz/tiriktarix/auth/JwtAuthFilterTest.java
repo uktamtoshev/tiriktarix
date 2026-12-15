@@ -80,4 +80,10 @@ class JwtAuthFilterTest {
         when(users.findById(6L)).thenReturn(Optional.empty());
         assertNull(filter.effectiveRole(new JwtService.Parsed(6L, "c", User.ROLE_ADMIN)));
     }
+
+    @Test
+    void deletedAccountUserTokenIsIgnoredToo() {
+        when(users.findById(7L)).thenReturn(Optional.empty());
+        assertNull(filter.effectiveRole(new JwtService.Parsed(7L, "c", User.ROLE_USER)));
+    }
 }

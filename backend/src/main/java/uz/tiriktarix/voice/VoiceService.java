@@ -235,8 +235,7 @@ public class VoiceService {
         try {
             String boundary = "----tirik-tarix-" + System.nanoTime();
             byte[] multipart = multipartFile(boundary, "file",
-                    filename == null ? "savol.webm" : filename,
-                    contentType == null ? "audio/webm" : contentType, audio);
+                    safeFilename(filename), safeAudioType(contentType), audio);
             HttpRequest.Builder rb = HttpRequest.newBuilder(endpointOf(cfg))
                     .timeout(Duration.ofSeconds(60))
                     .header("Content-Type", "multipart/form-data; boundary=" + boundary)
@@ -271,6 +270,33 @@ public class VoiceService {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "STT xizmatiga ulanib bo'lmadi");
         }
+    }
+
+    /*
+      Mijozdan kelgan fayl nomi va turi tashqi so'rovning multipart sarlavhasiga yoziladi.
+      CR/LF yoki qo'shtirnoq bilan qo'shimcha qism/sarlavha qo'shib bo'lmasin: nom — faqat
+      xavfsiz belgilar, tur — oq ro'yxatdan (aks holda audio/webm).
+     */
+    private static final java.util.Set<String> AUDIO_TYPES = java.util.Set.of(
+            "audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac");
+
+    static String safeAudioType(String contentType) {
+        if (contentType == null) {
+            return "audio/webm";
+        }
+        String base = contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+        return AUDIO_TYPES.contains(base) ? base : "audio/webm";
+    }
+
+    static String safeFilename(String filename) {
+        if (filename == null) {
+            return "savol.webm";
+        }
+        String cleaned = filename.replaceAll("[^A-Za-z0-9._-]", "");
+        if (cleaned.isEmpty()) {
+            return "savol.webm";
+        }
+        return cleaned.length() > 64 ? cleaned.substring(cleaned.length() - 64) : cleaned;
     }
 
     /** Bitta fayldan iborat multipart/form-data tanasi (tashqi kutubxonasiz). */

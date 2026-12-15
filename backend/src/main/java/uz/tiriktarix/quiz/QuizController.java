@@ -1,5 +1,6 @@
 package uz.tiriktarix.quiz;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.tiriktarix.auth.AuthPrincipal;
 import uz.tiriktarix.chat.ProbeService;
+import uz.tiriktarix.config.IpRateLimiter;
 import uz.tiriktarix.profile.ProfileService;
 import uz.tiriktarix.quiz.QuizService.AnswerItem;
 import uz.tiriktarix.quiz.QuizService.BestScore;
@@ -47,11 +49,22 @@ public class QuizController {
     private final QuizService quizService;
     private final ProbeService probeService;
     private final ProfileService profileService;
+    private final IpRateLimiter limiter;
 
-    public QuizController(QuizService quizService, ProbeService probeService, ProfileService profileService) {
+    /*
+      Darhol tekshiruv (/check, /answer, /hint) to'g'ri javobni qaytaradi. Savol id lari ketma-ket,
+      shuning uchun cheklovsiz butun bankning kaliti (halol nazorat savollari ham) bir necha daqiqada
+      yig'ib olinardi. Chegara saxiy: sinf (bitta IP, 30 bola) bemalol test yechadi.
+     */
+    private static final int MAX_CHECKS_PER_IP = 1500;
+    private static final long CHECK_WINDOW_MS = 10 * 60_000L;
+
+    public QuizController(QuizService quizService, ProbeService probeService, ProfileService profileService,
+                          IpRateLimiter limiter) {
         this.quizService = quizService;
         this.probeService = probeService;
         this.profileService = profileService;
+        this.limiter = limiter;
     }
 
     @GetMapping("/hero/{slug}")
@@ -102,7 +115,8 @@ public class QuizController {
 
     /** Savolma-savol rejimi: darhol to'g'ri javob va izoh. XP bermaydi. */
     @PostMapping("/check")
-    public QuizService.AnswerReview check(@Valid @RequestBody CheckRequest request) {
+    public QuizService.AnswerReview check(@Valid @RequestBody CheckRequest request, HttpServletRequest http) {
+        limiter.hit("quiz-check", IpRateLimiter.clientIp(http), MAX_CHECKS_PER_IP, CHECK_WINDOW_MS);
         return quizService.check(request.questionId(), request.chosenIndex());
     }
 
@@ -111,13 +125,15 @@ public class QuizController {
      * ({@code hintUsed} ham qaytadi). XP va yozuv — faqat submit da.
      */
     @PostMapping("/answer")
-    public QuizService.AnswerReview answer(@Valid @RequestBody AnswerRequest request) {
+    public QuizService.AnswerReview answer(@Valid @RequestBody AnswerRequest request, HttpServletRequest http) {
+        limiter.hit("quiz-check", IpRateLimiter.clientIp(http), MAX_CHECKS_PER_IP, CHECK_WINDOW_MS);
         return quizService.check(request.questionId(), request.chosenIndex(), request.hintUsed());
     }
 
     /** Savolga maslahat: kartochkaning birinchi mos jumlasi; kartochkasiz savolga — 404. */
     @GetMapping("/hint/{id}")
-    public QuizService.HintDto hint(@PathVariable Long id) {
+    public QuizService.HintDto hint(@PathVariable Long id, HttpServletRequest http) {
+        limiter.hit("quiz-check", IpRateLimiter.clientIp(http), MAX_CHECKS_PER_IP, CHECK_WINDOW_MS);
         return quizService.hint(id);
     }
 

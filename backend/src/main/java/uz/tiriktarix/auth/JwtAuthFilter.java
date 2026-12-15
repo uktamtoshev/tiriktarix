@@ -100,8 +100,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 && (parsed.issuedAtSec() == null || parsed.issuedAtSec() < cached.validAfterSec())) {
             return null;
         }
-        // Oddiy (USER) token hisob o'chirilgan bo'lsa ham eskicha ishlayveradi (guruh o'yinlari va h.k.),
-        // faqat bekor qilingan bo'lsa rad etiladi; yuqori rol — bazadagi joriy rol.
+        // Hisob o'chirilgan (bazada qator yo'q; User.getRole() hech qachon null emas) — har qanday
+        // token rad etiladi: aks holda o'chirilgan bolaning tokeni 30 kun /api/me/** va sinfga
+        // kiraverardi. Oddiy (USER) token o'z rolida qoladi; yuqori rol — bazadagi joriy rol.
+        if (cached.role() == null) {
+            return null;
+        }
         return User.ROLE_USER.equals(claimed) ? claimed : cached.role();
     }
 }
