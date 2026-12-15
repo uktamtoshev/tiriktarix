@@ -137,13 +137,10 @@ jobs:
           fi
 
           say "taymer"
-          if systemctl cat snap.certbot.renew.timer >/dev/null 2>&1; then
-            T=snap.certbot.renew.timer
-          elif systemctl cat certbot.timer >/dev/null 2>&1; then
-            T=certbot.timer
-          else
-            T=""
-          fi
+          T=""
+          for u in certbot-renew.timer certbot.timer snap.certbot.renew.timer; do
+            if systemctl cat "$u" >/dev/null 2>&1; then T=$u; break; fi
+          done
           if [ -n "$T" ]; then
             systemctl is-active --quiet "$T" || { systemctl enable --now "$T" && echo "$T yoqildi"; }
             systemctl list-timers --all 2>/dev/null | grep -F "$T" || true
