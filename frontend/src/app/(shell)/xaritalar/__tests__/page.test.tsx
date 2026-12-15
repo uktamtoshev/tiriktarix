@@ -218,8 +218,10 @@ describe("Xaritalar — davrlar shkalasi (B87)", () => {
     await screen.findByRole("button", { name: "qadimgi hududi" });
     expect(container.querySelector("svg .tt-rise")).not.toBeNull();
     fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+    // Eski qatlam 800 ms yashaydi — yangi davr yuklanishini kutmasdan tekshiramiz
+    // (sekin CI da yuklanish 800 ms dan oshib, qatlam allaqachon olib tashlanishi mumkin)
+    await waitFor(() => expect(container.querySelector("svg .tt-map-out")).not.toBeNull());
     await screen.findByRole("button", { name: "antik hududi" });
-    expect(container.querySelector("svg .tt-map-out")).not.toBeNull();
   });
 
   it("engil rejimda xaritada animatsiya sinflari yo'q", async () => {
