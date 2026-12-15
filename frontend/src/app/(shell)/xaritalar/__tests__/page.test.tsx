@@ -214,6 +214,8 @@ describe("Xaritalar — davrlar shkalasi (B87)", () => {
   });
 
   it("to'liq rejimda davr almashganda eski qatlam so'nadi (.tt-map-out)", async () => {
+    // Aniq «o'chiq»: «auto» da 4 yadroli CI mashinasi sust qurilma deb topilib, engil rejim yoqiladi
+    setLiteSetting("off");
     const { container } = render(<XaritalarPage />);
     await screen.findByRole("button", { name: "qadimgi hududi" });
     expect(container.querySelector("svg .tt-rise")).not.toBeNull();

@@ -63,7 +63,8 @@ describe("PupilCards — telefon varag'i", () => {
     await waitFor(() => expect(screen.getByText("kelajak42")).toBeInTheDocument());
     expect(resetMock).toHaveBeenCalledWith(9, 7);
     // Kirish sahifasi QR kodi — yangi parol yonida
-    await waitFor(() => expect(screen.getByAltText(/QR/)).toBeInTheDocument());
+    // qrcode dinamik import qilinadi — to'liq to'plamda (yuklamada) 1 s yetmasligi mumkin
+    await waitFor(() => expect(screen.getByAltText(/QR/)).toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByAltText(/QR/).getAttribute("src")).toMatch(/^data:image\/png/);
   });
 
