@@ -405,7 +405,7 @@ export default function FilmlarPage() {
 
   return (
     <div className="space-y-12">
-      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} transitionName="tt-gate-title" />
 
       {status === "error" && (
         <OfflineNotice

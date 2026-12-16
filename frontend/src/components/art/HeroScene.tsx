@@ -22,6 +22,10 @@ const MOTES = [
 /**
  * «Sarhad» — lending sahnasi.
  *
+ * Kirish xoreografiyasi (W2.1, docs/wow_dizayn_rejasi.md): tong yorishadi →
+ * mandala → uzoq tog'lar → yaqin tizma, ≈1,2 s. Faqat CSS (globals.css, «Vau»
+ * W2) — gidratatsiyani kutmaydi; engil rejim va reduced-motion da yo'q.
+ *
  * Qatlamlar (orqadan oldinga): osmon nuri → girih mandalasi → uzoq tog'lar va
  * qo'shin → yaqin tizma, jangchilar va yer → chang → vinyetka.
  *
@@ -70,13 +74,18 @@ export default function HeroScene() {
         style={{ y: yMandala, opacity }}
         className="absolute left-1/2 top-[4%] h-[min(140vw,760px)] w-[min(140vw,760px)] -translate-x-1/2"
       >
-        <div className={`h-full w-full text-zar/40 ${animate ? "tt-spin-slow" : ""}`}>
-          <GirihMandala className="h-full w-full" />
+        {/* W2.1: mandala tong bilan birga paydo bo'ladi (CSS, engil rejimda — darhol) */}
+        <div className="tt-hero-mandala-in h-full w-full">
+          <div className={`h-full w-full text-zar/40 ${animate ? "tt-spin-slow" : ""}`}>
+            <GirihMandala className="h-full w-full" />
+          </div>
         </div>
       </motion.div>
 
       {/* ===== Uzoq reja: tog'lar va ufqdagi qo'shin — bitta qatlamda ===== */}
       <motion.div style={{ y: yFar }} className="absolute inset-0">
+        {/* Ichki qatlam — kirish xoreografiyasi (W2.1); tashqisi — skroll parallaksi */}
+        <div className="tt-hero-rise-far absolute inset-0">
         <svg
           viewBox="0 0 1600 300"
           preserveAspectRatio="xMidYMax slice"
@@ -88,10 +97,12 @@ export default function HeroScene() {
         <div className="absolute bottom-[30%] left-0 h-[14%] w-full text-[#0b0f18]">
           <Warriors layer="far" className="h-full w-full" />
         </div>
+        </div>
       </motion.div>
 
       {/* ===== Yaqin reja: tizma, jangchilar va yer — bitta qatlamda ===== */}
       <motion.div style={{ y: yNear }} className="absolute inset-0">
+        <div className="tt-hero-rise-near absolute inset-0">
         <svg
           viewBox="0 0 1600 260"
           preserveAspectRatio="xMidYMax slice"
@@ -104,6 +115,7 @@ export default function HeroScene() {
           <Warriors layer="near" className="h-full w-full" />
         </div>
         <div className="absolute bottom-0 left-0 h-[16%] w-full bg-[linear-gradient(180deg,#020407,#05070c_45%,#0a0d13)]" />
+        </div>
       </motion.div>
 
       {/* Chang zarralari — faqat katta ekranda */}
@@ -126,6 +138,10 @@ export default function HeroScene() {
       {/* Yer tomon qorayish — matn o'qilishi uchun */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_82%_58%_at_50%_34%,transparent_18%,rgba(4,6,10,0.66)_100%)]" />
       <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-obsidian" />
+
+      {/* «Tong»: birinchi kadrda sahna qorong'i, 0,9 s da yorishadi. Matn bu qatlamdan
+          yuqorida (z-10) — u birinchi kadrdan ko'rinadi, LCP kechikmaydi. */}
+      <div className="tt-hero-dawn absolute inset-0" />
     </div>
   );
 }

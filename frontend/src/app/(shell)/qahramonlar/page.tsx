@@ -278,7 +278,7 @@ export default function HeroesPage() {
   return (
     <div className="space-y-14">
       <div className="space-y-5">
-        <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+        <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} transitionName="tt-gate-title" />
         {/* Ajdodlar albomiga kirish (B48): kartalarni yig'ish shu zaldagi suhbatlardan boshlanadi */}
         <div className="flex justify-center">
           <ButtonLink href="/albom" variant="ghost" size="sm" className="min-h-[44px]">

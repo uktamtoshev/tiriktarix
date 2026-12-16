@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { CSSProperties, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { api, getToken, isTeacherApplicant, QuizQuestion } from "@/lib/api";
 import { useEras, useProfile } from "@/lib/catalog";
@@ -14,6 +14,7 @@ import ReviewNudge from "@/components/ReviewNudge";
 import KimBuTeaser from "@/components/kimbu/KimBuTeaser";
 import HeroShelf from "@/components/HeroShelf";
 import HeroScene from "@/components/art/HeroScene";
+import CountUp from "@/components/ui/CountUp";
 import Container from "@/components/ui/Container";
 import GateCard, { Gate } from "@/components/ui/GateCard";
 import SectionTitle from "@/components/ui/SectionTitle";
@@ -308,6 +309,7 @@ export default function Home() {
     counts?.events,
     counts?.quizQuestions,
   ].map((value, i) => ({
+    count: value,
     value: value === undefined ? "—" : value.toLocaleString("uz-UZ"),
     label: t.statLabels[i],
   }));
@@ -365,10 +367,13 @@ export default function Home() {
             <Star className="h-3 w-3" />
           </motion.p>
 
-          <h1 className="tt-reveal-blur mt-7 font-display text-[2rem] font-bold uppercase leading-[1.15] tracking-[0.04em] text-marble sm:text-5xl lg:text-6xl">
+          {/* W2.2: sarlavha birinchi kadrdan ko'rinadi (u LCP elementi — ilgari
+              tt-reveal-blur uni 1,2 s shaffof ushlab turardi), keyin «toshga o'yiladi»
+              va zar qismi ustidan nur o'tadi. */}
+          <h1 className="tt-carve mt-7 font-display text-[2rem] font-bold uppercase leading-[1.15] tracking-[0.04em] text-marble sm:text-5xl lg:text-6xl">
             {t.h1a}
             <br />
-            {t.h1b} <span className="tt-gold-text">{t.h1gold}</span>
+            {t.h1b} <span className="tt-gold-sweep-text">{t.h1gold}</span>
           </h1>
 
           <p
@@ -494,8 +499,10 @@ export default function Home() {
               subtitle={t.chronicleSubtitle}
             />
 
-            <div className="relative mt-14">
-              <span aria-hidden className="tt-timeline-axis absolute left-0 right-0 top-[42px] h-px" />
+            {/* W2.4: skroll bilan o'q chiziladi va tugunlar navbat bilan yonadi (CSS scroll-driven,
+                qo'llamaydigan brauzerda — darhol to'liq; globals.css «Vau» W2) */}
+            <div className="tt-salnoma relative mt-14">
+              <span aria-hidden className="tt-timeline-axis tt-salnoma-axis absolute left-0 right-0 top-[42px] h-px" />
               {/* Telefonda barmoq bilan varaqlanadi va har karta chetga «yopishadi» (M5.2) */}
               <div className="tt-no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-4 sm:mx-0 sm:px-0">
                 {orderedEras.map((era, i) => (
@@ -510,7 +517,14 @@ export default function Home() {
                       aria-hidden
                       className="mx-auto flex h-[84px] items-center justify-center text-zar transition-transform duration-500 ease-tt group-hover:scale-125"
                     >
-                      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.4">
+                      <svg
+                        viewBox="0 0 32 32"
+                        className="tt-salnoma-node h-6 w-6"
+                        style={{ "--i": i } as CSSProperties}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                      >
                         <path d="M16 2 L20 12 L30 16 L20 20 L16 30 L12 20 L2 16 L12 12 Z" />
                         <circle cx="16" cy="16" r="3.4" className="fill-obsidian" />
                       </svg>
@@ -607,7 +621,9 @@ export default function Home() {
               {stats.map((s, i) => (
                 <Panel key={s.label} corners className="p-6 text-center">
                   <span style={{ animationDelay: `${i * 80}ms` }} className="tt-reveal block">
-                    <p className="tt-gold-text font-display text-4xl font-bold sm:text-5xl">{s.value}</p>
+                    <p className="tt-gold-text font-display text-4xl font-bold sm:text-5xl">
+                      {s.count === undefined ? s.value : <CountUp value={s.count} />}
+                    </p>
                     <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
                       {s.label}
                     </p>

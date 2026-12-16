@@ -383,7 +383,7 @@ export default function LibraryPage() {
     <>
       {/* Kontent torroq (5xl): keng ekranda davr manzarasi ikki chetda ko'rinib turadi */}
       <div className="mx-auto max-w-5xl space-y-12">
-      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} transitionName="tt-gate-title" />
 
       {status === "error" && (
         <OfflineNotice

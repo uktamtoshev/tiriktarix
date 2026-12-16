@@ -32,6 +32,12 @@ export function canUseViewTransition(): boolean {
   return true;
 }
 
+/** View transition hozir ketyaptimi — PageTransition o'z pardasini shu payt chiqarmaydi (ikki animatsiya bo'lmasin). */
+let running = false;
+export function isViewTransitionRunning(): boolean {
+  return running;
+}
+
 /**
  * DOM ni o'zgartiradigan ishni view transition ichida bajaradi.
  * `update` va'da qaytarsa, brauzer yangi holat kadrini shu va'da tugaguncha kutadi.
@@ -43,10 +49,14 @@ export function navigateWithTransition(update: () => void | Promise<void>): void
     return;
   }
   try {
+    running = true;
     const t = (document as ViewTransitionDoc).startViewTransition!(update);
     // Bekor qilingan o'tish (yangi o'tish boshlandi) — xato emas
-    t.finished.catch(() => {});
+    t.finished.catch(() => {}).finally(() => {
+      running = false;
+    });
   } catch {
+    running = false;
     void update();
   }
 }

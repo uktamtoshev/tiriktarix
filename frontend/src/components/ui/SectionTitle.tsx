@@ -11,12 +11,15 @@ export default function SectionTitle({
   subtitle,
   align = "center",
   className = "",
+  transitionName,
 }: {
   overline?: string;
   title: ReactNode;
   subtitle?: ReactNode;
   align?: "center" | "left";
   className?: string;
+  /** View transition nomi: darvoza kartochkasi sarlavhasi shu sarlavhaga «uchib» keladi (W2.3). */
+  transitionName?: string;
 }) {
   const centered = align === "center";
   return (
@@ -32,7 +35,10 @@ export default function SectionTitle({
           <Star className="h-3 w-3" />
         </p>
       )}
-      <h2 className="mt-3 font-display text-2xl font-bold uppercase text-marble sm:text-4xl">
+      <h2
+        className="mt-3 font-display text-2xl font-bold uppercase text-marble sm:text-4xl"
+        style={transitionName ? { viewTransitionName: transitionName } : undefined}
+      >
         {title}
       </h2>
       <span

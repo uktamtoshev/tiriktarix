@@ -1356,3 +1356,154 @@ label {
     box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.8);
   }
 }
+
+/* =====================================================================
+   «Vau» W2 — birinchi 5 soniya (docs/wow_dizayn_rejasi.md)
+   Qoida: matn va tugmalar birinchi kadrdan ko'rinadi (LCP), effekt faqat
+   transform / opacity / clip-path / text-shadow — joylashuv siljimaydi.
+   Engil rejim va «harakatni qisqartirish»da hammasi oxirgi holatda turadi.
+   ===================================================================== */
+
+/* W2.1 — sahna xoreografiyasi: tong yorishadi → mandala → uzoq tog'lar → yaqin tizma */
+@keyframes tt-hero-dawn {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.tt-hero-dawn {
+  background: #020407;
+  opacity: 0;
+  animation: tt-hero-dawn 900ms var(--tt-ease) both;
+}
+@keyframes tt-hero-mandala-in {
+  from { opacity: 0; transform: scale(0.9) rotate(-10deg); }
+  to { opacity: 1; transform: none; }
+}
+.tt-hero-mandala-in { animation: tt-hero-mandala-in var(--tt-epic) var(--tt-ease) 60ms both; }
+@keyframes tt-hero-rise {
+  from { opacity: 0; transform: translateY(var(--tt-rise-from, 8%)); }
+  to { opacity: 1; transform: none; }
+}
+.tt-hero-rise-far {
+  --tt-rise-from: 7%;
+  animation: tt-hero-rise 950ms var(--tt-ease) 160ms both;
+}
+.tt-hero-rise-near {
+  --tt-rise-from: 13%;
+  animation: tt-hero-rise 1000ms var(--tt-ease) 280ms both;
+}
+
+/* W2.2 — sarlavha toshga o'yiladi: oq qismi nurdan o'yma chetga o'tadi,
+   zar qismi ustidan bir marta yorug' tasma o'tadi. Matn rangi o'zgarmaydi. */
+@keyframes tt-carve {
+  from { text-shadow: 0 0 22px rgba(243, 217, 139, 0.55); }
+  to { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 -1px 0 rgba(243, 217, 139, 0.16); }
+}
+.tt-carve {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 -1px 0 rgba(243, 217, 139, 0.16);
+  animation: tt-carve 1100ms var(--tt-ease) 120ms both;
+}
+@keyframes tt-gold-sweep-text {
+  from { background-position: 150% 0, 0 0; }
+  to { background-position: -50% 0, 0 0; }
+}
+.tt-gold-sweep-text {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 250, 232, 0.95) 50%, transparent 60%),
+    linear-gradient(180deg, var(--tt-zar-bright) 0%, var(--tt-zar) 45%, var(--tt-zar-deep) 100%);
+  background-size: 250% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: -50% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tt-gold-sweep-text 1400ms var(--tt-ease) 450ms both;
+}
+
+/* W2.3 — darvoza ochiladi: davr manzarasi avval ravoq «derazasi»dan ko'rinadi,
+   kursor tekkanda (yoki klaviatura fokusida) butun plitaga yoyiladi.
+   Sensor ekranda kursor yo'q — manzara avvalgidek butun plitada. */
+@media (hover: hover) and (pointer: fine) {
+  .tt-gate-portal {
+    clip-path: inset(16% 5% 0 52% round 6rem 6rem 0 0);
+    /* transform ham qoladi: Tailwind'ning group-hover:scale o'tishi shu qoida bilan almashmasin */
+    transition:
+      clip-path 700ms var(--tt-ease),
+      transform 700ms var(--tt-ease),
+      opacity 700ms var(--tt-ease),
+      filter 700ms var(--tt-ease);
+  }
+  /* Ochilgan darvoza ortida davr «yorishadi» — tungi manzara qorong'i, faqat
+     kengayish ko'zga tashlanmasdi */
+  .group:hover .tt-gate-portal,
+  .group:focus-visible .tt-gate-portal {
+    clip-path: inset(0 0 0 0 round var(--tt-r-lg));
+    opacity: 1;
+    filter: brightness(1.35) saturate(1.1);
+  }
+  html[data-lite] .group:hover .tt-gate-portal,
+  html[data-lite] .group:focus-visible .tt-gate-portal {
+    filter: none;
+  }
+}
+html[data-lite] .tt-gate-portal { transition: none; }
+
+/* Darvozadan modulga: kartochka sarlavhasi modul sarlavhasiga «uchib» o'tadi
+   (lib/viewTransition.ts; brauzer qo'llamasa — oddiy o'tish va parda). */
+::view-transition-group(tt-gate-title) {
+  animation-duration: 560ms;
+  animation-timing-function: var(--tt-ease);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+}
+
+/* W2.4 — Salnoma skroll bilan jonlanadi: zar o'q chiziladi, tugunlar yonadi.
+   Faqat qo'llaydigan brauzerda; qolganida o'q va tugunlar darhol to'liq. */
+@keyframes tt-axis-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes tt-node-light {
+  from { opacity: 0.35; transform: scale(0.7); filter: none; }
+  to { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 6px rgba(243, 217, 139, 0.65)); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-lite]) .tt-salnoma {
+      view-timeline-name: --tt-salnoma;
+    }
+    html:not([data-lite]) .tt-salnoma-axis {
+      transform-origin: left center;
+      animation: tt-axis-draw linear both;
+      animation-timeline: --tt-salnoma;
+      animation-range: entry 25% cover 50%;
+    }
+    html:not([data-lite]) .tt-salnoma-node {
+      animation: tt-node-light linear both;
+      animation-timeline: --tt-salnoma;
+      animation-range: cover calc(24% + var(--i, 0) * 3%) cover calc(34% + var(--i, 0) * 3%);
+    }
+  }
+}
+
+/* Engil rejim va harakatni qisqartirish — oxirgi holat, kutishsiz
+   (global qoida davomiylikni nolga tushiradi, lekin kechikish qolardi). */
+html[data-lite] .tt-hero-dawn { display: none; }
+html[data-lite] .tt-hero-mandala-in,
+html[data-lite] .tt-hero-rise-far,
+html[data-lite] .tt-hero-rise-near,
+html[data-lite] .tt-carve,
+html[data-lite] .tt-gold-sweep-text {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-hero-dawn { display: none; }
+  .tt-hero-mandala-in,
+  .tt-hero-rise-far,
+  .tt-hero-rise-near,
+  .tt-carve,
+  .tt-gold-sweep-text {
+    animation: none !important;
+  }
+}

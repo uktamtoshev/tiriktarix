@@ -768,7 +768,7 @@ export default function TestsPage() {
   // 1-bosqich: davr tanlash
   return (
     <div className="space-y-12">
-      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} transitionName="tt-gate-title" />
 
       {/* O'yin shablonlari (B73, B86): bir mavzu — oltita o'yin */}
       <Panel corners className="p-5">

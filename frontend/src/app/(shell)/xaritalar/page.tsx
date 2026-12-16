@@ -252,7 +252,7 @@ export default function XaritalarPage() {
 
   return (
     <div className="space-y-10">
-      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} />
+      <SectionTitle overline={t.overline} title={t.title} subtitle={t.subtitle} transitionName="tt-gate-title" />
 
       {status === "error" && (
         <OfflineNotice

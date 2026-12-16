@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { MouseEvent, useRef } from "react";
 import GateEmblem, { EmblemName } from "./GateEmblem";
 import { CornerFrame } from "./Ornament";
 import { useT } from "@/lib/lang";
 import EraSceneLazy from "@/components/EraSceneLazy";
+import { canUseViewTransition, useViewTransitionRouter } from "@/lib/viewTransition";
+
+/** Modul sahifasidagi bosh sarlavha ham shu nomni oladi (SectionTitle transitionName). */
+export const GATE_TITLE_TRANSITION = "tt-gate-title";
 
 const TXT = {
   ru: { enter: "Войти во врата" },
@@ -36,14 +41,36 @@ const ACCENTS = {
  * Darvoza — lending menyusining asosiy elementi.
  * Qorong'i po'lat plita, o'yma zar hoshiya, orqada peshtoq ravog'i;
  * kursor tekkanda ravoq yorishadi va metall ustidan zar nur o'tadi.
+ *
+ * W2.3: kursor tekkanda davr manzarasi ravoq «derazasi»dan butun plitaga yoyiladi
+ * (`.tt-gate-portal`, globals.css). Bosilganda — view transition: kartochka sarlavhasi
+ * modul sarlavhasiga uchib o'tadi. Brauzer qo'llamasa, engil rejim yoki reduced-motion
+ * bo'lsa yoki havola yangi oynada ochilsa (Ctrl/Cmd, o'rta tugma) — oddiy Link.
  */
 export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: number }) {
   const t = useT(TXT);
   const a = ACCENTS[gate.accent];
+  const go = useViewTransitionRouter();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  function onClick(e: MouseEvent<HTMLAnchorElement>) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!canUseViewTransition()) return;
+    e.preventDefault();
+    const title = titleRef.current;
+    // Nom faqat bosilgan kartochkada — sahifada bir xil nomli ikki element bo'lishi mumkin emas
+    if (title) title.style.viewTransitionName = GATE_TITLE_TRANSITION;
+    go(gate.href);
+    // Sahifa almashmasa (xato), nom qolib ketmasin
+    window.setTimeout(() => {
+      if (title) title.style.viewTransitionName = "";
+    }, 2000);
+  }
 
   return (
     <Link
       href={gate.href}
+      onClick={onClick}
       className="tt-reveal group relative block"
       style={{ animationDelay: `${delay}ms` }}
     >
@@ -56,7 +83,7 @@ export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: numb
             Kursor tekkanda sahna sal yaqinlashadi. */}
         {gate.scene && (
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
-            <div className="absolute inset-0 opacity-70 transition-transform duration-700 ease-tt group-hover:scale-[1.04]">
+            <div className="tt-gate-portal absolute inset-0 opacity-70 transition-transform duration-700 ease-tt group-hover:scale-[1.04]">
               <EraSceneLazy code={gate.scene} id={`gate-${gate.numeral}`} />
             </div>
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(13,17,25,0.94)_0%,rgba(13,17,25,0.82)_45%,rgba(13,17,25,0.35)_100%),linear-gradient(180deg,rgba(13,17,25,0.25)_0%,rgba(13,17,25,0)_40%,rgba(13,17,25,0.75)_100%)]" />
@@ -100,7 +127,7 @@ export default function GateCard({ gate, delay = 0 }: { gate: Gate; delay?: numb
             </span>
           </div>
 
-          <h3 className="mt-5 font-display text-lg font-bold uppercase leading-tight tracking-[0.08em] text-marble sm:text-xl">
+          <h3 ref={titleRef} className="mt-5 font-display text-lg font-bold uppercase leading-tight tracking-[0.08em] text-marble sm:text-xl">
             {gate.title}
           </h3>
           <p className="mt-2.5 text-sm leading-relaxed text-dust">{gate.text}</p>

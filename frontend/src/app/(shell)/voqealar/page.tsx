@@ -210,6 +210,7 @@ export default function EventsPage() {
         overline={t.overline}
         title={t.title}
         subtitle={t.subtitle}
+        transitionName="tt-gate-title"
       />
 
       {status === "error" && (
