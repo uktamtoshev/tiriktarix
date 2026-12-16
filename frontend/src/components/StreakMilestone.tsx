@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import { authApi, AvatarItem, AvatarState, getToken, markMilestoneSeen } from "@/lib/api";
 import { ruPlural, useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
-import Button from "@/components/ui/Button";
-import { CornerFrame, Star } from "@/components/ui/Ornament";
+import Ceremony from "@/components/ui/Ceremony";
+import { Star } from "@/components/ui/Ornament";
 import { byLang } from "@/lib/pickText";
 
 /**
  * Seriya bosqichi bayrami (B05): 3/7/14/30/100 kunda pergamentdagi «muhr» ekrani.
  * Bola «Davom etamiz!» bosganda server shu bosqichni «ko'rildi» deb belgilaydi
- * va ekran qayta chiqmaydi. Engil rejimda konfetti ham, animatsiya ham yo'q.
+ * va ekran qayta chiqmaydi. W4 dan beri — umumiy mukofot marosimi (Ceremony):
+ * alanga kunlar bilan o'sadi, engil rejimda statik.
  */
 
 const TXT = {
@@ -23,6 +23,7 @@ const TXT = {
     go: "Davom etamiz!",
     days: "kun",
     seal: "Seriya muhri",
+    overline: "Seriya mash'ali",
   },
   ru: {
     title: (n: number) => `Серия ${n} ${ruPlural(n, "день", "дня", "дней")}!`,
@@ -31,6 +32,7 @@ const TXT = {
     go: "Продолжаем!",
     days: "дн.",
     seal: "Печать серии",
+    overline: "Факел серии",
   },
   en: {
     title: (n: number) => `${n}-day streak!`,
@@ -39,23 +41,55 @@ const TXT = {
     go: "Let's go on!",
     days: "d.",
     seal: "Streak seal",
+    overline: "Streak torch",
   },
 };
 
-/** Salyut — zar va po'lat ranglarida (QuizRunner dagi bilan bir xil ranglar). */
-function fireConfetti() {
-  const defaults = {
-    spread: 70,
-    ticks: 90,
-    gravity: 0.9,
-    scalar: 1.1,
-    colors: ["#f3d98b", "#c8a247", "#7a5f1c", "#ede2c8"],
-  };
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.3, y: 0.7 }, angle: 60 });
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.7, y: 0.7 }, angle: 120 });
-  setTimeout(
-    () => confetti({ ...defaults, particleCount: 60, origin: { x: 0.5, y: 0.6 }, spread: 100 }),
-    250
+/**
+ * Mash'al alangasi seriya o'sgani sari kattalashadi (W4.4): 3 kun — uchqun,
+ * 100 kun — gulxan. Bosqichlar: 3/7/14/30/100.
+ */
+export function flameScale(days: number): number {
+  if (days >= 100) return 1.25;
+  if (days >= 30) return 1.1;
+  if (days >= 14) return 0.97;
+  if (days >= 7) return 0.86;
+  return 0.74;
+}
+
+function Torch({ days, lite, label }: { days: number; lite: boolean; label: string }) {
+  const scale = flameScale(days);
+  return (
+    <span role="img" aria-label={label} data-testid="milestone-seal" className="relative inline-grid justify-items-center">
+      {/* Alanga — pastki o'rtadan o'sadi */}
+      <svg
+        aria-hidden
+        viewBox="0 0 80 110"
+        className={`h-40 w-28 origin-bottom ${lite ? "" : "tt-flame"}`}
+        /* Animatsiya transform'ni bosib ketmasin: o'lcham o'zgaruvchida ham beriladi */
+        style={{ transform: `scale(${scale})`, "--tt-flame-base": `scale(${scale})` } as CSSProperties}
+      >
+        <defs>
+          <radialGradient id="tt-flame-outer" cx="50%" cy="75%" r="70%">
+            <stop offset="0%" stopColor="#fff4c9" />
+            <stop offset="35%" stopColor="#f3c04f" />
+            <stop offset="75%" stopColor="#d9731f" />
+            <stop offset="100%" stopColor="#9b2e22" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="40" cy="92" rx="34" ry="16" fill="#f3c04f" opacity="0.18" />
+        <path d="M40 4 C52 26 70 40 64 68 C60 88 50 100 40 104 C30 100 20 88 16 68 C11 44 30 34 34 18 C36 30 42 34 40 4 Z" fill="url(#tt-flame-outer)" />
+        <path d="M40 44 C47 56 55 64 51 80 C49 92 44 98 40 100 C36 98 31 92 29 80 C27 66 36 60 40 44 Z" fill="#fff4c9" opacity="0.9" />
+      </svg>
+      {/* Mash'al dastasi va kunlar muhri */}
+      <span
+        className={`relative -mt-3 flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 border-[#7a5f1c] bg-[radial-gradient(circle_at_35%_30%,#f3d98b,#c8a247_60%,#8d6d20)] shadow-[0_8px_20px_-8px_rgba(0,0,0,0.6),inset_0_0_0_5px_rgba(122,95,28,0.35)] ${
+          lite ? "" : "tt-seal-stamp"
+        }`}
+      >
+        <span className="font-display text-4xl font-bold leading-none text-[#3a2f14]">{days}</span>
+      </span>
+    </span>
   );
 }
 
@@ -82,7 +116,6 @@ export default function StreakMilestone({
   const { lang } = useLang();
   const lite = useLite();
   const [itemName, setItemName] = useState<string | null>(unlockedName ?? null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
 
   // Jihoz nomi: mehmonda avatar yo'q — shunchaki matn, jihozsiz
@@ -102,15 +135,6 @@ export default function StreakMilestone({
     };
   }, [milestone, unlockedName, lang]);
 
-  // Konfetti faqat oddiy rejimda (bir marta)
-  useEffect(() => {
-    if (!lite) fireConfetti();
-  }, [lite]);
-
-  useEffect(() => {
-    buttonRef.current?.focus();
-  }, []);
-
   const close = () => {
     if (closing.current) return;
     closing.current = true;
@@ -119,51 +143,24 @@ export default function StreakMilestone({
     onClose();
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // W4.4: saroy marosimi — mash'al alangasi kunlar soniga qarab o'sadi
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-obsidian/85 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tt-milestone-title"
-    >
-      <div className="tt-parchment-surface relative w-full max-w-sm px-6 py-8 text-center">
-        <CornerFrame />
-        <div
-          className={`relative mx-auto flex h-32 w-32 flex-col items-center justify-center rounded-full border-4 border-[#7a5f1c] bg-[radial-gradient(circle_at_35%_30%,#f3d98b,#c8a247_60%,#8d6d20)] shadow-[0_8px_20px_-8px_rgba(0,0,0,0.6),inset_0_0_0_5px_rgba(122,95,28,0.35)] ${
-            lite ? "" : "tt-seal-stamp"
-          }`}
-          role="img"
-          aria-label={t.seal}
-          data-testid="milestone-seal"
-        >
-          <span className="font-display text-5xl font-bold leading-none text-[#3a2f14]">{milestone}</span>
-          <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#3a2f14]">{t.days}</span>
-        </div>
-        <h2 id="tt-milestone-title" className="mt-5 font-display text-2xl font-bold text-[#3a2f14]">
-          {t.title(milestone)}
-        </h2>
-        <p className="mt-2 text-sm text-[#2b2415]">{t.text}</p>
-        {itemName && (
-          <p className="mt-4 inline-flex items-center gap-1.5 rounded-sm border border-[#7a5f1c]/40 bg-[#7a5f1c]/10 px-3 py-1.5 text-sm font-semibold text-[#3a2f14]">
-            <Star className="h-3.5 w-3.5 shrink-0 text-[#7a5f1c]" />
+    <Ceremony
+      testId="streak-ceremony"
+      overline={t.overline}
+      title={t.title(milestone)}
+      text={t.text}
+      emblem={<Torch days={milestone} lite={lite} label={t.seal} />}
+      extra={
+        itemName ? (
+          <p className="inline-flex items-center gap-1.5 rounded-sm border border-zar/40 bg-zar/10 px-3 py-1.5 text-sm font-semibold text-zar-bright">
+            <Star className="h-3.5 w-3.5 shrink-0 text-zar" />
             {t.item(itemName)}
           </p>
-        )}
-        <div className="mt-6">
-          <Button ref={buttonRef} onClick={close} size="md" className="min-h-11 w-full">
-            {t.go}
-          </Button>
-        </div>
-      </div>
-    </div>
+        ) : undefined
+      }
+      actionLabel={t.go}
+      onClose={close}
+    />
   );
 }

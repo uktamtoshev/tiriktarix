@@ -16,7 +16,6 @@ vi.mock("@/lib/api", () => ({
   tellMascot: vi.fn(),
   fetchNextSteps: () => Promise.resolve([]),
 }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 function question(id: number): QuizQuestion {
   return { id, questionUz: `Savol ${id}`, options: [`A${id}`, `B${id}`], questionRu: null, optionsRu: null };

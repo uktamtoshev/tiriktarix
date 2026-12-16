@@ -26,7 +26,6 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   tellMascot: vi.fn(),
   fetchNextSteps: () => Promise.resolve([]),
 }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 const VIEW = {
   code: "K7P3",

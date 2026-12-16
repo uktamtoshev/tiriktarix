@@ -12,7 +12,6 @@
     "size": "node scripts/js-budget.mjs"
   },
   "dependencies": {
-    "canvas-confetti": "^1.9.4",
     "framer-motion": "^12.42.2",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
@@ -25,7 +24,6 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.3",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",

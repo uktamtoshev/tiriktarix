@@ -27,6 +27,7 @@ import LeaderboardButton from "@/components/ui/LeaderboardButton";
 import { CornerFrame, Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
 import { byLang, rankText } from "@/lib/pickText";
+import Medal from "@/components/ui/Medal";
 
 const TXT = {
   ru: {
@@ -836,12 +837,14 @@ function PupilProfile() {
             >
               {a.earned && <CornerFrame />}
               <div className="relative flex items-start gap-3.5">
-                <span
-                  aria-hidden
-                  className={`text-3xl ${a.earned ? "drop-shadow-[0_4px_14px_rgba(0,0,0,0.7)]" : "opacity-30 grayscale"}`}
-                >
-                  {a.emoji}
-                </span>
+                {/* W4.3: marosimdagi medalning o'zi (olinmagani — xira qolip) */}
+                <Medal
+                  emoji={a.emoji}
+                  label={byLang(lang, a.titleUz, a.titleRu, a.titleEn)}
+                  earned={a.earned}
+                  size="xs"
+                  className="-mt-1"
+                />
                 <div className="flex-1">
                   <h3
                     className={`font-display text-xs font-bold uppercase leading-snug tracking-[0.06em] ${

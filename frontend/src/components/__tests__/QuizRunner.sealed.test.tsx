@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import confetti from "canvas-confetti";
 import QuizRunner from "../QuizRunner";
 import { Lang, useLang } from "@/lib/lang";
 import type { QuizQuestion, SubmitResult } from "@/lib/api";
@@ -18,7 +17,12 @@ vi.mock("@/lib/api", () => ({
   tellMascot: (...args: unknown[]) => tellMascot(...args),
   fetchNextSteps: () => Promise.resolve([]),
 }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
+const sparksMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => true,
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+  fireSparksBurst: (...a: unknown[]) => sparksMock(...a),
+}));
 
 function question(id: number): QuizQuestion {
   return { id, questionUz: `Savol ${id}`, options: [`A${id}`, `B${id}`], questionRu: null, optionsRu: null };
@@ -57,7 +61,7 @@ beforeEach(() => {
   switchLang("uz");
   apiMock.mockReset();
   tellMascot.mockReset();
-  vi.mocked(confetti).mockClear();
+  sparksMock.mockClear();
 });
 afterEach(() => cleanup());
 
@@ -111,7 +115,7 @@ describe("QuizRunner — sealed (B91)", () => {
     ]);
     expect(screen.queryByText(/\/ 3/)).not.toBeInTheDocument();
     expect(screen.queryByText("Sinov yakuni")).not.toBeInTheDocument();
-    expect(confetti).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
     expect(tellMascot).toHaveBeenCalledWith("happy", "Javoblaring qabul qilindi! Natijani muddat tugagach ko'rasan.");
     expect(apiMock).not.toHaveBeenCalled();
   });

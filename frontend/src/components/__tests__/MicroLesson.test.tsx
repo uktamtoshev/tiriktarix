@@ -13,14 +13,19 @@ import type { FactCard, Lesson, QuizQuestion, SubmitResult } from "@/lib/api";
 const apiMock = vi.fn();
 const fetchNextLessonMock = vi.fn();
 const tellMascotMock = vi.fn();
-const confettiMock = vi.fn();
+const sparksMock = vi.fn();
 vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   fetchNextLesson: (...args: unknown[]) => fetchNextLessonMock(...args),
   getClientId: () => "bola-1",
   tellMascot: (...args: unknown[]) => tellMascotMock(...args),
 }));
-vi.mock("canvas-confetti", () => ({ default: (...args: unknown[]) => confettiMock(...args) }));
+/* W4.5: oltin uchqunlar (lib/sparks) — canvas-confetti o'rniga */
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => true,
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+  fireSparksBurst: (...a: unknown[]) => sparksMock(...a),
+}));
 
 function card(id: number): FactCard {
   return {
@@ -91,7 +96,7 @@ beforeEach(() => {
   apiMock.mockReset();
   fetchNextLessonMock.mockReset();
   tellMascotMock.mockReset();
-  confettiMock.mockReset();
+  sparksMock.mockReset();
   setLiteSetting("off");
   switchLang("uz");
   window.scrollTo = vi.fn();
@@ -187,7 +192,7 @@ describe("MicroLesson", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(xpEvents).toHaveBeenCalledTimes(1);
     expect(tellMascotMock).toHaveBeenCalledWith("celebrate", "Dars tugadi! +10 XP");
-    await waitFor(() => expect(confettiMock).toHaveBeenCalled());
+    await waitFor(() => expect(sparksMock).toHaveBeenCalled());
     expect(screen.getByRole("link", { name: "Davrga qaytish" })).toHaveAttribute("href", "/davrlar/temuriylar");
     window.removeEventListener("tirik-xp", xpEvents);
   });
@@ -277,7 +282,7 @@ describe("MicroLesson", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
   });
 
   it("qahramon darsida orqaga havola ajdodga qaytaradi", async () => {

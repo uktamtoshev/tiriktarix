@@ -28,3 +28,21 @@ describe("buzz", () => {
     expect(v).not.toHaveBeenCalled();
   });
 });
+
+describe("titrash sozlamasi (W4.6)", () => {
+  it("o'chirilsa — mukofot ham, xato javob ham titramaydi; yoqilsa qaytadi", async () => {
+    const { setHapticsEnabled, isHapticsEnabled, CELEBRATE_PATTERN } = await import("@/lib/haptics");
+    const v = vi.fn(() => true);
+    Object.defineProperty(window.navigator, "vibrate", { value: v, configurable: true });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    setHapticsEnabled(false);
+    expect(isHapticsEnabled()).toBe(false);
+    expect(localStorage.getItem("tirik-titrash")).toBe("off");
+    expect(buzz(CELEBRATE_PATTERN)).toBe(false);
+    expect(buzz([30, 40, 30])).toBe(false);
+    expect(v).not.toHaveBeenCalled();
+    setHapticsEnabled(true);
+    expect(buzz(CELEBRATE_PATTERN)).toBe(true);
+    expect(v).toHaveBeenCalledWith(CELEBRATE_PATTERN);
+  });
+});

@@ -1,7 +1,6 @@
 "use client";
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
 import { tellMascot } from "@/lib/api";
 import { GAME_UI, GameKind, GameResult, gameApi, GameAnswer, isRoundExpired, RoundDto } from "@/lib/games";
 import { useLite } from "@/lib/lite";
@@ -84,17 +83,13 @@ export function GameSubmitStatus({
   return null;
 }
 
-/** Salyut — zar va po'lat ranglarida (QuizRunner dagi bilan bir xil). */
+/** Oltin uchqunlar (W4.5): alohida bo'lak, kerak bo'lganda yuklanadi; engil rejimni o'zi tekshiradi. */
 function fireConfetti() {
-  const defaults = {
-    spread: 70,
-    ticks: 90,
-    gravity: 0.9,
-    scalar: 1.1,
-    colors: ["#f3d98b", "#c8a247", "#7a5f1c", "#ede2c8"],
-  };
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.3, y: 0.7 }, angle: 60 });
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.7, y: 0.7 }, angle: 120 });
+  import("@/lib/sparks")
+    .then((m) => m.fireSparksBurst())
+    .catch(() => {
+      // bezak — yuklanmasa ham natija ko'rinadi
+    });
 }
 
 /**

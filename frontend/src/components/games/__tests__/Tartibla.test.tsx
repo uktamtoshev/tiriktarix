@@ -13,8 +13,13 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, getClientId: () => "bola-1", tellMascot: (...a: unknown[]) => tellMascotMock(...a) };
 });
-const confettiMock = vi.fn();
-vi.mock("canvas-confetti", () => ({ default: (...a: unknown[]) => confettiMock(...a) }));
+const sparksMock = vi.fn();
+/* W4.5: oltin uchqunlar (lib/sparks) — canvas-confetti o'rniga */
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => true,
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+  fireSparksBurst: (...a: unknown[]) => sparksMock(...a),
+}));
 
 const ROUND: RoundDto = {
   roundId: "r-1",
@@ -53,7 +58,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockReset();
   tellMascotMock.mockReset();
-  confettiMock.mockReset();
+  sparksMock.mockReset();
   setLiteSetting("off");
   fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => RESULT });
   vi.stubGlobal("fetch", fetchMock);
@@ -124,13 +129,13 @@ describe("Tartibla", () => {
     const lite = renderGame();
     fireEvent.click(screen.getByRole("button", { name: "Tekshirish" }));
     await screen.findByTestId("game-result");
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
     lite.unmount();
 
     setLiteSetting("off");
     renderGame();
     fireEvent.click(screen.getByRole("button", { name: "Tekshirish" }));
     await screen.findByTestId("game-result");
-    await waitFor(() => expect(confettiMock).toHaveBeenCalled());
+    await waitFor(() => expect(sparksMock).toHaveBeenCalled());
   });
 });

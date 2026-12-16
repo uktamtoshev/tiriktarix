@@ -13,7 +13,6 @@ vi.mock("@/lib/api", () => ({
   // «Keyingi qadam» (B07) natija ekranida tavsiya so'raydi — sinovda bo'sh
   fetchNextSteps: () => Promise.resolve([]),
 }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 const QUESTIONS: QuizQuestion[] = [
   { id: 1, questionUz: "Savol 1", options: ["A1", "B1"], questionRu: null, optionsRu: null },

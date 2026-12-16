@@ -16,7 +16,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, getClientId: () => "bola-1", tellMascot: vi.fn() };
 });
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 const ROUND: RoundDto = {
   roundId: "r-1",

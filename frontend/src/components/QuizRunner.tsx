@@ -2,7 +2,6 @@
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import confetti from "canvas-confetti";
 import {
   AnswerReview,
   api,
@@ -307,21 +306,13 @@ type Props = {
 /** Daftar javobi qo'shimcha `closedCount` olib keladi; oddiy sinovda u yo'q. */
 type ResultWithClosed = SubmitResult & { closedCount?: number };
 
-/** Salyut — zar va po'lat ranglarida. */
+/** Oltin uchqunlar (W4.5): alohida bo'lak, kerak bo'lganda yuklanadi; engil rejimni o'zi tekshiradi. */
 function fireConfetti() {
-  const defaults = {
-    spread: 70,
-    ticks: 90,
-    gravity: 0.9,
-    scalar: 1.1,
-    colors: ["#f3d98b", "#c8a247", "#7a5f1c", "#ede2c8"],
-  };
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.3, y: 0.7 }, angle: 60 });
-  confetti({ ...defaults, particleCount: 80, origin: { x: 0.7, y: 0.7 }, angle: 120 });
-  setTimeout(
-    () => confetti({ ...defaults, particleCount: 60, origin: { x: 0.5, y: 0.6 }, spread: 100 }),
-    250
-  );
+  import("@/lib/sparks")
+    .then((m) => m.fireSparksBurst())
+    .catch(() => {
+      // bezak — yuklanmasa ham natija ko'rinadi
+    });
 }
 
 /** Saqlangan holat shu savollarga mos keladimi: tartib, indekslar chegarada. */

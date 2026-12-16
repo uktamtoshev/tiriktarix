@@ -1621,3 +1621,62 @@ html[data-lite] .tt-frame-ignite {
   animation-duration: 620ms;
   animation-timing-function: var(--tt-ease);
 }
+
+/* ==========================================================================
+   «Vau» W4 — mukofot marosimi (components/ui/Ceremony.tsx)
+   Butun tartib --tt-ceremony (1,6 s) ichida. Matn va tugma birinchi kadrdan
+   DOMda; tugma hech qachon to'liq yashirilmaydi.
+   ========================================================================== */
+@keyframes tt-cer-veil {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes tt-cer-rise {
+  0% { opacity: 0; transform: translateY(56px) scale(0.78); filter: brightness(0.15) saturate(0.4); }
+  55% { opacity: 1; filter: brightness(0.7) saturate(0.8); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes tt-cer-flash {
+  0% { opacity: 0; transform: scale(0.4); }
+  35% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes tt-cer-text {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tt-cer-action {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+.tt-cer-veil { animation: tt-cer-veil 380ms var(--tt-ease) both; }
+.tt-cer-rise { animation: tt-cer-rise 900ms var(--tt-ease) 150ms both; }
+.tt-cer-flash {
+  background: radial-gradient(closest-side, rgba(255, 238, 186, 0.75), rgba(232, 182, 84, 0.35) 45%, transparent 72%);
+  opacity: 0;
+  animation: tt-cer-flash 760ms ease-out 680ms both;
+}
+.tt-cer-text { animation: tt-cer-text 520ms var(--tt-ease) 980ms both; }
+.tt-cer-action { animation: tt-cer-action 400ms ease-out 1200ms both; }
+
+/* W4.4 Seriya mash'ali: alanga tirik — bir oz tebranadi */
+@keyframes tt-flame {
+  0%, 100% { transform: var(--tt-flame-base, none) skewX(0deg) scaleY(1); }
+  33% { transform: var(--tt-flame-base, none) skewX(-2.5deg) scaleY(1.04); }
+  66% { transform: var(--tt-flame-base, none) skewX(2deg) scaleY(0.97); }
+}
+.tt-flame { animation: tt-flame 1.6s ease-in-out infinite; }
+
+html[data-lite] :is(.tt-cer-veil, .tt-cer-rise, .tt-cer-flash, .tt-cer-text, .tt-cer-action, .tt-flame) {
+  animation: none !important;
+}
+html[data-lite] .tt-cer-flash { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  /* Faqat so'nish ≤ 200 ms, harakatsiz */
+  :is(.tt-cer-rise, .tt-cer-flash, .tt-cer-text, .tt-cer-action, .tt-flame) {
+    animation: none !important;
+  }
+  .tt-cer-flash { display: none; }
+  .tt-cer { animation: tt-cer-veil 200ms ease-out both; }
+  .tt-cer-veil { animation: none !important; }
+}

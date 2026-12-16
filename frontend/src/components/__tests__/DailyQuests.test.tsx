@@ -9,7 +9,6 @@ import { resetTodoCache, type ChestResult, type DailyState } from "@/lib/api";
  * bajarilganda ochiladi, ochilgach XP voqeasi yuboriladi; XP siz mehmonga
  * blok yo'q.
  */
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 // «Juft seriya» qatori (B89) — o'z testlari bor; bu yerdagi fetch moki yangi yo'lni bilmaydi
 vi.mock("@/components/PairStreak", () => ({ default: () => null, PairStreakLine: () => null }));
 

@@ -123,7 +123,7 @@ const TXT = {
   },
 };
 
-/** Konfetti bezak: engil rejimda va «harakatni kamaytir» da yo'q. */
+/** Uchqun bezagi: engil rejimda va «harakatni kamaytir» da yo'q. */
 function reducedMotion(): boolean {
   return (
     typeof window.matchMedia === "function" &&
@@ -272,15 +272,10 @@ function LessonRun({
     else tellMascot(res.score * 2 >= res.total ? "happy" : "sad", res.score * 2 >= res.total ? t.happyMsg : t.tryAgain);
     if ((res.xpEarned > 0 || high) && !lite && !reducedMotion()) {
       try {
-        const { default: confetti } = await import("canvas-confetti");
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { x: 0.5, y: 0.65 },
-          colors: ["#f3d98b", "#c8a247", "#7a5f1c", "#ede2c8"],
-        });
+        const { fireSparks } = await import("@/lib/sparks");
+        fireSparks({ origin: { x: 0.5, y: 0.65 }, count: 48 });
       } catch {
-        // konfetti bezak — yuklanmasa ham dars tugagan
+        // uchqun bezagi — yuklanmasa ham dars tugagan
       }
     }
   };

@@ -2,7 +2,6 @@
 
 import { ReactNode, useState } from "react";
 import { motion } from "framer-motion";
-import confetti from "canvas-confetti";
 import {
   AnswerReview,
   QuizQuestion,
@@ -174,12 +173,10 @@ export default function FilmQuiz({
       });
       setResult(res);
       if (res.xpEarned > 0 || res.score >= highAt) {
-        confetti({
-          particleCount: 90,
-          spread: 75,
-          origin: { x: 0.5, y: 0.65 },
-          colors: ["#f3d98b", "#c8a247", "#7a5f1c", "#ede2c8"],
-        });
+        // Oltin uchqunlar (W4.5) — alohida bo'lak; engil rejimni o'zi tekshiradi
+        import("@/lib/sparks")
+          .then((m) => m.fireSparks({ origin: { x: 0.5, y: 0.65 }, count: 50 }))
+          .catch(() => {});
       }
       if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
         tellMascot("celebrate", t.unlocked(res.newlyUnlocked[0].nameUz));

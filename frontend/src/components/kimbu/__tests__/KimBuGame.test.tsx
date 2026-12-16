@@ -14,8 +14,13 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, getClientId: () => "bola-1", tellMascot: (...a: unknown[]) => tellMascotMock(...a) };
 });
-const confettiMock = vi.fn();
-vi.mock("canvas-confetti", () => ({ default: (...a: unknown[]) => confettiMock(...a) }));
+const sparksMock = vi.fn();
+/* W4.5: oltin uchqunlar (lib/sparks) — canvas-confetti o'rniga */
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => true,
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+  fireSparksBurst: (...a: unknown[]) => sparksMock(...a),
+}));
 
 const OPTIONS = ["a", "b", "c", "d", "e", "f"].map((s, i) => ({
   slug: `ajdod-${s}`,
@@ -91,7 +96,7 @@ function json(body: unknown, status = 200) {
 beforeEach(() => {
   fetchMock.mockReset();
   tellMascotMock.mockReset();
-  confettiMock.mockReset();
+  sparksMock.mockReset();
   localStorage.clear();
   setLiteSetting("off");
   vi.stubGlobal("fetch", fetchMock);
@@ -158,7 +163,7 @@ describe("KimBuGame", () => {
       "href",
       "/qahramonlar/ajdod-c",
     );
-    expect(confettiMock).toHaveBeenCalled();
+    await waitFor(() => expect(sparksMock).toHaveBeenCalled());
     expect(tellMascotMock).toHaveBeenCalledWith("celebrate", expect.any(String));
     expect(xp).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("tirik-kimbu:bola-1:2026-12-10")!)).toEqual({
@@ -181,7 +186,7 @@ describe("KimBuGame", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ajdod C/ }));
     fireEvent.click(screen.getByRole("button", { name: "Javob: Ajdod C" }));
     expect(await screen.findByText("Topding! Bu — Ajdod C")).toBeInTheDocument();
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
   });
 
   it("400 — boshqa oynada o'yin tugagan: yangi holat va natija saqlanadi (kesh, XP hodisasi)", async () => {

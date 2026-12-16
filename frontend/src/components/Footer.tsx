@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Logo from "@/components/ui/Logo";
 import { Divider } from "@/components/ui/Ornament";
 import { useT } from "@/lib/lang";
 import { LiteSetting, useLite, useLiteSetting } from "@/lib/lite";
+import { canVibrate, useHapticsSetting } from "@/lib/haptics";
+
+const noSubscribe = () => () => {};
 import { useMyClass } from "@/lib/catalog";
 import { getRole } from "@/lib/api";
 
@@ -40,6 +43,8 @@ const TXT = {
     liteHint: "Без анимаций и размытий — для слабых телефонов. «Авто» включает его сам на слабом устройстве.",
     liteNow: "сейчас включён",
     liteOpts: { auto: "Авто", on: "Вкл", off: "Выкл" },
+    vibro: "Вибрация",
+    vibroOpts: { on: "Вкл", off: "Выкл" },
   },
   en: {
     columns: { gates: "Gates", knowledge: "Knowledge" },
@@ -65,6 +70,8 @@ const TXT = {
     liteHint: "No animations or blur — for weak phones. \"Auto\" turns it on by itself on a weak device.",
     liteNow: "currently on",
     liteOpts: { auto: "Auto", on: "On", off: "Off" },
+    vibro: "Vibration",
+    vibroOpts: { on: "On", off: "Off" },
   },
   uz: {
     columns: { gates: "Darvozalar", knowledge: "Bilim" },
@@ -90,6 +97,8 @@ const TXT = {
     liteHint: "Animatsiya va xiralashtirishsiz — sust telefonlar uchun. «Avto» sust qurilmada o'zi yonadi.",
     liteNow: "hozir yoqilgan",
     liteOpts: { auto: "Avto", on: "Yoq", off: "O'chir" },
+    vibro: "Titrash",
+    vibroOpts: { on: "Yoq", off: "O'chir" },
   },
   uk: {
     columns: { gates: "Брами", knowledge: "Знання" },
@@ -115,6 +124,8 @@ const TXT = {
     liteHint: "Без анімацій і розмиття — для слабких телефонів. «Авто» вмикає його сам на слабкому пристрої.",
     liteNow: "зараз увімкнено",
     liteOpts: { auto: "Авто", on: "Увімк", off: "Вимк" },
+    vibro: "Вібрація",
+    vibroOpts: { on: "Увімк", off: "Вимк" },
   },
 };
 
@@ -122,6 +133,9 @@ const TXT = {
 export default function Footer() {
   const t = useT(TXT);
   const { setting, setSetting } = useLiteSetting();
+  /* W4.6: titrash tugmasi faqat titray oladigan qurilmada (iOS da yo'q) */
+  const vibrates = useSyncExternalStore(noSubscribe, canVibrate, () => false);
+  const [vibro, setVibro] = useHapticsSetting();
   const lite = useLite();
   const LITE_OPTIONS: LiteSetting[] = ["auto", "on", "off"];
   const { inClass } = useMyClass();
@@ -224,6 +238,30 @@ export default function Footer() {
               ))}
             </div>
             <p className="max-w-sm text-[11px] leading-relaxed text-dust/80">{t.liteHint}</p>
+            {vibrates && (
+              <div
+                role="group"
+                aria-label={t.vibro}
+                className="mt-2 flex items-center gap-1 rounded-sm border border-zar/25 p-0.5"
+              >
+                <span className="px-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+                  {t.vibro}
+                </span>
+                {([true, false] as const).map((v) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    aria-pressed={vibro === v}
+                    onClick={() => setVibro(v)}
+                    className={`min-h-[36px] rounded-sm px-3 font-display text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors ${
+                      vibro === v ? "bg-zar/20 text-zar-bright" : "text-dust hover:text-marble"
+                    }`}
+                  >
+                    {v ? t.vibroOpts.on : t.vibroOpts.off}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

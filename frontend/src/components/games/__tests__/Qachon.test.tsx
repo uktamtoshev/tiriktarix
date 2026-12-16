@@ -13,8 +13,13 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, getClientId: () => "bola-1", tellMascot: (...a: unknown[]) => tellMascotMock(...a) };
 });
-const confettiMock = vi.fn();
-vi.mock("canvas-confetti", () => ({ default: (...a: unknown[]) => confettiMock(...a) }));
+const sparksMock = vi.fn();
+/* W4.5: oltin uchqunlar (lib/sparks) — canvas-confetti o'rniga */
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => true,
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+  fireSparksBurst: (...a: unknown[]) => sparksMock(...a),
+}));
 
 const ROUND: RoundDto = {
   roundId: "r-1",
@@ -60,7 +65,7 @@ function json(body: unknown, status = 200) {
 beforeEach(() => {
   fetchMock.mockReset();
   tellMascotMock.mockReset();
-  confettiMock.mockReset();
+  sparksMock.mockReset();
   setLiteSetting("off");
   fetchMock.mockImplementation(async (url: string) =>
     url.includes("/check") ? json({ ok: false, expected: "1370", points: 62 }) : json(RESULT),
@@ -163,7 +168,7 @@ describe("Qachon", () => {
     const summary = screen.getByTestId("qachon-summary");
     expect(summary.querySelectorAll("li")).toHaveLength(5);
     expect(summary.textContent).toContain("javob yo'q");
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
     expect(tellMascotMock).not.toHaveBeenCalled();
   });
 

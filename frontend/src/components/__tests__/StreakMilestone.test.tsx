@@ -9,11 +9,15 @@ import type { AvatarItem } from "@/lib/api";
  * Seriya bosqichi ekrani (B05): uz/ru matnlar, «Davom etamiz» → milestone-seen + yopilish,
  * engil rejimda konfetti yo'q; haftalik 7 doira.
  */
-const confettiMock = vi.hoisted(() => vi.fn());
-vi.mock("canvas-confetti", () => ({ default: confettiMock }));
+const sparksMock = vi.hoisted(() => vi.fn());
 
 const liteMock = vi.hoisted(() => vi.fn<() => boolean>(() => false));
 vi.mock("@/lib/lite", () => ({ useLite: () => liteMock() }));
+/* W4: marosim uchqunlari engil rejimni o'zi tekshiradi (lib/sparks.canSpark) */
+vi.mock("@/lib/sparks", () => ({
+  canSpark: () => !liteMock(),
+  fireSparks: (...a: unknown[]) => sparksMock(...a),
+}));
 
 const seenMock = vi.hoisted(() => vi.fn<(m: number) => Promise<unknown>>(() => Promise.resolve({})));
 const avatarMock = vi.hoisted(() => vi.fn());
@@ -53,21 +57,21 @@ describe("StreakMilestone", () => {
   beforeEach(() => {
     localStorage.clear();
     switchLang("uz");
-    confettiMock.mockClear();
+    sparksMock.mockClear();
     seenMock.mockClear();
     avatarMock.mockReset();
     liteMock.mockReturnValue(false);
     tokenMock.mockReturnValue(null);
   });
 
-  it("uz: sarlavha, matn, jihoz va tugma; konfetti otiladi", () => {
+  it("uz: sarlavha, matn, jihoz va tugma; oltin uchqunlar otiladi", async () => {
     render(<StreakMilestone milestone={7} unlockedName="Haftalik kamar" onClose={() => {}} />);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("7 kunlik seriya!")).toBeInTheDocument();
     expect(screen.getByText("Muhr bosildi — tarix seni eslab qoldi")).toBeInTheDocument();
     expect(screen.getByText("Jihoz ochildi: Haftalik kamar")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Davom etamiz!" })).toBeInTheDocument();
-    expect(confettiMock).toHaveBeenCalled();
+    await waitFor(() => expect(sparksMock).toHaveBeenCalled(), { timeout: 2000 });
   });
 
   it("ru: ruscha matnlar", () => {
@@ -106,7 +110,7 @@ describe("StreakMilestone", () => {
   it("engil rejim: konfetti yo'q, animatsiya sinfi yo'q", () => {
     liteMock.mockReturnValue(true);
     render(<StreakMilestone milestone={30} unlockedName="Dubulg'a" onClose={() => {}} />);
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(sparksMock).not.toHaveBeenCalled();
     expect(screen.getByTestId("milestone-seal").className).not.toContain("tt-seal-stamp");
   });
 

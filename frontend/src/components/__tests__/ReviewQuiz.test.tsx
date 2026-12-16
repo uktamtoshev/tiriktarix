@@ -23,7 +23,6 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   fetchReviewSummary: (...args: unknown[]) => fetchSummaryMock(...args),
   submitReview: (...args: unknown[]) => submitReviewMock(...args),
 }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 function question(id: number): QuizQuestion {
   return {

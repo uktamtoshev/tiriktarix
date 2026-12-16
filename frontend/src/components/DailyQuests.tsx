@@ -139,7 +139,7 @@ const ICON: Record<string, string> = {
   FILM: "🎬",
 };
 
-/** Sandiq ochilganda konfetti: engil rejimda va «harakatni kamaytir» da yo'q. */
+/** Sandiq ochilganda uchqunlar: engil rejimda va «harakatni kamaytir» da yo'q. */
 function reducedMotion(): boolean {
   return typeof window.matchMedia === "function"
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -250,10 +250,10 @@ export default function DailyQuests({ compact = false }: { compact?: boolean }) 
     tellMascot("celebrate", message);
     if (!lite && !reducedMotion()) {
       try {
-        const { default: confetti } = await import("canvas-confetti");
-        confetti({ particleCount: 90, spread: 70, origin: { x: 0.5, y: 0.7 } });
+        const { fireSparks } = await import("@/lib/sparks");
+        fireSparks({ origin: { x: 0.5, y: 0.7 }, count: 54 });
       } catch {
-        // konfetti bezak — yuklanmasa ham sandiq ochilgan
+        // uchqun bezagi — yuklanmasa ham sandiq ochilgan
       }
     }
   };
