@@ -7,7 +7,7 @@ import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Star } from "@/components/ui/Ornament";
-import { useLang, useT } from "@/lib/lang";
+import { useLang, useT, useUz } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
 
 /**
@@ -114,6 +114,7 @@ function reloadIfSamePage(e: MouseEvent<HTMLElement>, href: string) {
 export default function NextSteps({ variant, limit, refreshKey, excludeHref, hideKinds }: Props) {
   const t = useT(TXT);
   const { lang } = useLang();
+  const uz = useUz();
   const lite = useLite();
   const [steps, setSteps] = useState<NextStep[] | null>(null);
 
@@ -144,8 +145,10 @@ export default function NextSteps({ variant, limit, refreshKey, excludeHref, hid
     .slice(0, limit ?? DEFAULT_LIMIT[variant]);
   if (shown.length === 0) return null;
 
-  const titleOf = (s: NextStep) => (lang === "ru" && s.titleRu ? s.titleRu : s.titleUz);
-  const hintOf = (s: NextStep) => (lang === "ru" && s.hintRu ? s.hintRu : s.hintUz);
+  const titleOf = (s: NextStep) =>
+    lang === "ru" && s.titleRu ? s.titleRu : lang === "en" && s.titleEn ? s.titleEn : uz(s.titleUz);
+  const hintOf = (s: NextStep) =>
+    lang === "ru" && s.hintRu ? s.hintRu : lang === "en" && s.hintEn ? s.hintEn : uz(s.hintUz);
   const kindOf = (s: NextStep) => t.kind[s.kind] ?? "";
   const heading = variant === "result" ? t.resultTitle : t.title;
 

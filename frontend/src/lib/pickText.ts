@@ -3,7 +3,7 @@
  * (tekshirilmagan yoki yo'q matn haqiqat sifatida ko'rsatilmaydi).
  */
 
-import type { Lang } from "@/lib/lang";
+import { uzText, type Lang } from "@/lib/lang";
 
 const has = (v: string | null | undefined): v is string => v != null && v.trim() !== "";
 
@@ -14,9 +14,11 @@ export function byLang(
   ru?: string | null,
   en?: string | null,
 ): string {
-  if (lang === "ru") return has(ru) ? ru : uz;
-  if (lang === "en") return has(en) ? en : uz;
-  return uz;
+  // O'zbekcha asl (yoki zaxira) tanlangan yozuvda ko'rsatiladi: kirill va
+  // yangi lotinda lotincha matn qolib ketmasin. Lotin yozuvida o'zgarmaydi.
+  if (lang === "ru") return has(ru) ? ru : uzText(uz);
+  if (lang === "en") return has(en) ? en : uzText(uz);
+  return uzText(uz);
 }
 
 /**
@@ -35,6 +37,6 @@ const RANK_EN: Record<string, string> = {
 };
 
 export function rankText(lang: Lang, rankUz: string, rankRu?: string | null): string {
-  if (lang === "en") return RANK_EN[rankUz] ?? rankUz;
+  if (lang === "en") return RANK_EN[rankUz] ?? uzText(rankUz);
   return byLang(lang, rankUz, rankRu);
 }

@@ -524,6 +524,8 @@ export type NextStep = {
   titleRu: string | null;
   hintUz: string;
   hintRu: string | null;
+  titleEn?: string | null;
+  hintEn?: string | null;
   /** Ichki yo'l: «/testlar?davr=temuriylar», «/qahramonlar/amir-temur»... */
   href: string;
   /** «+N XP gacha» ishorasi; 0 — ko'rsatilmaydi. */

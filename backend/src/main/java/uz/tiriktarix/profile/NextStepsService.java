@@ -52,7 +52,12 @@ public class NextStepsService {
 
     /** Bitta tavsiya kartochkasi. {@code priority} kichik bo'lsa — muhimroq. */
     public record NextStep(String kind, String titleUz, String titleRu, String hintUz, String hintRu,
-                           String href, int xpHint, int priority) {
+                           String href, int xpHint, int priority, String titleEn, String hintEn) {
+        /** Inglizcha matnsiz (eski) shakl: frontend o'zbekcha asliga tushadi. */
+        public NextStep(String kind, String titleUz, String titleRu, String hintUz, String hintRu,
+                        String href, int xpHint, int priority) {
+            this(kind, titleUz, titleRu, hintUz, hintRu, href, xpHint, priority, null, null);
+        }
     }
 
     static final String ASSIGNMENT = "ASSIGNMENT";
@@ -81,7 +86,7 @@ public class NextStepsService {
     private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("dd.MM");
 
     /** Mavzu yorlig'i: nom ikki tilda, havola va XP ishorasi. */
-    private record Label(String uz, String ru, String href, int xp) {
+    private record Label(String uz, String ru, String en, String href, int xp) {
     }
 
     /** Mavzu bo'yicha jamlama (oxirgi natijalar ichida). */
@@ -151,13 +156,15 @@ public class NextStepsService {
             int pct = recent.get(weakScope).pct();
             add(steps, hrefs, new NextStep(WEAK_TOPIC, l.uz(), l.ru(),
                     "O'rtacha " + pct + " % — takrorlab, 80 % ga chiqar",
-                    "В среднем " + pct + " % — повтори и дойди до 80 %", l.href(), l.xp(), 2));
+                    "В среднем " + pct + " % — повтори и дойди до 80 %", l.href(), l.xp(), 2,
+                    l.en(), "Average " + pct + " % — review and reach 80 %"));
         }
         masterTopic(results, weakScope, labelOf).ifPresent(m ->
                 add(steps, hrefs, new NextStep(MASTER, m.label().uz(), m.label().ru(),
                         "Eng yaxshi natija " + m.pct() + " % — 90 % ga yetkaz",
                         "Лучший результат " + m.pct() + " % — дойди до 90 %",
-                        m.label().href(), m.label().xp(), 3)));
+                        m.label().href(), m.label().xp(), 3,
+                        m.label().en(), "Best result " + m.pct() + " % — reach 90 %")));
 
         // 4. Keyingi davr
         Set<String> attemptedEras = new HashSet<>();
@@ -177,7 +184,9 @@ public class NextStepsService {
                     firstNonBlank(nextEra.getNameRu(), nextEra.getNameUz()),
                     "Bu davr bo'yicha sinov hali yechilmagan",
                     "Испытание по этой эпохе ещё не пройдено",
-                    "/davrlar/" + nextEra.getCode(), ERA_XP_HINT, 4));
+                    "/davrlar/" + nextEra.getCode(), ERA_XP_HINT, 4,
+                    firstNonBlank(nextEra.getNameEn(), nextEra.getNameUz()),
+                    "You haven't taken this era's quiz yet"));
         }
 
         // 5–6. Joriy davr: oxirgi sinov davri, aks holda keyingi davr, aks holda birinchi
@@ -228,7 +237,10 @@ public class NextStepsService {
                                     : due.isEmpty() ? "O'qituvchi topshirig'i" : "Muddati: " + due,
                             late ? "Срок прошёл (" + due + ") — сдать ещё можно"
                                     : due.isEmpty() ? "Задание учителя" : "Срок: " + due,
-                            a.href(), a.bonusXp(), 1);
+                            a.href(), a.bonusXp(), 1,
+                            a.titleUz(),
+                            late ? "Overdue (" + due + ") — you can still hand it in"
+                                    : due.isEmpty() ? "Teacher's assignment" : "Due: " + due);
                 });
     }
 
@@ -290,7 +302,9 @@ public class NextStepsService {
                         h.getNameUz() + " bilan gaplash",
                         "Поговори с " + firstNonBlank(h.getNameRu(), h.getNameUz()),
                         "Shu davr ajdodi bilan suhbat", "Беседа с предком этой эпохи",
-                        "/qahramonlar/" + h.getSlug(), 0, 5)));
+                        "/qahramonlar/" + h.getSlug(), 0, 5,
+                        "Talk to " + firstNonBlank(h.getNameEn(), h.getNameUz()),
+                        "Talk to an ancestor of this era")));
         if (era.getId() == null) return;
         films.findByEraIdOrderByOrdinalAscIdAsc(era.getId()).stream()
                 .filter(f -> "PUBLISHED".equals(f.getStatus()) && !watchedFilmIds.contains(f.getId()))
@@ -299,7 +313,9 @@ public class NextStepsService {
                         f.getTitleUz(),
                         firstNonBlank(f.getTitleRu(), f.getTitleUz()),
                         "Shu davr filmi", "Фильм этой эпохи",
-                        "/filmlar?film=" + f.getId(), FilmRules.WATCH_XP, 6)));
+                        "/filmlar?film=" + f.getId(), FilmRules.WATCH_XP, 6,
+                        firstNonBlank(f.getTitleEn(), f.getTitleUz()),
+                        "A film of this era")));
     }
 
     // ============================== Yordamchilar ==============================
@@ -332,18 +348,21 @@ public class NextStepsService {
         if (scope.startsWith("era:")) {
             Era e = eraByCode.get(scope.substring(4));
             return Optional.ofNullable(e).map(x -> new Label(x.getNameUz(),
-                    firstNonBlank(x.getNameRu(), x.getNameUz()), "/testlar?davr=" + x.getCode(), ERA_XP_HINT));
+                    firstNonBlank(x.getNameRu(), x.getNameUz()), firstNonBlank(x.getNameEn(), x.getNameUz()),
+                    "/testlar?davr=" + x.getCode(), ERA_XP_HINT));
         }
         if (scope.startsWith("hero:")) {
             Hero h = heroBySlug.get(scope.substring(5));
             return Optional.ofNullable(h).map(x -> new Label(x.getNameUz(),
-                    firstNonBlank(x.getNameRu(), x.getNameUz()), "/qahramonlar/" + x.getSlug(), HERO_XP_HINT));
+                    firstNonBlank(x.getNameRu(), x.getNameUz()), firstNonBlank(x.getNameEn(), x.getNameUz()),
+                    "/qahramonlar/" + x.getSlug(), HERO_XP_HINT));
         }
         if (scope.startsWith("film:")) {
             Long id = parseId(scope.substring(5));
             if (id == null) return Optional.empty();
             Optional<Film> film = films.findById(id);
             return film.map(f -> new Label(f.getTitleUz(), firstNonBlank(f.getTitleRu(), f.getTitleUz()),
+                    firstNonBlank(f.getTitleEn(), f.getTitleUz()),
                     "/filmlar?film=" + f.getId(), FilmRules.QUIZ_XP_HIGH));
         }
         return Optional.empty();
