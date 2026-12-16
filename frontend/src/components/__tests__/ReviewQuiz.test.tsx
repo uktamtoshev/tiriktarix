@@ -14,6 +14,8 @@ const apiMock = vi.fn();
 const fetchQuizMock = vi.fn();
 const fetchSummaryMock = vi.fn();
 const submitReviewMock = vi.fn();
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api: (...args: unknown[]) => apiMock(...args),

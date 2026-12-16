@@ -6,6 +6,8 @@ import type { QuizQuestion } from "@/lib/api";
 
 /** Film testi: savolma-savol tekshiruv /api/quiz/check, tahlil umumiy QuestionFeedback orqali (B22). */
 const apiMock = vi.fn();
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   getClientId: () => "bola-1",

@@ -8,6 +8,8 @@ import type { RoundDto } from "@/lib/games";
  * siljitadi (Shift — tezroq), Enter/Probel belgi turgan nuqtani yuboradi. Server tekshiruvi mock.
  */
 const checkMock = vi.fn();
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/games", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/games")>();
   return { ...actual, gameApi: { ...actual.gameApi, check: (...a: unknown[]) => checkMock(...a), submit: vi.fn() } };

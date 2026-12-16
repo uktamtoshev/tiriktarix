@@ -942,18 +942,33 @@ html[data-lite] .tt-album-gold {
 /* W5.1 Vaqt g'ildiragi: qatlam ekran ostidagi uzoq o'q atrofida buriladi.
    Burchaklar ochilib qolmasin — burilish paytida biroz kattalashtiriladi. */
 :root { --tt-era-turn: 900ms; }
+/* Burilish — uzoq o'q atrofida; kattalashtirish esa ichki qatlamda markazdan
+   (uzoq o'q atrofida kattalashtirish qatlamni yuqoriga ko'tarib, pastda bo'sh
+   chiziq ochardi). Burchak kichik: yon tomonga siljish kattalashtirish ichida qoladi. */
 @keyframes tt-era-turn-in-kf {
-  from { opacity: 0; transform: rotate(calc(var(--tt-era-dir, 1) * 6deg)) scale(1.18); }
+  from { opacity: 0; transform: rotate(calc(var(--tt-era-dir, 1) * 2.5deg)); }
   60% { opacity: 1; }
   to { opacity: 1; transform: none; }
 }
 @keyframes tt-era-turn-out-kf {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: rotate(calc(var(--tt-era-dir, 1) * -6deg)) scale(1.18); }
+  to { opacity: 0; transform: rotate(calc(var(--tt-era-dir, 1) * -2.5deg)); }
 }
+@keyframes tt-era-cover-in-kf {
+  from { transform: scale(1.3); }
+  to { transform: none; }
+}
+@keyframes tt-era-cover-out-kf {
+  from { transform: none; }
+  to { transform: scale(1.3); }
+}
+.tt-era-turn-in > .tt-era-cover { animation: tt-era-cover-in-kf var(--tt-era-turn) var(--tt-ease) both; }
+.tt-era-turn-out > .tt-era-cover { animation: tt-era-cover-out-kf var(--tt-era-turn) var(--tt-ease) both; }
 .tt-era-turn-in,
 .tt-era-turn-out {
-  transform-origin: 50% 260%;
+  /* O'q ekran ostida, kenglikka bog'liq masofada: tor va baland telefonda ham
+     2,5° + 1,3 kattalashtirishda burchaklar ochilmaydi (320–1920 px da hisoblangan) */
+  transform-origin: 50% calc(100% + 120vw);
   will-change: transform, opacity;
 }
 .tt-era-turn-in { animation: tt-era-turn-in-kf var(--tt-era-turn) var(--tt-ease) both; }
@@ -1011,6 +1026,7 @@ html[data-lite] .tt-era-drift,
 html[data-lite] .tt-era-in,
 html[data-lite] .tt-era-turn-in,
 html[data-lite] .tt-era-turn-out,
+html[data-lite] .tt-era-cover,
 html[data-lite] .tt-era-fade,
 html[data-lite] .mascot-bounce,
 html[data-lite] .mascot-droop,

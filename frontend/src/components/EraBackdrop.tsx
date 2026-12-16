@@ -109,8 +109,11 @@ export default function EraBackdrop({ code }: { code: string | null }) {
             : "";
         return (
           <div key={k} data-era-layer={k} className={`absolute inset-0 ${anim}`} onAnimationEnd={entering ? onEnd : undefined}>
-            <div className="tt-era-drift absolute inset-0">
-              <EraSceneLazy code={k} id={`era-${k}`} />
+            {/* Kattalashtirish markazdan — burilishda burchak va pastki chet ochilmasin */}
+            <div className="tt-era-cover absolute inset-0">
+              <div className="tt-era-drift absolute inset-0">
+                <EraSceneLazy code={k} id={`era-${k}`} />
+              </div>
             </div>
           </div>
         );

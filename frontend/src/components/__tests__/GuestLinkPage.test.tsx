@@ -18,6 +18,8 @@ const { authApiMock, FakeApiError } = vi.hoisted(() => {
   }
   return { authApiMock: vi.fn(), FakeApiError };
 });
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   authApi: (...args: unknown[]) => authApiMock(...args),

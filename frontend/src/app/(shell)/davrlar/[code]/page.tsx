@@ -196,9 +196,9 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
                 <Link
                   href={`/qahramonlar/${encodeURIComponent(h.slug)}`}
                   className="inline-grid rounded-full outline-offset-4 transition-transform hover:-translate-y-0.5"
-                  title={heroName(h, lang)}
+                  title={db(heroName(h, lang))}
                 >
-                  <HeroMedallion emoji={h.portraitEmoji} portraitUrl={h.portraitUrl} alt={heroName(h, lang)} size="sm" />
+                  <HeroMedallion emoji={h.portraitEmoji} portraitUrl={h.portraitUrl} alt={db(heroName(h, lang))} size="sm" />
                 </Link>
               </li>
             ))}

@@ -11,6 +11,8 @@ import type { AnswerReview, QuizQuestion, SubmitResult } from "@/lib/api";
  * B22: javobdan so'ng darhol tahlil (/api/quiz/answer), «Maslahat», taymer pauzasi.
  */
 const apiMock = vi.fn();
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   getClientId: () => "bola-1",

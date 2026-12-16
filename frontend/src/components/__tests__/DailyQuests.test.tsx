@@ -10,6 +10,8 @@ import { resetTodoCache, type ChestResult, type DailyState } from "@/lib/api";
  * blok yo'q.
  */
 // «Juft seriya» qatori (B89) — o'z testlari bor; bu yerdagi fetch moki yangi yo'lni bilmaydi
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/components/PairStreak", () => ({ default: () => null, PairStreakLine: () => null }));
 
 const TOKEN_KEY = "tirik-tarix-token";

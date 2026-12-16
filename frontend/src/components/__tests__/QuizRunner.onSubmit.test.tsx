@@ -10,6 +10,8 @@ import type { QuizQuestion, SubmitResult } from "@/lib/api";
  * javobsiz savol uchun chosenIndex -1 ketadi va natija chiziladi.
  */
 const apiMock = vi.fn();
+/* Oltin uchqunlar (lib/sparks) — jsdom da kanvas yo'q, bezakni o'chiramiz */
+vi.mock("@/lib/sparks", () => ({ canSpark: () => false, fireSparks: () => false, fireSparksBurst: () => false }));
 vi.mock("@/lib/api", () => ({
   api: (...args: unknown[]) => apiMock(...args),
   getClientId: () => "11111111-2222-3333-4444-555555555555",
