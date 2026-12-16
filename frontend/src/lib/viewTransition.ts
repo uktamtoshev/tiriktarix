@@ -48,7 +48,7 @@ export function isViewTransitionRunning(): boolean {
  * (W6.1, ikki animatsiya bo'lmasin). Manzil va vaqt eslab qolinadi. Faqat o'qiladi
  * (render ichida chaqiriladi — StrictMode ikki marta chizganda ham natija bir xil).
  */
-const NAV_MEMORY_MS = 10_000;
+const NAV_MEMORY_MS = 30_000;
 let lastNav: { path: string; at: number } | null = null;
 export function wasViewTransitionNavigation(pathname: string): boolean {
   return lastNav !== null && lastNav.path === pathname && Date.now() - lastNav.at < NAV_MEMORY_MS;

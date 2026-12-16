@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { isViewTransitionRunning, useTransitionLinkClick } from "@/lib/viewTransition";
+import { isViewTransitionRunning, useTransitionLinkClick, wasViewTransitionNavigation } from "@/lib/viewTransition";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -316,7 +316,7 @@ export default function Header() {
     if (!isMenuTransition(from, section)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // View transition ketayotgan bo'lsa — mazmun o'zi silliq almashadi, ikkinchi effekt kerak emas (W6.1)
-    if (isViewTransitionRunning()) return;
+    if (isViewTransitionRunning() || wasViewTransitionNavigation(window.location.pathname)) return;
     // «Quyosh pardasi» faqat to'liq harakat darajasida (sust va o'rtacha qurilmada yo'q)
     if (motionLevelRef.current !== "full") return;
     // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
