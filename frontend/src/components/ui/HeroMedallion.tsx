@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { Lang, pick, useT } from "@/lib/lang";
 
@@ -43,6 +44,7 @@ export default function HeroMedallion({
   accent = "zar",
   className = "",
   priority = false,
+  style,
 }: {
   emoji: string;
   portraitUrl?: string | null;
@@ -52,10 +54,12 @@ export default function HeroMedallion({
   className?: string;
   /** Sahifaning asosiy (LCP) rasmi bo'lsa — oldindan yuklanadi (M12.2). */
   priority?: boolean;
+  /** Masalan `viewTransitionName` — zal → suhbat o'tishida (W3.2). */
+  style?: CSSProperties;
 }) {
   const s = SIZES[size];
   return (
-    <span className={`relative inline-grid ${s.box} place-items-center ${className}`}>
+    <span data-hero-portrait className={`relative inline-grid ${s.box} place-items-center ${className}`} style={style}>
       {/* Ichki nur */}
       <span
         aria-hidden

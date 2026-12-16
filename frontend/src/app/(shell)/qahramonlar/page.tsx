@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { MouseEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import { fetchProgressSummary, Hero, HeroProgress, ProgressSummary } from "@/lib/api";
@@ -21,6 +21,8 @@ import { SkeletonCards } from "@/components/ui/Skeleton";
 import { COUNTRY_EMPTY, useCountry } from "@/lib/country";
 import { heroCard, portraitCaption } from "@/lib/heroes.ru";
 import { eraName } from "@/lib/content.ru";
+import { canUseViewTransition, useViewTransitionRouter } from "@/lib/viewTransition";
+import { HERO_MORPH_CLASS, HERO_MORPH_TTL_MS, heroMorphName, markHeroMorph } from "@/lib/heroMorph";
 
 const TXT = {
   ru: {
@@ -473,9 +475,31 @@ function HeroCard({
 }) {
   const accent = accentOf(h);
   const card = heroCard(h, lang);
+  const go = useViewTransitionRouter();
+
+  /* W3.2: portret suhbatga «uchib» o'tadi. Yangi oyna, o'ng tugma yoki
+     API yo'q bo'lsa — oddiy havola. */
+  function onClick(e: MouseEvent<HTMLAnchorElement>) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!canUseViewTransition()) return;
+    const portrait = e.currentTarget.querySelector<HTMLElement>("[data-hero-portrait]");
+    if (!portrait) return;
+    e.preventDefault();
+    // Nom faqat bosilgan medalyonda — zalda 120 ta doimiy nom bo'lmaydi
+    portrait.style.viewTransitionName = heroMorphName(h.slug);
+    portrait.style.setProperty("view-transition-class", HERO_MORPH_CLASS);
+    markHeroMorph(h.slug);
+    go(`/qahramonlar/${h.slug}`);
+    window.setTimeout(() => {
+      portrait.style.viewTransitionName = "";
+      portrait.style.removeProperty("view-transition-class");
+    }, HERO_MORPH_TTL_MS);
+  }
+
   return (
     <Link
       href={`/qahramonlar/${h.slug}`}
+      onClick={onClick}
       className="tt-reveal group block"
       /* Kechikish chegaralangan: 60+ kartada oxirgilari 7 soniya kutib
          qolardi. Birinchi qator "to'lqin" bo'lib chiqadi, qolganlari darhol. */

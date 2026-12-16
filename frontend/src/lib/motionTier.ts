@@ -42,10 +42,12 @@ function subscribeReduced(onChange: () => void): () => void {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};
   const mq = window.matchMedia(QUERY);
   // Eski Safari (< 14) faqat addListener ni biladi
-  if (mq.addEventListener) {
+  if (typeof mq.addEventListener === "function") {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }
+  // Ba'zi o'rnatilgan brauzerlar (va sinov soxtalari) hech birini bermaydi — kuzatmaymiz
+  if (typeof mq.addListener !== "function") return () => {};
   mq.addListener(onChange);
   return () => mq.removeListener(onChange);
 }

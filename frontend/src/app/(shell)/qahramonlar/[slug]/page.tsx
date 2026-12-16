@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { heroYears } from "@/lib/eras";
 import { useBackdropEraId } from "@/lib/backdrop";
@@ -15,11 +15,15 @@ import Panel from "@/components/ui/Panel";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Badge from "@/components/ui/Badge";
 import Button, { ButtonLink } from "@/components/ui/Button";
-import HeroMedallion, { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
+import { MedallionAccent, portraitAlt, PortraitCaption } from "@/components/ui/HeroMedallion";
+import ChatMessage, { type ChatMessageData as Message } from "@/components/chat/ChatMessage";
+import { HeroCompactPortrait, HeroShrine } from "@/components/chat/HeroPortrait";
+import { HERO_MORPH_TTL_MS, heroMorphName, takeHeroMorph } from "@/lib/heroMorph";
+import { peek } from "@/lib/cache";
 import FactDetail from "@/components/ui/FactDetail";
-import { CornerFrame, Star } from "@/components/ui/Ornament";
+import { Star } from "@/components/ui/Ornament";
 import { useLang, useT } from "@/lib/lang";
-import { NO_ERAS, useEras } from "@/lib/catalog";
+import { heroesKey, NO_ERAS, useEras } from "@/lib/catalog";
 import { useCountry } from "@/lib/country";
 import { useMediaQuery } from "@/lib/viewport";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -244,23 +248,6 @@ const TXT = {
   },
 };
 
-type Message = {
-  /** «probe» — «Meni sinab ko'r» kartochkasi: lentada turadi, suhbat tarixiga saqlanmaydi. */
-  role: "user" | "hero" | "probe";
-  /** Asl matn — ovoz shundan o'qiladi. */
-  text: string;
-  /** Ruscha matn (bazadagi ruscha fakt yoki rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
-  textRu?: string | null;
-  /** Inglizcha javob (LLM tarjimasi yoki qat'iy rad javobi); yo'q bo'lsa `text` ko'rsatiladi. */
-  textEn?: string | null;
-  /** Salomlashuv — matni tilga qarab render paytida tuziladi (`t.greeting`). */
-  greeting?: boolean;
-  source?: string | null;
-  /** NONE — oddiy javob; NO_FACT/OFF_TOPIC — rad javobi, toshga o'yilgandek chiziladi. */
-  refusal?: ChatAnswer["refusalType"];
-  /** Aloqa uzilishi kabi vaqtinchalik xabar — suhbat tarixiga saqlanmaydi. */
-  transient?: boolean;
-};
 
 /**
  * Brauzer nutq tanish moslamasi — TypeScript da standart tiplari yo'q
@@ -280,12 +267,6 @@ type SpeechRecognitionLike = {
   stop: () => void;
 };
 
-const ACCENT_TEXT: Record<MedallionAccent, string> = {
-  zar: "text-zar",
-  feruza: "text-feruza-bright",
-  nil: "text-[#9fb8e0]",
-  qon: "text-[#e0a094]",
-};
 
 /**
  * Portret ostidagi qisqacha ma'lumot (V90). Matn bazada, komponentda emas —
@@ -353,7 +334,30 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const t = useT(TXT);
   const { lang } = useLang();
   const { slug } = use(params);
-  const [hero, setHero] = useState<Hero | null>(null);
+  const { country } = useCountry();
+  /** To'liq ajdod (tarjimai hol, to'liq portret bilan) — serverdan. */
+  const [detail, setDetail] = useState<Hero | null>(null);
+  /*
+    W3 / CLS: zaldan kelganda ajdod ro'yxat keshida allaqachon bor (ism, medalyon,
+    salom). Sahifa «Yuklanmoqda…» o'rniga darrov shu bilan chiziladi — portret
+    view transition bilan uchib kela oladi va sahifa yuklanganda sakramaydi
+    (16.12 da telefonda CLS 0,53 shu almashuvdan edi). To'liq ma'lumot kelgach
+    `detail` uning o'rnini oladi.
+  */
+  const seed = useMemo(
+    () => peek<Hero[]>(heroesKey(country))?.find((h) => h.slug === slug) ?? null,
+    [country, slug],
+  );
+  const hero = detail?.slug === slug ? detail : seed;
+  /* W3.2: zaldan view transition bilan kelindi — portret shu nomni oladi */
+  const [morphName, setMorphName] = useState<string | undefined>(() =>
+    takeHeroMorph(slug) ? heroMorphName(slug) : undefined,
+  );
+  useEffect(() => {
+    if (!morphName) return;
+    const id = setTimeout(() => setMorphName(undefined), HERO_MORPH_TTL_MS);
+    return () => clearTimeout(id);
+  }, [morphName]);
   /* Ajdod topilmasa (eski havola, noto'g'ri slug) — «Yuklanmoqda…» abadiy turmasin */
   const [notFound, setNotFound] = useState(false);
   // Fon: ajdodning davri manzarasi (lib/backdrop.tsx)
@@ -372,7 +376,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [restored, setRestored] = useState(false);
   /* Qaysi ajdodning suhbati hozir `messages` da: ajdod almashganda eski
      xabarlar yangi ajdodning kaliti ostiga yozilib ketmasin */
-  const loadedSlugRef = useRef<string | null>(null);
+  const [convFor, setConvFor] = useState<string | null>(null);
+  /* W3.3: salom siyoh bilan yoziladigan ajdod (faqat yangi suhbat; bir marta) */
+  const [inkFor, setInkFor] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
@@ -387,7 +393,6 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   const [quizAttempt, setQuizAttempt] = useState(0);
   // Davrlar — «keyingi qadam» blokidagi «shu davr» havolasi uchun; yiqilsa blok shunchaki davrsiz qoladi
   // Davrlar umumiy keshdan (lib/catalog.tsx): ajdodlar orasida o'tganda qayta so'ralmaydi
-  const { country } = useCountry();
   const eras = useEras(country).data ?? NO_ERAS;
   /* Telefonda ajdod kartasi bir qatorga yig'iladi (medalyon + ism + yillar);
      bosilganda to'liq karta ochiladi. lg+ da karta doim ochiq. */
@@ -409,25 +414,34 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   // Medalyon rangi bazadan (V102). Ajdod hali yuklanmagan bo'lsa — standart «zar».
   const accent: MedallionAccent = hero?.accent ?? "zar";
 
+  /*
+    Suhbat ajdod birinchi ma'lum bo'lgan zahoti tuziladi (keshdan yoki serverdan) —
+    render paytida, effektda emas: salom birinchi kadrdayoq turadi, keyin
+    «tushib» kelib lentani surmaydi. Salomlashuv doim birinchi; saqlangan suhbat
+    bo'lsa — uning ustiga tiklanadi.
+  */
+  if (hero && convFor !== slug) {
+    setConvFor(slug);
+    const greeting: Message = { role: "hero", text: hero.greetingUz, greeting: true };
+    const saved = loadTranscript(slug);
+    if (saved && saved.length > 1) {
+      setMessages(saved[0].greeting ? saved : [greeting, ...saved]);
+      setRestored(true);
+      setInkFor(null);
+    } else {
+      setMessages([greeting]);
+      setRestored(false);
+      setInkFor(slug);
+    }
+    setProbes(loadProbeCount(slug));
+    setProbeOpen(false);
+  }
+
   useEffect(() => {
-    loadedSlugRef.current = null;
     api<Hero>(`/api/heroes/${slug}`)
       .then((h) => {
-        setHero(h);
+        setDetail(h);
         setNotFound(false);
-        // Salomlashuv doim birinchi; saqlangan suhbat bo'lsa — uning ustiga tiklanadi
-        const greeting: Message = { role: "hero", text: h.greetingUz, greeting: true };
-        const saved = loadTranscript(slug);
-        if (saved && saved.length > 1) {
-          setMessages(saved[0].greeting ? saved : [greeting, ...saved]);
-          setRestored(true);
-        } else {
-          setMessages([greeting]);
-          setRestored(false);
-        }
-        loadedSlugRef.current = slug;
-        setProbes(loadProbeCount(slug));
-        setProbeOpen(false);
         // Bosh sahifadagi «Davom etish» kartasi shu ajdodga qaytaradi
         rememberLast({
           kind: "hero",
@@ -703,11 +717,11 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
 
   // Suhbat o'zgarganda saqlanadi (yuklanish tugamaguncha — yo'q)
   useEffect(() => {
-    if (loadedSlugRef.current !== slug) return;
+    if (convFor !== slug) return;
     // «Meni sinab ko'r» kartochkalari tarixga yozilmaydi (ularning holati serverda)
     const chat = messages.filter((m) => m.role !== "probe") as StoredMessage[];
     if (chat.length > 1) saveTranscript(slug, chat);
-  }, [slug, messages]);
+  }, [slug, messages, convFor]);
 
   /** «Suhbatni tozalash»: tarix va mini-sinov boshidan boshlanadi. */
   function clearChat() {
@@ -812,10 +826,14 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   }
 
   if (!hero) {
+    /* To'g'ridan-to'g'ri kirishda (kesh bo'sh) — joy ekran balandligicha band:
+       sahifa kelganda futer ko'rinish zonasida sakramaydi (CLS). */
     return (
-      <p className="py-20 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
-        {t.loading}
-      </p>
+      <div className="min-h-[100dvh]">
+        <p role="status" className="py-20 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
+          {t.loading}
+        </p>
+      </div>
     );
   }
 
@@ -924,13 +942,12 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             aria-controls="ajdod-karta"
             className="tt-steel-surface flex min-h-[64px] min-w-0 flex-1 items-center gap-3 rounded-md border border-zar/25 py-1 pl-1 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zar"
           >
-            <HeroMedallion
+            <HeroCompactPortrait
               emoji={hero.portraitEmoji}
               portraitUrl={hero.portraitUrl}
               alt=""
-              size="sm"
               accent={accent}
-              className="shrink-0"
+              morphName={heroCardOpen ? undefined : morphName}
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-display text-sm font-bold uppercase tracking-[0.08em] text-marble">
@@ -991,17 +1008,19 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
           corners
           className="tt-no-scrollbar overflow-hidden p-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
         >
-          {fullPortrait ? (
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- to'liq bo'yli kadr, next/image kadrni kesadi */}
-              <img
-                src={fullPortrait}
-                alt={portraitAlt(card.name, hero.portraitKind, lang)}
-                className="block w-full"
-              />
-              {/* Pastdan yumshoq soya — tugma tasvir ustida o'qiladi */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,rgba(10,13,19,0.9),transparent)]" />
-              {(showProbeButton || showQuizButton) && (
+          {/* W3.1: portret «uyg'onadi» — kvadrat mehrob, o'lchami oldindan ma'lum */}
+          <HeroShrine
+            emoji={hero.portraitEmoji}
+            portraitUrl={hero.portraitUrl}
+            fullUrl={fullPortrait}
+            alt={portraitAlt(card.name, hero.portraitKind, lang)}
+            accent={accent}
+            morphName={morphName}
+          >
+            {(showProbeButton || showQuizButton) && (
+              <>
+                {/* Pastdan yumshoq soya — tugma tasvir ustida o'qiladi */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(to_top,rgba(10,13,19,0.92),transparent)]" />
                 <div className="tt-rise absolute inset-x-4 bottom-4 flex flex-col gap-2">
                   {showProbeButton && (
                     <>
@@ -1023,42 +1042,9 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                     </Button>
                   )}
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="p-7 text-center">
-              <HeroMedallion
-                emoji={hero.portraitEmoji}
-                portraitUrl={hero.portraitUrl}
-                alt={portraitAlt(card.name, hero.portraitKind, lang)}
-                size="md"
-                accent={accent}
-              />
-              {(showProbeButton || showQuizButton) && (
-                <div className="tt-rise mt-6 flex flex-col gap-2">
-                  {showProbeButton && (
-                    <>
-                      <Button
-                        onClick={openProbe}
-                        variant="steel"
-                        size="sm"
-                        aria-describedby="probe-hint-b"
-                        className="min-h-[44px] w-full"
-                      >
-                        {t.probe}
-                      </Button>
-                      <ProbeHint id="probe-hint-b" hint={t.probeHint} locked={quizLockedText} />
-                    </>
-                  )}
-                  {showQuizButton && (
-                    <Button onClick={startQuiz} variant="zar" size="sm" className="min-h-[44px] w-full">
-                      {t.microQuiz}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+              </>
+            )}
+          </HeroShrine>
 
           {/* Yashagan yillari. Afsonaviy ajdodlarda yil noma'lum — o'shanda
               heroYears() null qaytaradi va yo'lakcha umuman chizilmaydi. */}
@@ -1140,13 +1126,15 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                   onFail={() => setProbeOpen(false)}
                 />
               ) : (
-              <Message
+              <ChatMessage
                 key={i}
                 message={m}
                 text={m.greeting && hero ? t.greeting(hero) : (lang === "ru" && m.textRu) || (lang === "en" && m.textEn) || m.text}
                 accent={accent}
                 speaking={speakingIdx === i}
                 onSpeak={voice.tts && m.role === "hero" ? () => speak(m.text, i) : undefined}
+                ink={i === 0 && !!m.greeting && inkFor === slug}
+                onInkDone={() => setInkFor(null)}
               />
               ),
             )}
@@ -1371,92 +1359,3 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
   );
 }
 
-/** Ovoz tugmasi — ajdod javobini o'qib beradi (ovoz yoqilgan ajdodlarda). */
-function SpeakButton({ speaking, onSpeak, dark }: { speaking: boolean; onSpeak: () => void; dark?: boolean }) {
-  const t = useT(TXT);
-  return (
-    <button
-      type="button"
-      onClick={onSpeak}
-      aria-label={speaking ? t.stopVoice : t.readAloud}
-      aria-pressed={speaking}
-      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
-        speaking
-          ? "border-zar bg-zar/20 text-zar-bright"
-          : dark
-            ? "border-zar/40 text-zar hover:border-zar hover:text-zar-bright"
-            : "border-[#7a5f1c]/45 text-[#5c4a1e] hover:border-[#7a5f1c] hover:text-[#3a2f14]"
-      }`}
-    >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
-        <path d="M4 9.5 h3.5 L12 5.5 v13 L7.5 14.5 H4 Z" strokeLinejoin="round" />
-        {speaking ? (
-          <path d="M16 9 v6 M19 7.5 v9" strokeLinecap="round" />
-        ) : (
-          <path d="M15.5 9.5 a3.6 3.6 0 0 1 0 5 M17.8 7.5 a7 7 0 0 1 0 9" strokeLinecap="round" />
-        )}
-      </svg>
-      {speaking ? t.stop : t.listen}
-    </button>
-  );
-}
-
-/** Bitta xabar: ajdod javobi — pergamentda, rad javobi — toshga o'yilgan yozuvdek. */
-function Message({
-  message,
-  text,
-  accent,
-  speaking = false,
-  onSpeak,
-}: {
-  message: Message;
-  /** Ko'rsatiladigan matn — tanlangan tilda (ovoz esa `message.text` dan). */
-  text: string;
-  accent: MedallionAccent;
-  speaking?: boolean;
-  onSpeak?: () => void;
-}) {
-  if (message.role === "user") {
-    return (
-      <div className="tt-reveal flex justify-end">
-        <div className="max-w-[85%] rounded-md rounded-br-sm border border-zar/30 bg-[linear-gradient(160deg,#262f42,#161c28)] px-4 py-3 text-sm leading-relaxed text-parchment">
-          {text}
-        </div>
-      </div>
-    );
-  }
-
-  // Rad javobi — tarix sukut saqlaganda yoki savol mavzudan tashqarida
-  if (message.refusal && message.refusal !== "NONE") {
-    return (
-      <div className="tt-reveal flex justify-start">
-        <div className="relative max-w-[88%] rounded-md border border-dashed border-zar/40 bg-obsidian/50 px-5 py-4 text-center">
-          <CornerFrame />
-          <p className="font-quote text-lg italic leading-relaxed text-zar/85">{text}</p>
-          {onSpeak && <SpeakButton speaking={speaking} onSpeak={onSpeak} dark />}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="tt-reveal flex justify-start">
-      <div className="tt-parchment-surface max-w-[88%] rounded-bl-sm px-5 py-4">
-        <p className="text-sm leading-relaxed">{text}</p>
-        {onSpeak && <SpeakButton speaking={speaking} onSpeak={onSpeak} />}
-        {message.source && (
-          <p className="mt-3 flex items-start gap-2 border-t border-[#7a5f1c]/30 pt-2.5 text-xs text-[#5c4a1e]">
-            {/* Surg'uch muhr — manba belgisi */}
-            <span aria-hidden className={ACCENT_TEXT[accent]}>
-              <svg viewBox="0 0 24 24" className="mt-px h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.4">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 5.5 L13.8 10 L18 12 L13.8 14 L12 18.5 L10.2 14 L6 12 L10.2 10 Z" strokeOpacity="0.7" />
-              </svg>
-            </span>
-            <span>{message.source}</span>
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}

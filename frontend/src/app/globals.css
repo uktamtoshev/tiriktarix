@@ -1507,3 +1507,117 @@ html[data-lite] .tt-gold-sweep-text {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   «Vau» W3 — ajdod uyg'onadi (docs/wow_dizayn_rejasi.md)
+   Faqat transform / opacity / text-shadow / stroke — joylashuv o'zgarmaydi.
+   ========================================================================== */
+
+/* W3.1 Ken Burns: portret sekin yaqinlashadi — bir marta, cheksiz emas */
+@keyframes tt-kenburns {
+  from { transform: scale(var(--tt-kb, 1.07)) translate3d(0, -1.5%, 0); }
+  to { transform: none; }
+}
+.tt-kenburns {
+  animation: tt-kenburns 7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+/* Medalyon ichidagi tasvir — yumshoqroq (kichik rasm kattalashsa xira bo'ladi) */
+.tt-awake img {
+  --tt-kb: 1.04;
+  animation: tt-kenburns 6.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* W3.1 Mash'al: orqadagi iliq nur nafas oladi */
+@keyframes tt-torch {
+  0% { opacity: 0.5; transform: scale(0.96); }
+  100% { opacity: 0.95; transform: scale(1.04); }
+}
+.tt-torch {
+  background: radial-gradient(closest-side at 50% 44%, var(--tt-torch-color, rgba(236, 176, 84, 0.42)), transparent);
+  opacity: 0.75;
+  animation: tt-torch 4.8s ease-in-out infinite alternate;
+}
+
+/* W3.1 Ramka burchakdan yonadi: chiziq pathLength=1 bo'ylab chiziladi */
+@keyframes tt-frame-draw {
+  to { stroke-dashoffset: 0; }
+}
+.tt-frame-ignite :is(rect, circle) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-opacity: 0.7;
+  animation: tt-frame-draw 1200ms var(--tt-ease) 200ms forwards;
+}
+.tt-frame-ignite {
+  filter: drop-shadow(0 0 4px rgba(243, 217, 139, 0.55));
+}
+
+/* W3.3 Siyoh: harf pero tekkandek qorayib chiqadi */
+@keyframes tt-ink-char {
+  from { opacity: 0; color: #a07a2c; text-shadow: 0 0 6px rgba(160, 122, 44, 0.6); }
+  60% { opacity: 1; }
+  to { opacity: 1; }
+}
+.tt-ink-char {
+  animation: tt-ink-char 280ms ease-out both;
+}
+
+/* W3.4 Surg'uch muhr tushadi — yengil prujina bilan */
+@keyframes tt-seal-drop {
+  0% { opacity: 0; transform: translateY(-6px) scale(1.9) rotate(-28deg); }
+  55% { opacity: 1; transform: translateY(0) scale(0.88) rotate(5deg); }
+  78% { transform: scale(1.06) rotate(-2deg); }
+  100% { opacity: 1; transform: none; }
+}
+.tt-seal-drop {
+  transform-origin: 50% 50%;
+  animation: tt-seal-drop 650ms ease-out 320ms both;
+}
+
+/* W3.5 «Tarix sukut saqlaydi» — yozuv toshdan bo'rtib chiqadi */
+@keyframes tt-engrave {
+  from { opacity: 0.12; text-shadow: 0 0 0 transparent; }
+  55% { opacity: 0.85; }
+  to { opacity: 1; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 -1px 0 rgba(243, 217, 139, 0.18); }
+}
+.tt-engrave {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 -1px 0 rgba(243, 217, 139, 0.18);
+  animation: tt-engrave 1100ms var(--tt-ease) 150ms both;
+}
+
+/* Engil rejim va «harakatni kamaytirish»: statik kadr, ramka darrov to'liq */
+html[data-lite] .tt-kenburns,
+html[data-lite] .tt-awake img,
+html[data-lite] .tt-torch,
+html[data-lite] .tt-ink-char,
+html[data-lite] .tt-seal-drop,
+html[data-lite] .tt-engrave {
+  animation: none !important;
+}
+html[data-lite] .tt-frame-ignite :is(rect, circle) {
+  animation: none !important;
+  stroke-dashoffset: 0;
+}
+html[data-lite] .tt-frame-ignite {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-kenburns,
+  .tt-awake img,
+  .tt-torch,
+  .tt-ink-char,
+  .tt-seal-drop,
+  .tt-engrave {
+    animation: none !important;
+  }
+  .tt-frame-ignite :is(rect, circle) {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* W3.2: zal → suhbat — portret uchib o'tadi (sinf lib/heroMorph.ts da beriladi) */
+::view-transition-group(*.tt-hero) {
+  animation-duration: 620ms;
+  animation-timing-function: var(--tt-ease);
+}
