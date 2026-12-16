@@ -1344,12 +1344,8 @@ label {
     font-size: max(16px, 1em);
   }
 
-  /* M3.6: 9–10 px li bosh harfli yorliqlar telefonda o'qilmaydi (auditda
-     /albom da 490 ta). Kamida 11 px; sinf nomlari o'zgarmaydi — faqat qiymat. */
-  .text-\[9px\],
-  .text-\[10px\] {
-    font-size: 11px;
-  }
+  /* M3.6 dagi 9–10 px → 11 px qoidasi W6.4 da sinflarning o'zida hal qilindi
+     (11 px bosh harfli yorliqlar, 12 px oddiy matn — barcha kengliklarda). */
 }
 
 /* ============================ Jadval → karta (M11.3) ============================

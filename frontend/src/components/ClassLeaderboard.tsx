@@ -232,7 +232,7 @@ export default function ClassLeaderboard() {
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-sm ${r.me ? "font-semibold text-zar-bright" : "text-marble"}`}>
                     {r.displayName}
-                    {r.me && <span className="ml-2 text-[10px] uppercase tracking-[0.2em] text-zar">{t.you}</span>}
+                    {r.me && <span className="ml-2 text-[11px] uppercase tracking-[0.2em] text-zar">{t.you}</span>}
                   </span>
                   <span className="block truncate text-[11px] text-dust">
                     {t.level(r.level)} · {rankLabel(r)}

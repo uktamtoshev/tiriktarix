@@ -216,7 +216,7 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="username"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
             >
               {t.username}
             </label>
@@ -235,7 +235,7 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="password"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
             >
               {t.password}
             </label>

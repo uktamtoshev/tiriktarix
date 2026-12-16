@@ -146,7 +146,7 @@ export default function DarsPage() {
         <Link href="/oqituvchi#bugungi-dars" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-zar-bright underline-offset-4 hover:underline">
           {t.back}
         </Link>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
         <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">
           {t.title}{kit ? ` · ${inLang(kit.eraNameRu, kit.eraNameUz, lang)}` : ""}
         </h1>

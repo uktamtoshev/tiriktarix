@@ -102,7 +102,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <span className="block font-display text-sm font-bold uppercase tracking-[0.2em] text-marble">
                   Tirik tarix
                 </span>
-                <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+                <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
                   Админ-панель
                 </span>
               </span>

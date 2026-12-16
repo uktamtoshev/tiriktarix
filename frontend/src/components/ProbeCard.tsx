@@ -304,7 +304,7 @@ export default function ProbeCard({
   return (
     <div className={`${reveal} flex flex-col items-start gap-2`}>
       <div className="tt-parchment-surface w-full max-w-[88%] rounded-bl-sm px-5 py-4">
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-[#7a5f1c]">
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-[#7a5f1c]">
           {t.title}
         </p>
         <p className="mt-1 text-xs text-[#5c4a1e]">{t.ask(heroName)}</p>

@@ -284,7 +284,7 @@ export default function OquvchiPage() {
             </span>
           )}
           <div>
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{d.schoolUz ?? d.classroomName}</p>
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{d.schoolUz ?? d.classroomName}</p>
           <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{pupilName(p)}</h1>
           {p.displayName && <p className="mt-1 text-xs text-dust">{t.nickOnSite} <span className="text-parchment">{p.displayName}</span></p>}
           </div>
@@ -296,7 +296,7 @@ export default function OquvchiPage() {
               <span aria-hidden>🌟</span> {t.award}
             </AdminButton>
           </div>
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classRank}</p>
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classRank}</p>
           <p className="font-display text-3xl font-bold text-zar-bright">
             {d.classRank}<span className="text-base text-dust"> / {d.classSize}</span>
           </p>
@@ -305,7 +305,7 @@ export default function OquvchiPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-md border border-zar/15 bg-steel/50 px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-dust">{t.level}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-dust">{t.level}</p>
           <p className="mt-1 font-display text-2xl font-bold text-zar-bright">{p.level} <span className="text-sm text-dust">· {inLang(p.rankRu, p.rankUz, lang)}</span></p>
           <div className="mt-2 h-1.5 rounded-sm bg-steel/80"><div className="h-1.5 rounded-sm bg-zar/80" style={{ width: `${levelPct}%` }} /></div>
           <p className="mt-1 text-[11px] text-dust">{t.toNext(d.xpIntoLevel, d.xpForNext)}</p>
@@ -447,7 +447,7 @@ export default function OquvchiPage() {
           )}
           {pending.length > 0 && (
             <div className="mt-5 border-t border-zar/15 pt-4">
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-dust">{t.onTheWay}</p>
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-dust">{t.onTheWay}</p>
               <ul className="space-y-3 text-sm">
                 {pending.map((a) => {
                   const pct = Math.min(100, Math.round((a.progress / Math.max(1, a.target)) * 100));

@@ -326,7 +326,7 @@ function LessonRun({
         <div ref={stage} tabIndex={-1} className="scroll-mt-24 outline-none" aria-live="polite">
           {result.newlyUnlocked?.length > 0 && (
             <Panel corners className={`${lite ? "" : "tt-ember"} mb-4 border-zar/60 p-5 text-center`}>
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
                 {t.unlockedTitle}
               </p>
               <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
@@ -344,7 +344,7 @@ function LessonRun({
           )}
 
           <Panel corners girih className={`${lite ? "" : "tt-rise"} p-7 text-center`}>
-            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
               {t.resultTitle}
             </p>
             <p className="tt-gold-text mt-3 font-display text-5xl font-bold">
@@ -361,7 +361,7 @@ function LessonRun({
               </p>
             )}
             {result.xpEarned === 0 && !result.firstAttempt && (
-              <p className="mt-5 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+              <p className="mt-5 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                 {t.practiceMode}
               </p>
             )}
@@ -496,7 +496,7 @@ function CardStep({
   const shown = factCard(card, lang);
   return (
     <Panel tone="parchment" corners className="p-6 sm:p-8">
-      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-[#7a5f1c]">
+      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-[#7a5f1c]">
         {label}
       </p>
       <h2 className="mt-3 font-display text-xl font-bold leading-snug text-[#3a2f14] sm:text-2xl">{shown.topic}</h2>
@@ -538,7 +538,7 @@ function QuestionStep({
   const explanation = review ? quizExplanation(review, lang) : null;
   return (
     <>
-      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-dust">
+      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-dust">
         {label}
       </p>
       <p className="text-base font-semibold leading-relaxed text-marble sm:text-lg">{shown.question}</p>

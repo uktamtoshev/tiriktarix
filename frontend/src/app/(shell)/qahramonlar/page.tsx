@@ -505,7 +505,7 @@ function HeroCard({
         <CornerFrame />
 
         {h.fameTier === "S" && (
-          <span className="absolute right-4 top-4 z-10 rounded-sm max-sm:hidden border border-zar/50 bg-zar/15 px-2 py-0.5 font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar-bright">
+          <span className="absolute right-4 top-4 z-10 rounded-sm max-sm:hidden border border-zar/50 bg-zar/15 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar-bright">
             {greatBadge}
           </span>
         )}

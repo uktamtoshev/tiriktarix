@@ -619,7 +619,7 @@ export default function JangPage() {
     return (
       <div className="space-y-6">
         <header>
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.overline}</p>
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.overline}</p>
           <h1 className="mt-1 font-display text-2xl font-bold text-marble">{t.title}</h1>
           <p className="mt-2 max-w-2xl text-sm text-dust">{mode === "qala" ? t.qalaLead : t.lead}</p>
         </header>
@@ -843,7 +843,7 @@ export default function JangPage() {
     const top = winners(game);
     return (
       <div className="mx-auto max-w-3xl space-y-6 text-center">
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{game.topic.label}</p>
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{game.topic.label}</p>
         <h1 className="font-display text-3xl font-bold text-marble sm:text-5xl">
           🏆 {top.length > 1 ? t.draw : `${t.winnerTitle}: ${top[0].name}`}
         </h1>
@@ -888,7 +888,7 @@ export default function JangPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {siege ? `${t.title} · ${t.modeQala}` : t.title}
           </p>
           <p className="font-display text-lg font-bold text-marble">

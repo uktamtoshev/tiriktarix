@@ -871,7 +871,7 @@ export default function DuelPage() {
               style={{ width: `${100 - powerShare(duel.me.score, duel.opponent?.score ?? 0)}%` }}
             />
           </div>
-          <p className="mt-1.5 text-center font-display text-[10px] uppercase tracking-[0.3em] text-dust">
+          <p className="mt-1.5 text-center font-display text-[11px] uppercase tracking-[0.3em] text-dust">
             {duel.phase === "RUNNING" ? t.seconds(duel.secondsLeft) : t.score}
           </p>
         </div>
@@ -1017,7 +1017,7 @@ export default function DuelPage() {
 
           {duel.ranked && duel.ratingDelta !== null && (
             <div className="mx-auto mt-6 max-w-xs rounded-md border border-steel-2 px-5 py-4">
-              <p className="font-display text-[10px] uppercase tracking-[0.3em] text-dust">{t.rating}</p>
+              <p className="font-display text-[11px] uppercase tracking-[0.3em] text-dust">{t.rating}</p>
               <p className="mt-2 font-display text-2xl font-bold text-marble">
                 {duel.me.rating + duel.ratingDelta}{" "}
                 <span className={duel.ratingDelta >= 0 ? "text-zar" : "text-[#e0a094]"}>
@@ -1115,7 +1115,7 @@ function Fighter({
         {topic}
       </p>
       {rankLevel !== null && (
-        <p className={`truncate text-[10px] text-dust/70 ${phoneHidden}`}>
+        <p className={`truncate text-xs text-dust/70 ${phoneHidden}`}>
           {levelLabel} {rankLevel}
           {rareEquipped > 0 ? ` · 💎×${rareEquipped}` : ""}
         </p>

@@ -158,7 +158,7 @@ export default function FirstLoginPage() {
           <div>
             <label
               htmlFor="nickname"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
             >
               {t.nickLabel}
             </label>
@@ -177,7 +177,7 @@ export default function FirstLoginPage() {
           </div>
 
           <div>
-            <p className="mb-4 font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+            <p className="mb-4 font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
               {t.mascotLabel}
             </p>
             <MascotPicker value={mascot} onChange={setMascot} />

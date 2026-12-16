@@ -491,11 +491,11 @@ export default function SinfPage() {
         <>
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{report.classroom.schoolUz ?? t.classFallback}</p>
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{report.classroom.schoolUz ?? t.classFallback}</p>
               <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{report.classroom.nameUz}</h1>
             </div>
             <div className="text-right">
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
               <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{report.classroom.code}</p>
               <p className="text-[11px] text-dust">{t.codeHint}</p>
               <ClassInvite code={report.classroom.code} nameUz={report.classroom.nameUz} schoolUz={report.classroom.schoolUz} />

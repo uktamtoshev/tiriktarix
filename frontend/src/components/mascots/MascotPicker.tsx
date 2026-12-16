@@ -36,7 +36,7 @@ export default function MascotPicker({
         <div className="grid h-40 w-40 place-items-center rounded-2xl border border-zar/40 bg-[radial-gradient(circle_at_50%_35%,rgba(200,162,71,0.22),rgba(11,15,22,0)_70%)]">
           {value ? <MascotImage code={value} size={132} /> : <span className="text-4xl text-dust/40">?</span>}
         </div>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">{t.chosen}</p>
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90">{t.chosen}</p>
         <Button variant="steel" size="sm" type="button" onClick={() => onChange(randomMascot(value))}>
           {t.random}
         </Button>

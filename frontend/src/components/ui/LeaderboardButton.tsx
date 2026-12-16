@@ -39,7 +39,7 @@ export default function LeaderboardButton({ className = "" }: { className?: stri
       <span aria-hidden className="text-2xl leading-none">
         🏆
       </span>
-      <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors group-hover:text-zar">
+      <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-dust transition-colors group-hover:text-zar">
         {t.label}
       </span>
     </Link>

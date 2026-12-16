@@ -68,7 +68,7 @@ export function StatTile({
   } as const;
   return (
     <div className="rounded-md border border-zar/15 bg-steel/50 px-4 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-dust">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-dust">{label}</p>
       <p className={`mt-1 font-display text-2xl font-bold ${tones[tone]}`}>{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-dust">{hint}</p>}
     </div>
@@ -118,7 +118,7 @@ export function Pill({
   } as const;
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] ${tones[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] ${tones[tone]}`}
     >
       {children}
     </span>
@@ -184,7 +184,7 @@ export function Table({
             {head.map((cell, i) => (
               <th
                 key={i}
-                className="whitespace-nowrap px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-zar/80"
+                className="whitespace-nowrap px-2 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zar/80"
               >
                 {cell}
               </th>

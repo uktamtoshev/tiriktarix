@@ -396,7 +396,7 @@ function PlayerCell({ row }: { row: LeaderboardRow }) {
           {row.displayName}
         </span>
         {row.me && (
-          <span className="font-display text-[9px] uppercase tracking-[0.2em] text-feruza">
+          <span className="font-display text-[11px] uppercase tracking-[0.2em] text-feruza">
             {t.you}
           </span>
         )}
@@ -422,7 +422,7 @@ function PlayerCard({ row }: { row: LeaderboardRow }) {
         </div>
         <div className="shrink-0 text-right">
           <p className="font-display text-lg font-bold text-zar-bright">{row.xp}</p>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-dust">XP</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">XP</p>
         </div>
       </div>
       <div className="mt-3 flex justify-between border-t border-steel-2/60 pt-3 text-xs text-dust">
@@ -439,7 +439,7 @@ function Th({ children, className = "" }: { children: React.ReactNode; className
   return (
     <th
       scope="col"
-      className={`px-4 py-3 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust ${className}`}
+      className={`px-4 py-3 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust ${className}`}
     >
       {children}
     </th>

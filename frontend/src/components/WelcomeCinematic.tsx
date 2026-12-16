@@ -309,7 +309,7 @@ export default function WelcomeCinematic() {
             */}
             <img src={s.src} alt="" draggable={false} aria-hidden className="tt-intro-backdrop absolute inset-0 h-full w-full object-cover" />
             <img src={s.src} alt="" draggable={false} className={`tt-intro-photo absolute inset-0 h-full w-full ${s.fit === "cover" ? "object-cover" : "object-contain"}`} />
-            <figcaption className="absolute bottom-[12%] left-[8%] max-w-[70%] font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/75 sm:text-[11px]">
+            <figcaption className="absolute bottom-[12%] left-[8%] max-w-[70%] font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/75 sm:text-[11px]">
               {s.caption}
             </figcaption>
           </figure>
@@ -356,7 +356,7 @@ export default function WelcomeCinematic() {
 
       {/* ===== Pastki qator: jarayon chizig'i, taklif, o'tkazib yuborish ===== */}
       {!reduced && <div className="tt-intro-progress absolute bottom-0 left-0 h-px bg-[linear-gradient(90deg,transparent,#f3d98b)]" aria-hidden />}
-      <p className="tt-intro-cue absolute bottom-[11vh] left-1/2 -translate-x-1/2 font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-parchment/50" aria-hidden>
+      <p className="tt-intro-cue absolute bottom-[11vh] left-1/2 -translate-x-1/2 font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-parchment/50" aria-hidden>
         {t.cue}
       </p>
       <button
@@ -365,7 +365,7 @@ export default function WelcomeCinematic() {
           e.stopPropagation();
           skip();
         }}
-        className="absolute bottom-[11vh] right-6 rounded-full border border-zar/40 bg-obsidian/50 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90 backdrop-blur transition hover:border-zar hover:text-zar-bright sm:right-10"
+        className="absolute bottom-[11vh] right-6 rounded-full border border-zar/40 bg-obsidian/50 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90 backdrop-blur transition hover:border-zar hover:text-zar-bright sm:right-10"
       >
         {t.skip} →
       </button>

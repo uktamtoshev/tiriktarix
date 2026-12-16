@@ -201,7 +201,7 @@ export default function StatistikaPage() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
         <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{t.title}</h1>
         <p className="mt-2 text-sm text-dust">{t.subtitle(o.classes)}</p>
       </header>

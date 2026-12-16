@@ -199,7 +199,7 @@ export default function FilmQuiz({
       <div className="tt-rise space-y-4">
         {result.newlyUnlocked?.length > 0 && (
           <Panel corners className="tt-ember border-zar/60 p-5 text-center">
-            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
               {t.unlockedTitle}
             </p>
             <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
@@ -215,7 +215,7 @@ export default function FilmQuiz({
         )}
 
         <Panel corners girih className="p-7 text-center">
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
             {t.resultTitle}
           </p>
           <p className="tt-gold-text mt-3 font-display text-5xl font-bold">
@@ -231,7 +231,7 @@ export default function FilmQuiz({
             </p>
           )}
           {result.xpEarned === 0 && !result.firstAttempt && (
-            <p className="mt-5 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+            <p className="mt-5 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
               {t.practiceMode}
             </p>
           )}
@@ -274,7 +274,7 @@ export default function FilmQuiz({
             }`}
           />
         ))}
-        <span className="ms-2.5 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+        <span className="ms-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
           {current + 1} / {total}
         </span>
       </div>

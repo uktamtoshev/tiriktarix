@@ -160,7 +160,7 @@ export default function EraTimeline({ eras, index, onPick, auto, atEnd, onToggle
                 style={{ left: tickLeft(i, n) }}
               >
                 <span className="text-base leading-5">{eraEmoji(e.code)}</span>
-                <span className="hidden text-[10px] uppercase tracking-[0.15em] sm:block">
+                <span className="hidden text-[11px] uppercase tracking-[0.15em] sm:block">
                   {formatYear(e.yearFrom, lang)}
                 </span>
               </span>

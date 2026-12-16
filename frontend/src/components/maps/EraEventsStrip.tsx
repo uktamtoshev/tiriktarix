@@ -68,7 +68,7 @@ export default function EraEventsStrip({ era }: { era: Era }) {
       <section aria-labelledby="era-events-title">
         <p
           id="era-events-title"
-          className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+          className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
         >
           {t.title}
         </p>

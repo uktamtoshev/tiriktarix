@@ -772,7 +772,7 @@ export default function Flashcards({
           {/* OLD — po'lat plita, o'quvchining savoli */}
           <span className="tt-flip-face tt-steel-surface tt-engraved relative rounded-md border border-zar/30 p-6 sm:p-8">
             <CornerFrame className="text-zar/45" />
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/85">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/85">
               {current.subjectUz ?? t.whatDoYouKnow}
             </span>
             <span className="mt-auto flex flex-1 items-center">
@@ -785,7 +785,7 @@ export default function Flashcards({
           {/* ORQA — pergament, tarixning javobi */}
           <span className="tt-flip-face tt-flip-back tt-parchment-surface relative p-6 sm:p-8">
             <CornerFrame className="text-[#7a5f1c]/50" />
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.24em] text-[#5f4a12]">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.24em] text-[#5f4a12]">
               {t.answer}
             </span>
             <span className="mt-3 block flex-1 whitespace-pre-line text-sm leading-relaxed text-[#2b2415] sm:text-base">

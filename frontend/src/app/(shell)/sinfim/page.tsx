@@ -298,7 +298,7 @@ function DetailsAsk({ onDone }: { onDone: (saved: boolean) => void }) {
 
   const field =
     "mt-2 min-h-[56px] w-full rounded-md border bg-steel/70 px-4 py-3 text-base text-parchment outline-none transition-colors placeholder:text-dust/60";
-  const label = "block font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90";
+  const label = "block font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90";
 
   return (
     <Panel corners className="mt-6 p-6 sm:p-8">
@@ -570,12 +570,12 @@ export default function SinfimPage() {
             <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
               {mine.schoolUz && (
                 <div>
-                  <dt className="text-[10px] font-semibold uppercase tracking-[0.24em] text-dust">{t.school}</dt>
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.24em] text-dust">{t.school}</dt>
                   <dd className="mt-1 text-marble">{mine.schoolUz}</dd>
                 </div>
               )}
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.24em] text-dust">{t.code}</dt>
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.24em] text-dust">{t.code}</dt>
                 <dd className="mt-1 font-mono text-lg tracking-[0.3em] text-zar-bright">{mine.code}</dd>
               </div>
             </dl>
@@ -634,7 +634,7 @@ export default function SinfimPage() {
                 {checking && <p className="text-xs text-dust">{t.checking}</p>}
                 {current?.data && (
                   <Panel tone="hollow" className="p-4 text-left">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">{t.previewTitle}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90">{t.previewTitle}</p>
                     <p className="mt-2 font-display text-base font-bold text-marble">{t.previewJoin(current.data.nameUz)}</p>
                     <p className="mt-2 text-sm text-dust">
                       {current.data.schoolUz && <span className="mr-4">{t.previewSchool(current.data.schoolUz)}</span>}

@@ -147,7 +147,7 @@ export default function QuizNextSteps({
   return (
     <Panel tone="hollow" className="p-5 sm:p-6">
       <section aria-label={t.groupAria} className="space-y-4">
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
           {t.overline}
           {eraLabel && !heroSlug ? <span className="text-dust"> · {eraLabel}</span> : null}
         </p>

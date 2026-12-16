@@ -54,7 +54,7 @@ function SpeakButton({ speaking, onSpeak, dark }: { speaking: boolean; onSpeak: 
       onClick={onSpeak}
       aria-label={speaking ? t.stopVoice : t.readAloud}
       aria-pressed={speaking}
-      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+      className={`mt-2.5 inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
         speaking
           ? "border-zar bg-zar/20 text-zar-bright"
           : dark

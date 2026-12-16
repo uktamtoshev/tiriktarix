@@ -222,7 +222,7 @@ export default function NextSteps({ variant, limit, refreshKey, excludeHref, hid
                 {ICON[s.kind] ?? "➤"}
               </span>
               <div className="min-w-0">
-                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+                <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
                   {kindOf(s)}
                 </p>
                 <h3 className="mt-1 font-display text-base font-bold leading-snug text-marble">{titleOf(s)}</h3>

@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
           <p className="font-display text-lg font-bold uppercase tracking-[0.22em] text-marble">
             Tirik tarix
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-zar/90">
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.32em] text-zar/90">
             Админ-панель
           </p>
         </header>
@@ -52,7 +52,7 @@ export default function AdminLoginPage() {
           <div>
             <label
               htmlFor="admin-username"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90"
             >
               Логин
             </label>
@@ -68,7 +68,7 @@ export default function AdminLoginPage() {
           <div>
             <label
               htmlFor="admin-password"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90"
             >
               Пароль
             </label>

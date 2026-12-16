@@ -360,7 +360,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-            className="flex items-center justify-center gap-3 text-[10px] font-semibold uppercase tracking-[0.42em] text-zar/85 sm:text-[11px]"
+            className="flex items-center justify-center gap-3 text-[11px] font-semibold uppercase tracking-[0.42em] text-zar/85 sm:text-[11px]"
           >
             <Star className="h-3 w-3" />
             {COUNTRY_NAME[country][lang]}
@@ -535,7 +535,7 @@ export default function Home() {
                           {t.yourGrade}
                         </Badge>
                       )}
-                      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">
+                      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90">
                         {era.yearFrom !== null ? formatYear(era.yearFrom, lang) : ""}
                         {/* Ikkala chekka ham bir xil formatda: «mil. av. 3000 — mil. av. 330», «-330» emas */}
                         {era.yearTo !== null ? ` — ${formatYear(era.yearTo, lang)}` : " —"}
@@ -572,7 +572,7 @@ export default function Home() {
                   </svg>
                 </span>
                 <div>
-                  <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+                  <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
                     {t.riddleOverline}
                   </p>
                   <h2 className="mt-3 font-display text-xl font-bold uppercase text-marble sm:text-2xl">
@@ -624,7 +624,7 @@ export default function Home() {
                     <p className="tt-gold-text font-display text-4xl font-bold sm:text-5xl">
                       {s.count === undefined ? s.value : <CountUp value={s.count} />}
                     </p>
-                    <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+                    <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                       {s.label}
                     </p>
                   </span>

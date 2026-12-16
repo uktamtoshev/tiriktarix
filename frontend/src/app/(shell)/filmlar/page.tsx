@@ -514,7 +514,7 @@ export default function FilmlarPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
                     <div className="min-w-0">
-                      <span className="rounded-sm border border-zar/50 px-2 py-0.5 font-display text-[9px] font-semibold uppercase tracking-[0.16em] text-zar-bright">
+                      <span className="rounded-sm border border-zar/50 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar-bright">
                         {selectedVideo.platformUz}
                       </span>
                       <p className="mt-2 text-xs leading-relaxed text-dust">
@@ -565,7 +565,7 @@ export default function FilmlarPage() {
               )}
 
               <div className="mt-7">
-                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+                <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
                   {t.pipelineTitle}
                 </p>
                 <ol className="mt-4 space-y-2.5">
@@ -577,7 +577,7 @@ export default function FilmlarPage() {
                       <li key={status} className="flex items-start gap-3">
                         <span
                           aria-hidden
-                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-sm border font-display text-[10px] font-bold ${
+                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-sm border font-display text-[11px] font-bold ${
                             current
                               ? "border-zar/70 bg-zar/20 text-zar-bright"
                               : done
@@ -625,7 +625,7 @@ export default function FilmlarPage() {
       {/* ============================ Film testi ============================ */}
       {selected && quiz && quiz.filmId === selected.id && (
         <Panel corners girih className="tt-rise p-6 sm:p-8">
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {t.filmQuiz}
           </p>
           <h3 className="mt-2 font-display text-lg font-bold uppercase tracking-[0.05em] text-marble">
@@ -685,11 +685,11 @@ export default function FilmlarPage() {
                 <FilmPoster film={film} active={active} />
                 <div className="mt-3">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-display text-[9px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
                       {t.kind[film.kind]}
                     </span>
                     {film.durationMinutes && (
-                      <span className="text-[10px] text-dust/85">· {t.minutesShort(film.durationMinutes)}</span>
+                      <span className="text-xs text-dust/85">· {t.minutesShort(film.durationMinutes)}</span>
                     )}
                   </div>
                   <h3
@@ -700,7 +700,7 @@ export default function FilmlarPage() {
                     {filmCard(film, lang).title}
                   </h3>
                   <span
-                    className={`mt-2 inline-block rounded-sm border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] ${
+                    className={`mt-2 inline-block rounded-sm border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] ${
                       film.status === "IN_REVIEW"
                         ? "border-feruza/45 text-feruza-bright"
                         : film.status === "SCRIPT"
@@ -725,14 +725,14 @@ export default function FilmlarPage() {
                     href={safeHref(video.url)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
                   >
                     {video.platformUz} ↗
                   </a>
                 ) : (
                   <button
                     onClick={() => openPlayer(film)}
-                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
+                    className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-zar/50 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-zar transition-colors hover:border-zar hover:text-zar-bright"
                   >
                     ▶ {t.watch}{watches[film.id]?.completedAt ? " ✓" : ""}
                   </button>

@@ -208,7 +208,7 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
 
       <Panel corners className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
         <div className="min-w-[12rem] flex-1">
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
             {t.microOverline}
           </p>
           <p className="mt-1.5 text-sm font-semibold text-parchment sm:text-base">{t.microTitle}</p>

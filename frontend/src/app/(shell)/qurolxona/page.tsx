@@ -282,7 +282,7 @@ export default function QurolxonaPage() {
             size={220}
             className="mx-auto"
           />
-          <p className="mt-4 font-display text-[10px] font-semibold uppercase tracking-[0.24em] text-zar/90">
+          <p className="mt-4 font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90">
             {t.yourHero}
           </p>
           <p className="mt-2 text-xs text-dust">
@@ -348,7 +348,7 @@ export default function QurolxonaPage() {
 
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-display text-[9px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+                        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
                           {t.slots[item.slot]}
                         </p>
                         {material && (
@@ -391,7 +391,7 @@ export default function QurolxonaPage() {
                           progress esa qanchalik yaqin qolganini ko'rsatadi.
                         */
                         <div className="mt-4 rounded-sm border border-zar/20 bg-obsidian/40 p-3">
-                          <p className="font-display text-[9px] font-semibold uppercase tracking-[0.2em] text-zar/80">
+                          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/80">
                             {t.task}
                           </p>
                           <p className="mt-1.5 text-xs font-semibold leading-relaxed text-parchment">
@@ -407,7 +407,7 @@ export default function QurolxonaPage() {
                                   }}
                                 />
                               </div>
-                              <p className="mt-1.5 text-end text-[10px] font-semibold text-dust/80">
+                              <p className="mt-1.5 text-end text-xs font-semibold text-dust/80">
                                 {item.progress} / {item.target}
                               </p>
                             </>

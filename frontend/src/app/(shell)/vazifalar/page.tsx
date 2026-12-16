@@ -274,7 +274,7 @@ export default function VazifalarPage() {
                   selected ? "bg-zar/12 " : ""
                 }${current ? "border-zar" : selected ? "border-zar/60" : "border-zar/20 hover:border-zar/45"}`}
               >
-                <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-dust">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-dust">
                   {label}
                 </span>
                 <span className={`text-base font-bold tabular-nums ${current ? "text-zar-bright" : "text-marble"}`}>
@@ -385,7 +385,7 @@ export default function VazifalarPage() {
                   className="relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-zar/15 bg-obsidian/40 px-4 py-3"
                 >
                   <div className="min-w-[10rem] flex-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/80">{t.teacherTask}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/80">{t.teacherTask}</p>
                     {/* Butun qator bosiladi: sarlavha havolasi qatorni to'ldiradi, tugma ustida turadi */}
                     <Link
                       href={item.link}

@@ -273,7 +273,7 @@ function IntegrationModal({
   const inputClass =
     "mt-2 w-full rounded-sm border border-zar/25 bg-steel/70 px-3 py-2 text-sm text-parchment outline-none focus:border-zar/70";
   const labelClass =
-    "font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90";
+    "font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90";
 
   async function submit() {
     setBusy(true);

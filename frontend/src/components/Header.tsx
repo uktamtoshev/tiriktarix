@@ -500,7 +500,7 @@ export default function Header() {
             <span className="block font-display text-base font-bold uppercase tracking-[0.14em] text-marble max-[359px]:text-sm max-[359px]:tracking-[0.1em] sm:text-lg sm:tracking-[0.22em]">
               Tirik tarix
             </span>
-            <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.24em] text-zar/90 sm:tracking-[0.38em]">
+            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.24em] text-zar/90 sm:tracking-[0.38em]">
               {t.tagline}
             </span>
           </span>
@@ -600,7 +600,7 @@ export default function Header() {
                   {profile.streakDays}
                   <span className="hidden sm:inline lg:hidden 2xl:inline">{t.days}</span>
                   {profile.streakShields > 0 && (
-                    <span aria-hidden className="hidden text-[10px] normal-case tracking-normal sm:inline">
+                    <span aria-hidden className="hidden text-xs normal-case tracking-normal sm:inline">
                       ·🛡️{profile.streakShields}
                     </span>
                   )}
@@ -649,7 +649,7 @@ export default function Header() {
                 <span
                   data-testid="todo-badge"
                   aria-hidden
-                  className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white"
+                  className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[11px] font-bold leading-none text-white"
                 >
                   {todoCount > 99 ? "99+" : todoCount}
                 </span>
@@ -781,7 +781,7 @@ export default function Header() {
                   <span className="flex items-center gap-2">
                     {item.label}
                     {item.count ? (
-                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white">
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[11px] font-bold leading-none text-white">
                         {item.count > 99 ? "99+" : item.count}
                       </span>
                     ) : null}

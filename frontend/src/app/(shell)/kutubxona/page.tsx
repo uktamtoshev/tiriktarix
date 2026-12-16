@@ -505,7 +505,7 @@ export default function LibraryPage() {
               }`}
               style={{ animationDelay: `${Math.min(i * 35, 450)}ms` }}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#5f4a12]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#5f4a12]">
                 {hero && (
                   <span className="inline-flex items-center gap-1.5">
                     <HeroAvatar hero={hero} size={18} />

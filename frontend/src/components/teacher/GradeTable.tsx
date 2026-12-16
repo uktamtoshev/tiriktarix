@@ -272,7 +272,7 @@ export default function GradeTable({
               <thead>
                 <tr className="border-b border-zar/20 text-left">
                   {t.head.map((h) => (
-                    <th key={h} className="whitespace-nowrap px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-zar/80">{h}</th>
+                    <th key={h} className="whitespace-nowrap px-2 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zar/80">{h}</th>
                   ))}
                 </tr>
               </thead>

@@ -112,7 +112,7 @@ export default function QalaFinish({
 
   return (
     <div ref={rootRef} className="mx-auto max-w-3xl min-w-0 space-y-6 text-center">
-      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{siege.topic.label}</p>
+      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{siege.topic.label}</p>
       <h1 className="font-display text-3xl font-bold leading-tight text-marble sm:text-5xl">
         <span aria-hidden>{victory ? "🏰 " : "⚔️ "}</span>
         {title}

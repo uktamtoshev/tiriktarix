@@ -210,7 +210,7 @@ function GamesInner() {
           </div>
         )}
         <div>
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
             {ui.pickEra}
           </p>
           {!erasData && !erasError && <SkeletonCards count={2} />}
@@ -233,7 +233,7 @@ function GamesInner() {
                   {eraEmoji(e.code)}
                 </span>
                 {eraName(e, lang)}
-                <span className="ms-2 hidden text-[9px] opacity-70 sm:inline">
+                <span className="ms-2 hidden text-xs opacity-70 sm:inline">
                   {formatYear(e.yearFrom, lang)}
                 </span>
               </FilterChip>

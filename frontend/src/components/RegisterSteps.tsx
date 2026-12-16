@@ -56,7 +56,7 @@ export default function RegisterSteps({
             </span>
             {/* Telefonda (M5.3) faqat joriy qadamning yozuvi: uzun so'zlar yonma-yon yopishib qolardi */}
             <span
-              className={`text-center text-[10px] font-semibold uppercase tracking-[0.14em] ${
+              className={`text-center text-[11px] font-semibold uppercase tracking-[0.14em] ${
                 current ? "text-zar-bright" : done ? "text-dust max-sm:sr-only" : "text-dust/55 max-sm:sr-only"
               }`}
             >

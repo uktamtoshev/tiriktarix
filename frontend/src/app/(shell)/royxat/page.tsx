@@ -487,7 +487,7 @@ function ageOf(iso: string): number | null {
 /** Maydonlar guruhining sarlavhasi — shakl bir uyum input bo'lib qolmasin. */
 function GroupTitle({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-3 pt-2 font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/80">
+    <p className="flex items-center gap-3 pt-2 font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/80">
       {children}
       <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-zar/35 to-transparent" />
     </p>
@@ -519,7 +519,7 @@ function Field({
     <div>
       <label
         htmlFor={id}
-        className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+        className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
       >
         {label}
       </label>
@@ -770,7 +770,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="username"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
             >
               {t.username}
             </label>
@@ -808,7 +808,7 @@ export default function RegisterPage() {
           <div>
             <label
               htmlFor="password"
-              className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90"
+              className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90"
             >
               {t.password}
             </label>
@@ -915,7 +915,7 @@ export default function RegisterPage() {
             {/* Sinf (B34): ixtiyoriy chip — bosh sahifada shu sinf davri birinchi bo'ladi */}
             {!teacher && (
               <div className="sm:col-span-2">
-                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+                <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
                   {t.gradeLabel}
                 </p>
                 <div role="group" aria-label={t.gradeLabel} className="mt-2 flex flex-wrap gap-2">

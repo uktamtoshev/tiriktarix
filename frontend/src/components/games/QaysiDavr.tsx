@@ -82,7 +82,7 @@ export default function QaysiDavr({
               lite ? "" : "transition-opacity duration-200"
             }`}
           >
-            <span className="rounded-sm border border-zar/30 px-2 py-0.5 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar">
+            <span className="rounded-sm border border-zar/30 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar">
               {current.kind === "hero" ? t.hero : t.event}
             </span>
             <p className="text-lg font-bold leading-snug text-marble">{itemLabel(current, lang)}</p>

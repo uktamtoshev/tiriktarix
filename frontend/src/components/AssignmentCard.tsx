@@ -113,7 +113,7 @@ export default function AssignmentCard({ compact = false }: { compact?: boolean 
   return (
     <section aria-label={t.region} data-testid="assignment-card" className={compact ? "py-10" : "mt-6"}>
       <Panel corners girih className={`${compact ? "p-5 sm:p-6" : "p-6 sm:p-8"} ${lite ? "" : "tt-reveal"}`}>
-        <p className="flex items-center gap-2 font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+        <p className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
           <Star className="h-3 w-3" />
           {t.overline}
         </p>

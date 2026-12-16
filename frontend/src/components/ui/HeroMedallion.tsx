@@ -152,7 +152,7 @@ export function PortraitCaption({
   if (!kind || !caption) return null;
   const label = kind === "PHOTO" ? t.photo : kind === "MINIATURE" ? t.miniature : t.artwork;
   return (
-    <p className={`text-[10px] leading-relaxed text-dust/85 ${className}`}>
+    <p className={`text-xs leading-relaxed text-dust/85 ${className}`}>
       <span className="font-semibold uppercase tracking-[0.14em] text-zar/90">{label}</span>
       {` · ${caption}`}
     </p>

@@ -640,7 +640,7 @@ export default function TestsPage() {
       <div className={`space-y-6 ${study ? "hidden" : ""}`}>
         {backLink}
         <div>
-          <p className="flex items-center gap-2 font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+          <p className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {eraEmoji(selected.code)} {eraName(selected, lang)}
           </p>
           <h1 className="mt-3 font-display text-2xl font-bold uppercase tracking-[0.06em] text-marble sm:text-3xl">
@@ -772,7 +772,7 @@ export default function TestsPage() {
 
       {/* O'yin shablonlari (B73, B86): bir mavzu — oltita o'yin */}
       <Panel corners className="p-5">
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
           {t.gamesTitle}
         </p>
         <nav aria-label={t.gamesAria} className="mt-3 flex flex-wrap gap-2.5">
@@ -872,7 +872,7 @@ export default function TestsPage() {
                       {t.yourGrade}
                     </Badge>
                   )}
-                  <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/90">
+                  <p className="font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar/90">
                     {formatYear(era.yearFrom, lang)} — {formatYear(era.yearTo, lang)}
                   </p>
                   <h2 className="mt-1.5 font-display text-base font-bold uppercase leading-snug tracking-[0.05em] text-marble">

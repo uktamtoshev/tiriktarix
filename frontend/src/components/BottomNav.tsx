@@ -263,7 +263,7 @@ export default function BottomNav() {
                   <span className={`relative ${PILL} ${active ? "bg-zar/20" : ""}`}>
                     <Icon name={tab.key} />
                     {badge > 0 && (
-                      <span className="absolute -top-1 end-2 grid h-4 min-w-4 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold text-white">
+                      <span className="absolute -top-1 end-2 grid h-4 min-w-4 place-items-center rounded-full bg-qon px-1 text-[11px] font-bold text-white">
                         {badge > 9 ? "9+" : badge}
                       </span>
                     )}

@@ -367,7 +367,7 @@ function FieldInput({
     <div className={field.wide || field.type === "textarea" || field.type === "list" ? "sm:col-span-2" : ""}>
       <label
         htmlFor={id}
-        className="block font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90"
+        className="block font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90"
       >
         {field.label}
         {field.required && <span className="text-[#e8a99f]"> *</span>}

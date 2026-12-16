@@ -374,7 +374,7 @@ function PasswordModal({
           <Notice>{error}</Notice>
         </div>
       )}
-      <label className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+      <label className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
         Новый пароль
       </label>
       <input
@@ -587,13 +587,13 @@ function ProfileModal({
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+          <label className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
             Отображаемое имя
           </label>
           <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClass} />
         </div>
         <div>
-          <label className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+          <label className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
             XP
           </label>
           <input type="number" value={xp} onChange={(e) => setXp(e.target.value)} className={inputClass} />
@@ -602,7 +602,7 @@ function ProfileModal({
           </p>
         </div>
         <div>
-          <label className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/90">
+          <label className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/90">
             Серия (дней)
           </label>
           <input type="number" value={streak} onChange={(e) => setStreak(e.target.value)} className={inputClass} />

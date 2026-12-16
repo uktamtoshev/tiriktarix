@@ -244,7 +244,7 @@ export default function QollanmaPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.overline}</p>
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.overline}</p>
           <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{t.title}</h1>
           <p className="mt-2 text-sm text-dust">{t.lead}</p>
         </div>

@@ -428,7 +428,7 @@ export default function OqituvchiBoshPage() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{t.platform}</p>
         <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{t.title}</h1>
       </header>
 
@@ -492,7 +492,7 @@ export default function OqituvchiBoshPage() {
               title={c.nameUz}
               action={<span className="text-[11px] text-dust">{c.schoolUz ?? ""}</span>}
             >
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
               <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em] text-zar-bright">{c.code}</p>
               <ClassInvite compact code={c.code} nameUz={c.nameUz} schoolUz={c.schoolUz} />
               <div className="mt-3 flex flex-wrap gap-2">

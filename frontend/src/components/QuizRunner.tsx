@@ -637,7 +637,7 @@ export default function QuizRunner({
         {/* Yangi ochilgan jihozlar */}
         {result.newlyUnlocked?.length > 0 && (
           <Panel corners className="tt-ember border-zar/60 p-5 text-center max-sm:p-3">
-            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
               {t.unlockedTitle}
             </p>
             <p className="tt-gold-text mt-2 font-display text-xl font-bold uppercase">
@@ -654,7 +654,7 @@ export default function QuizRunner({
 
         {/* Natija lavhasi — toshga o'yilgan hisob */}
         <Panel corners girih className="p-8 text-center max-sm:px-4 max-sm:py-5">
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
             {t.resultTitle}
           </p>
           <p className="tt-gold-text mt-4 font-display text-6xl font-bold max-sm:mt-2 max-sm:text-5xl">
@@ -702,7 +702,7 @@ export default function QuizRunner({
             </p>
           )}
           {!isReview && !result.firstAttempt && !result.recordBeaten && (
-            <p className="mt-6 max-sm:mt-3 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+            <p className="mt-6 max-sm:mt-3 inline-block rounded-sm border border-steel-2 bg-steel/60 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
               {scope !== "riddle" && result.bestBeforePct != null
                 ? t.practiceHint(result.bestBeforePct)
                 : t.practiceMode}
@@ -790,12 +790,12 @@ export default function QuizRunner({
                   {quizQuestion(q, lang).question}
                 </p>
                 {r.chosenIndex === -1 && (
-                  <p className="mt-2 inline-block rounded-sm border border-steel-2 bg-steel/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-dust">
+                  <p className="mt-2 inline-block rounded-sm border border-steel-2 bg-steel/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-dust">
                     {t.unanswered}
                   </p>
                 )}
                 {r.hintUsed && (
-                  <p className="mt-2 inline-block rounded-sm border border-zar/30 bg-zar/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zar/90">
+                  <p className="mt-2 inline-block rounded-sm border border-zar/30 bg-zar/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zar/90">
                     {t.hintBadge}
                   </p>
                 )}
@@ -884,7 +884,7 @@ export default function QuizRunner({
               }`}
             />
           ))}
-          <span className="ms-2.5 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+          <span className="ms-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
             {current + 1} / {questions.length}
           </span>
         </div>

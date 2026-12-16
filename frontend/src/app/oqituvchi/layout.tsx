@@ -94,7 +94,7 @@ export default function OqituvchiLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
           <Link href="/oqituvchi" className="flex items-center gap-3">
             <Logo size="sm" />
-            <span className="hidden font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90 sm:block">
+            <span className="hidden font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90 sm:block">
               {t.platform}
             </span>
           </Link>

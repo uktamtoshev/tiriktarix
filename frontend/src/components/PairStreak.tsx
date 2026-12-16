@@ -488,7 +488,7 @@ export default function PairStreakCard({
 
   const header = (
     <div>
-      <p className="flex items-center gap-2 font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+      <p className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
         <Star className="h-3 w-3" />
         {t.overline}
       </p>

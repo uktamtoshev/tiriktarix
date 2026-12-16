@@ -217,7 +217,7 @@ export default function Footer() {
               aria-label={t.lite}
               className="flex items-center gap-1 rounded-sm border border-zar/25 p-0.5"
             >
-              <span className="px-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+              <span className="px-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                 {t.lite}
                 {lite && <span className="ml-1 normal-case tracking-normal text-feruza-bright">· {t.liteNow}</span>}
               </span>
@@ -227,7 +227,7 @@ export default function Footer() {
                   type="button"
                   aria-pressed={setting === v}
                   onClick={() => setSetting(v)}
-                  className={`min-h-[36px] rounded-sm px-3 font-display text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors ${
+                  className={`min-h-[36px] rounded-sm px-3 font-display text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${
                     setting === v
                       ? "bg-zar/20 text-zar-bright"
                       : "text-dust hover:text-marble"
@@ -244,7 +244,7 @@ export default function Footer() {
                 aria-label={t.vibro}
                 className="mt-2 flex items-center gap-1 rounded-sm border border-zar/25 p-0.5"
               >
-                <span className="px-2 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-dust">
+                <span className="px-2 font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                   {t.vibro}
                 </span>
                 {([true, false] as const).map((v) => (
@@ -253,7 +253,7 @@ export default function Footer() {
                     type="button"
                     aria-pressed={vibro === v}
                     onClick={() => setVibro(v)}
-                    className={`min-h-[36px] rounded-sm px-3 font-display text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors ${
+                    className={`min-h-[36px] rounded-sm px-3 font-display text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${
                       vibro === v ? "bg-zar/20 text-zar-bright" : "text-dust hover:text-marble"
                     }`}
                   >

@@ -157,7 +157,7 @@ export default function AssignmentReveal({ id, dueAt }: { id: number; dueAt?: st
   return (
     <section aria-label={t.region} data-testid="assignment-reveal" className="space-y-5">
       <Panel corners girih className="p-8 text-center">
-        <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+        <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
           {t.revealTitle}
         </p>
         <p className="tt-gold-text mt-4 font-display text-6xl font-bold" data-testid="reveal-score">
@@ -202,7 +202,7 @@ export default function AssignmentReveal({ id, dueAt }: { id: number; dueAt?: st
                 {shown.question}
               </p>
               {r.chosenIndex === -1 && (
-                <p className="mt-2 inline-block rounded-sm border border-steel-2 bg-steel/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-dust">
+                <p className="mt-2 inline-block rounded-sm border border-steel-2 bg-steel/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-dust">
                   {t.unanswered}
                 </p>
               )}

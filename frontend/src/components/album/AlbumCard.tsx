@@ -171,7 +171,7 @@ function OpenedFace({ entry, ribbon }: { entry: AlbumEntry; ribbon: boolean }) {
       className={`tt-steel-surface relative flex ${CARD_H} w-full flex-col items-center overflow-hidden rounded-lg border-2 ${style.frame} ${style.glow} px-2.5 pb-3 pt-5 text-center transition-colors hover:bg-steel/80`}
     >
       {ribbon && (
-        <Badge tone="zar" className="absolute right-1.5 top-1.5 z-10 px-1.5 py-0.5 text-[10px]">
+        <Badge tone="zar" className="absolute right-1.5 top-1.5 z-10 px-1.5 py-0.5 text-[11px]">
           {t.newRibbon}
         </Badge>
       )}
@@ -225,7 +225,7 @@ function ClosedFace({ entry }: { entry: AlbumEntry }) {
       <p className="mt-2 line-clamp-2 break-words font-display text-[13px] font-bold uppercase leading-tight tracking-[0.06em] text-parchment/80">
         {name}
       </p>
-      <Badge tone={style.badge} className="mt-1.5 px-1.5 py-0.5 text-[10px]">
+      <Badge tone={style.badge} className="mt-1.5 px-1.5 py-0.5 text-[11px]">
         {rarity[tier]}
       </Badge>
       <p className="mt-1.5 text-[11px] leading-snug text-dust">{hintText}</p>

@@ -72,7 +72,7 @@ export default function AnswerGrid({ grid, lang }: { grid: QuestionGrid; lang: L
         <table className="w-full min-w-max border-collapse text-sm">
           <caption className="sr-only">{t.caption}</caption>
           <thead>
-            <tr className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dust">
+            <tr className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dust">
               <th scope="col" className="sticky left-0 bg-basalt px-3 py-2 text-left">{t.pupil}</th>
               {grid.questions.map((q, i) => (
                 <th key={q.id} scope="col" title={questionText(q, lang)} className="px-3 py-2 text-center">
@@ -125,7 +125,7 @@ export default function AnswerGrid({ grid, lang }: { grid: QuestionGrid; lang: L
       </div>
 
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-dust">{t.legend}</p>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-dust">{t.legend}</p>
         <ol className="space-y-1 text-xs text-parchment">
           {grid.questions.map((q, i) => (
             <li key={q.id} className="flex gap-2">

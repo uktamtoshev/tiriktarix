@@ -277,11 +277,11 @@ export default function OquvchilarPage() {
           <>
             <header className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">{klass.schoolUz ?? t.classFallback}</p>
+                <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">{klass.schoolUz ?? t.classFallback}</p>
                 <h1 className="mt-1 font-display text-2xl font-bold uppercase tracking-[0.08em] text-marble">{klass.nameUz}</h1>
               </div>
               <div className="text-right">
-                <p className="font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
+                <p className="font-display text-[11px] font-semibold uppercase tracking-[0.22em] text-zar/85">{t.classCode}</p>
                 <p className="font-mono text-2xl font-bold tracking-[0.3em] text-zar-bright">{klass.code}</p>
               </div>
             </header>
@@ -312,7 +312,7 @@ export default function OquvchilarPage() {
 
               {parsed.ok.length > 0 && (
                 <div className="mt-4">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-zar/80">{t.preview}</p>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-zar/80">{t.preview}</p>
                   <Table head={t.previewHead}>
                     {parsed.ok.map((p, i) => (
                       <Row key={i}>
@@ -367,7 +367,7 @@ export default function OquvchilarPage() {
                 )}
                 {result.skipped.length > 0 && (
                   <div className={created.length > 0 ? "mt-5" : ""}>
-                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-zar/80">{t.skippedTitle}</p>
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-zar/80">{t.skippedTitle}</p>
                     <ul className="space-y-1">
                       {result.skipped.map((s) => (
                         <li key={s.line} className="text-[12px] text-[#e8a99f]">
@@ -404,7 +404,7 @@ export default function OquvchilarPage() {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="sr-only">{t.newPassword}: </span>
                               <code className="font-mono text-[15px] font-bold text-zar-bright">{fresh}</code>
-                              <span className="text-[10px] text-dust">{t.shownOnce}</span>
+                              <span className="text-xs text-dust">{t.shownOnce}</span>
                               <AdminButton
                                 size="sm"
                                 className="min-h-[44px]"

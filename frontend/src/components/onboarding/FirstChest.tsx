@@ -101,7 +101,7 @@ export default function FirstChest({ result }: { result: StarterDone }) {
   return (
     <div data-testid="first-chest">
     <Panel corners girih className="tt-reveal space-y-4 p-6 text-center sm:p-8">
-      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">{t.title}</p>
+      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">{t.title}</p>
       <div className="flex justify-center">
         <Chest label={t.chestAria} />
       </div>

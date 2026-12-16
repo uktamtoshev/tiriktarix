@@ -89,7 +89,7 @@ export default function AdminDashboard() {
               </div>
             ))}
           </div>
-          <div className="mt-2 flex justify-between text-[10px] text-dust">
+          <div className="mt-2 flex justify-between text-xs text-dust">
             <span>{stats.activity[0]?.day.slice(5)}</span>
             <span>{stats.activity[stats.activity.length - 1]?.day.slice(5)}</span>
           </div>

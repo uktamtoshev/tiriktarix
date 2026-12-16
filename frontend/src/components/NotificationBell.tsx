@@ -217,7 +217,7 @@ export default function NotificationBell({
       <span
         data-testid="bell-badge"
         aria-hidden
-        className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white"
+        className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[11px] font-bold leading-none text-white"
       >
         {badgeLabel(unread)}
       </span>
@@ -317,7 +317,7 @@ export default function NotificationBell({
               <span
                 data-testid="bell-badge"
                 aria-hidden
-                className="grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[10px] font-bold leading-none text-white"
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-qon px-1 text-[11px] font-bold leading-none text-white"
               >
                 {badgeLabel(unread)}
               </span>

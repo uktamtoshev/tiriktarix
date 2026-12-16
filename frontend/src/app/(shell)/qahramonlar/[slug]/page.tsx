@@ -1062,7 +1062,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
               <dl className="space-y-3">
                 {summary.rows.map((row) => (
                   <div key={row.label}>
-                    <dt className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-zar/75">
+                    <dt className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-zar/75">
                       {row.label}
                     </dt>
                     <dd className="mt-1 text-[13px] leading-relaxed text-dust">{row.value}</dd>
@@ -1095,7 +1095,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
                 {restored ? (
                   <p
                     role="status"
-                    className="flex-1 text-center text-[10px] uppercase tracking-[0.2em] text-dust/70"
+                    className="flex-1 text-center text-[11px] uppercase tracking-[0.2em] text-dust/70"
                   >
                     {t.restored}
                   </p>
@@ -1180,7 +1180,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
 
           {suggestions.length > 0 && (
             <div>
-              <p className="mb-2.5 font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+              <p className="mb-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
                 {t.suggestionsTitle}
               </p>
               {/* Telefonda bir qator — yonga suriladi (balandlik tejaladi); sm+ da avvalgidek o'raladi */}
@@ -1299,7 +1299,7 @@ export default function HeroChatPage({ params }: { params: Promise<{ slug: strin
             )}
 
             {/* Bolalar xavfsizligi eslatmasi — kiritish maydonining yonida turadi */}
-            <p className="mt-1.5 text-[10px] leading-snug text-dust/70 sm:text-[11px] sm:leading-relaxed">
+            <p className="mt-1.5 text-[11px] leading-snug text-dust/70 sm:text-[11px] sm:leading-relaxed">
               {t.safety}
             </p>
           </div>

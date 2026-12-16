@@ -147,7 +147,7 @@ export default function GameResultPanel({
   return (
     <div ref={panelRef} tabIndex={-1} data-testid="game-result" className="outline-none">
     <Panel corners girih className="p-6 text-center sm:p-8">
-      <p className="font-display text-[10px] font-semibold uppercase tracking-[0.34em] text-zar/90">
+      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.34em] text-zar/90">
         {ui.result}
       </p>
       <p className="tt-gold-text mt-4 font-display text-6xl font-bold">

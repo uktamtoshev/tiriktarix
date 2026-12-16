@@ -441,7 +441,7 @@ function PupilProfile() {
           <HeroMedallion emoji={p.rankEmoji} size="md" accent="zar" />
 
           <div className="min-w-[15rem] flex-1">
-            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
               {t.level(p.level)}
             </p>
             <h2 className="tt-gold-text mt-2 font-display text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
@@ -449,7 +449,7 @@ function PupilProfile() {
             </h2>
 
             <div className="mt-5">
-              <div className="mb-2 flex justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-dust">
+              <div className="mb-2 flex justify-between text-[11px] font-semibold uppercase tracking-[0.16em] text-dust">
                 <span>
                   {p.xpIntoLevel} / {p.xpForNext} XP
                 </span>
@@ -469,13 +469,13 @@ function PupilProfile() {
           <div className="flex gap-3">
             <div className="rounded-sm border border-zar/40 bg-zar/10 px-5 py-3.5 text-center">
               <p className="font-display text-2xl font-bold text-zar-bright">{p.xp}</p>
-              <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-dust">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                 {t.totalXp}
               </p>
             </div>
             <div className="rounded-sm border border-qon/45 bg-qon/12 px-5 py-3.5 text-center">
               <p className="font-display text-2xl font-bold text-[#e8a99f]">{p.streakDays}</p>
-              <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-dust">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                 {t.streak}
               </p>
             </div>
@@ -551,7 +551,7 @@ function PupilProfile() {
               size={200}
             />
             <div className="flex-1 text-center sm:text-left">
-              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+              <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
                 {t.yourHero}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold uppercase tracking-[0.06em] text-marble">
@@ -591,7 +591,7 @@ function PupilProfile() {
                     key={gnd}
                     onClick={() => setGenderTab(gnd)}
                     aria-pressed={genderTab === gnd}
-                    className={`min-h-11 rounded-sm border px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                    className={`min-h-11 rounded-sm border px-3 py-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                       genderTab === gnd
                         ? "border-zar/70 bg-zar/12 text-zar-bright"
                         : "border-steel-2 text-dust hover:border-zar/40"
@@ -619,7 +619,7 @@ function PupilProfile() {
                   >
                     <Character gender={option.gender} archetype={option.code} size={64} />
                     <span
-                      className={`mt-2 font-display text-[10px] font-bold uppercase tracking-[0.08em] ${
+                      className={`mt-2 font-display text-[11px] font-bold uppercase tracking-[0.08em] ${
                         active ? "text-zar-bright" : "text-dust"
                       }`}
                     >
@@ -773,7 +773,7 @@ function PupilProfile() {
                 >
                   {byLang(lang, r.nameUz, r.nameRu, r.nameEn)}
                 </p>
-                <p className="mt-1 text-[10px] text-dust/85">
+                <p className="mt-1 text-xs text-dust/85">
                   {/* Oraliq zinapoyaning o'zidan chiqadi: keyingi pog'onagacha,
                       oxirgisida esa «20+». Ilgari u qo'lda yozilgan satr edi. */}
                   {t.levelRange(
@@ -781,12 +781,12 @@ function PupilProfile() {
                   )}
                 </p>
                 {passed && (
-                  <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-zar/90">
+                  <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zar/90">
                     {t.passed}
                   </p>
                 )}
                 {current && (
-                  <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-zar-bright">
+                  <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zar-bright">
                     {t.youAreHere}
                   </p>
                 )}
@@ -802,7 +802,7 @@ function PupilProfile() {
           <Panel key={s.label} corners className="p-5 text-center">
             <span className="tt-reveal block" style={{ animationDelay: `${i * 70}ms` }}>
               <p className="tt-gold-text font-display text-3xl font-bold">{s.value}</p>
-              <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-dust">
+              <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-dust">
                 {s.label}
               </p>
             </span>
@@ -865,7 +865,7 @@ function PupilProfile() {
                           style={{ width: `${Math.round((a.progress / a.target) * 100)}%` }}
                         />
                       </div>
-                      <p className="mt-1.5 text-end text-[10px] font-semibold text-dust/80">
+                      <p className="mt-1.5 text-end text-xs font-semibold text-dust/80">
                         {a.progress} / {a.target}
                       </p>
                     </div>

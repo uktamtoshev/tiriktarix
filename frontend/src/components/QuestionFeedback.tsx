@@ -98,7 +98,7 @@ export default function QuestionFeedback({
       <p className="flex flex-wrap items-center gap-2 font-semibold text-marble">
         {review.correct ? t.correct : t.wrong}
         {review.hintUsed && (
-          <span className="rounded-sm border border-steel-2 bg-steel/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-dust">
+          <span className="rounded-sm border border-steel-2 bg-steel/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-dust">
             {t.hintBadge}
           </span>
         )}

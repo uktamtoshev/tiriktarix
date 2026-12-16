@@ -83,7 +83,7 @@ const TXT = {
 
 const FIELD =
   "mt-2 min-h-[56px] w-full rounded-md border bg-steel/70 px-4 py-3 text-base text-parchment outline-none transition-colors placeholder:text-dust/60";
-const LABEL = "font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90";
+const LABEL = "font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90";
 
 export default function QuickRegister({
   mascot,

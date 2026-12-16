@@ -67,7 +67,7 @@ export default function ErrorPage({
               {t.home}
             </ButtonLink>
           </div>
-          {error.digest && <p className="text-[10px] text-dust/60">#{error.digest}</p>}
+          {error.digest && <p className="text-xs text-dust/60">#{error.digest}</p>}
         </Panel>
       </Container>
     </div>

@@ -543,7 +543,7 @@ export default function XaritalarPage() {
 
           {/* Davr qatlamlari ro'yxati — klaviatura bilan ham yuriladi */}
           <Panel tone="hollow" className="p-5">
-            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.28em] text-zar/90">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
               {t.layersOf(era ? eraName(era, lang) : t.era)}
             </p>
             <ul className="mt-3 space-y-1">
