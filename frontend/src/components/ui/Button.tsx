@@ -11,23 +11,21 @@ const BASE =
 
 const VARIANTS: Record<Variant, string> = {
   // Quyma oltin — asosiy harakat
+  // Ranglar va soyalar — globals.css dagi --tt-grad-* / --tt-glow-* tokenlari (W1.5)
   zar:
-    "text-[#241c06] rounded-md border border-zar-bright/60 " +
-    "bg-[linear-gradient(180deg,#f3d98b_0%,#c8a247_52%,#8d6d20_100%)] " +
-    "shadow-[0_10px_30px_-10px_rgba(200,162,71,0.7),inset_0_1px_0_rgba(255,250,235,0.55)] " +
-    "hover:shadow-[0_16px_40px_-12px_rgba(243,217,139,0.85),inset_0_1px_0_rgba(255,250,235,0.7)]",
+    "text-(--tt-ink-on-zar) rounded-md border border-zar-bright/60 " +
+    "bg-(image:--tt-grad-zar) shadow-(--tt-glow-zar) hover:shadow-(--tt-glow-zar-hover)",
   // Damashq po'lati — ikkilamchi
   steel:
-    "text-parchment rounded-md border border-zar/30 bg-[linear-gradient(165deg,#262f42,#141a26)] " +
-    "shadow-[0_10px_26px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(243,217,139,0.12)] " +
-    "hover:border-zar/60 hover:text-marble",
+    "text-parchment rounded-md border border-zar/30 bg-(image:--tt-grad-steel) " +
+    "shadow-(--tt-glow-steel) hover:border-zar/60 hover:text-marble",
   // Shaffof — uchlamchi
   ghost:
     "text-zar rounded-md border border-zar/25 bg-transparent hover:border-zar/60 hover:bg-zar/10",
   // Jang/qiyinlik — juda kam ishlatiladi
   qon:
-    "text-[#ffeae7] rounded-md border border-qon/70 bg-[linear-gradient(165deg,#9b2e22,#5c1a12)] " +
-    "shadow-[0_10px_26px_-12px_rgba(155,46,34,0.8)] hover:border-qon",
+    "text-(--tt-ink-on-qon) rounded-md border border-qon/70 bg-(image:--tt-grad-qon) " +
+    "shadow-(--tt-glow-qon) hover:border-qon",
 };
 
 const SIZES: Record<Size, string> = {

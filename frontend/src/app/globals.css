@@ -45,6 +45,26 @@
   --tt-slow: 700ms;
   --tt-epic: 1200ms;
 
+  /* ---- Harakat, 2-daraja («vau» rejasi, docs/wow_dizayn_rejasi.md, W1.4) ----
+     Effekt darajasini JS da lib/motionTier.ts (useMotionTier) beradi.
+     --tt-spring   — ozgina «sakrab» to'xtash: muhr, chip, medal tushishi.
+     --tt-stagger  — ketma-ket chiqishda elementlar orasidagi qadam.
+     --tt-ceremony — faqat mukofot marosimi (unvon, medal, seriya). */
+  --tt-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --tt-stagger: 40ms;
+  --tt-ceremony: 1600ms;
+
+  /* ---- Tugma materiallari (ui/Button.tsx) — hex kod komponentda emas, shu yerda ---- */
+  --tt-ink-on-zar: #241c06;
+  --tt-ink-on-qon: #ffeae7;
+  --tt-grad-zar: linear-gradient(180deg, var(--tt-zar-bright) 0%, var(--tt-zar) 52%, #8d6d20 100%);
+  --tt-grad-steel: linear-gradient(165deg, var(--tt-steel-2), #141a26);
+  --tt-grad-qon: linear-gradient(165deg, var(--tt-qon), #5c1a12);
+  --tt-glow-zar: 0 10px 30px -10px rgba(200, 162, 71, 0.7), inset 0 1px 0 rgba(255, 250, 235, 0.55);
+  --tt-glow-zar-hover: 0 16px 40px -12px rgba(243, 217, 139, 0.85), inset 0 1px 0 rgba(255, 250, 235, 0.7);
+  --tt-glow-steel: 0 10px 26px -12px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(243, 217, 139, 0.12);
+  --tt-glow-qon: 0 10px 26px -12px rgba(155, 46, 34, 0.8);
+
   /* eski kod bilan moslik */
   --background: var(--tt-obsidian);
   --foreground: var(--tt-parchment);

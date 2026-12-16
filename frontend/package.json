@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "size": "node scripts/js-budget.mjs"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
