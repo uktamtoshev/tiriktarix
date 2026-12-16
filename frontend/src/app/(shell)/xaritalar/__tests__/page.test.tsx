@@ -237,6 +237,67 @@ describe("Xaritalar — davrlar shkalasi (B87)", () => {
     expect(calls("/api/maps?eraCode=arab")).toBe(0);
   });
 
+  describe("W5.3 karvon", () => {
+    const withRoute = (path: string) => {
+      const maps = path.match(/^\/api\/maps\?eraCode=(.+)$/);
+      if (!maps) return defaultApi(path);
+      return Promise.resolve([
+        ...layersOf(maps[1]),
+        {
+          id: 77,
+          kind: "ROUTE",
+          nameUz: "Ipak yo'li",
+          geometry: "M100 300 L600 320",
+          descriptionUz: null,
+          source: "Manba",
+          verified: false,
+          nameRu: null,
+          descriptionRu: null,
+        },
+      ]);
+    };
+    const mockReduced = (reduced: boolean) => {
+      window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+        matches: reduced && q.includes("reduce"),
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    };
+
+    it("to'liq rejimda yo'l bo'ylab karvon yuradi, bosishni olmaydi", async () => {
+      setLiteSetting("off");
+      mockReduced(false);
+      api.mockImplementation(withRoute);
+      const { container } = render(<XaritalarPage />);
+      await screen.findByRole("button", { name: "qadimgi hududi" });
+      const caravan = await waitFor(() => {
+        const c = container.querySelector("[data-caravan='77']");
+        expect(c).not.toBeNull();
+        return c!;
+      });
+      expect(caravan.closest("g[pointer-events='none']")).not.toBeNull();
+      expect(caravan.querySelector("mpath")?.getAttribute("href")).toBe("#tt-route-path-77");
+      expect(container.querySelector("#tt-route-path-77")).not.toBeNull();
+    });
+
+    it("engil rejimda va «harakatni kamaytirish»da karvon yo'q", async () => {
+      api.mockImplementation(withRoute);
+      setLiteSetting("on");
+      mockReduced(false);
+      const a = render(<XaritalarPage />);
+      await screen.findByRole("button", { name: "qadimgi hududi" });
+      expect(a.container.querySelector("[data-caravan]")).toBeNull();
+      a.unmount();
+
+      setLiteSetting("off");
+      mockReduced(true);
+      const b = render(<XaritalarPage />);
+      await screen.findByRole("button", { name: "qadimgi hududi" });
+      expect(b.container.querySelector("[data-caravan]")).toBeNull();
+    });
+  });
+
   it("qatlamlar xatosida OfflineNotice, «Qayta urinish» qayta so'raydi", async () => {
     let fail = true;
     api.mockImplementation((path: string) =>

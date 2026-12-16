@@ -282,7 +282,7 @@ export default function EventsPage() {
           return (
             <li
               key={e.id}
-              className="tt-reveal relative"
+              className="tt-reveal tt-plate relative"
               style={{ animationDelay: `${Math.min(i * 45, 500)}ms` }}
             >
               {/* O'qdagi tugun — sakkiz burchakli yulduz */}

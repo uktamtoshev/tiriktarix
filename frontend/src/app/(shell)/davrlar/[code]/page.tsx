@@ -15,13 +15,16 @@ import { use, useEffect } from "react";
 import { rememberLastEra } from "@/lib/api";
 import { NO_ERAS, useEras, useHeroes } from "@/lib/catalog";
 import EraPath from "@/components/EraPath";
-import { eraEmoji, formatRange } from "@/lib/eras";
+import { eraEmoji, formatRange, formatYear } from "@/lib/eras";
+import YearDrum from "@/components/YearDrum";
+import HeroMedallion from "@/components/ui/HeroMedallion";
+import { heroName } from "@/lib/heroes.ru";
 import { useBackdropEra } from "@/lib/backdrop";
 import Panel from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import SectionTitle from "@/components/ui/SectionTitle";
-import { useLang, useT } from "@/lib/lang";
+import { useLang, useT, useUz } from "@/lib/lang";
 import { useCountry } from "@/lib/country";
 import { eraDescription, eraName } from "@/lib/content.ru";
 import { safeHref } from "@/lib/safeHref";
@@ -29,6 +32,7 @@ import { safeHref } from "@/lib/safeHref";
 const TXT = {
   ru: {
     loading: "Загрузка…",
+    heroesLabel: "Предки этой эпохи",
     notFound: "Эпоха не найдена.",
     backToEvents: "События эпохи",
     overline: "Об эпохе",
@@ -41,6 +45,7 @@ const TXT = {
   },
   en: {
     loading: "Loading…",
+    heroesLabel: "Ancestors of this era",
     notFound: "The era was not found.",
     backToEvents: "Events of the era",
     overline: "About the era",
@@ -53,6 +58,7 @@ const TXT = {
   },
   uz: {
     loading: "Yuklanmoqda…",
+    heroesLabel: "Shu davr ajdodlari",
     notFound: "Davr topilmadi.",
     backToEvents: "Davr voqealari",
     overline: "Davr haqida",
@@ -65,6 +71,7 @@ const TXT = {
   },
   uk: {
     loading: "Завантаження…",
+    heroesLabel: "Предки цієї епохи",
     notFound: "Епоху не знайдено.",
     backToEvents: "Події епохи",
     overline: "Про епоху",
@@ -99,12 +106,15 @@ function parseSections(text: string) {
 export default function EraPage({ params }: { params: Promise<{ code: string }> }) {
   const t = useT(TXT);
   const { lang } = useLang();
+  // Bazadan kelgan o'zbekcha matn — tanlangan yozuvda (kirill/yangi lotin)
+  const uz = useUz();
+  const db = (text: string) => (lang === "uz" ? uz(text) : text);
   const { country } = useCountry();
   const { code } = use(params);
   // Davrlar umumiy keshdan (lib/catalog.tsx). Xato bo'lsa — bo'sh ro'yxat («topilmadi» matni)
   const { data: erasData, error: erasError } = useEras(country);
   const eras = erasData ?? (erasError ? NO_ERAS : null);
-  const { data: heroesData } = useHeroes(country);
+  const { data: heroesData, error: heroesError } = useHeroes(country);
   // Fon: shu davrning manzarasi (lib/backdrop.tsx)
   useBackdropEra(code);
 
@@ -114,10 +124,13 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
   }, [code]);
 
   if (!eras) {
+    // Ekran balandligida: davr kelganda futer pastga «sakramasin» (CLS)
     return (
-      <p className="py-20 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
-        {t.loading}
-      </p>
+      <div role="status" className="min-h-[100dvh]">
+        <p className="py-20 text-center font-display text-sm uppercase tracking-[0.3em] text-dust">
+          {t.loading}
+        </p>
+      </div>
     );
   }
 
@@ -133,6 +146,7 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
     sources = [];
   }
   const sections = era.biographyUz ? parseSections(era.biographyUz) : [];
+  const eraHeroes = (heroesData ?? []).filter((h) => h.eraId === era.id);
 
   return (
     <div className="space-y-8">
@@ -148,16 +162,48 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
           {eraEmoji(era.code)}
         </p>
         <h1 className="mt-4 font-display text-2xl font-bold uppercase leading-tight tracking-[0.06em] text-marble sm:text-3xl">
-          {eraName(era, lang)}
+          {db(eraName(era, lang))}
         </h1>
         {era.yearFrom !== null && (
           <Badge tone="dust" className="mt-4">
-            {formatRange(era.yearFrom, era.yearTo, lang)}
+            {/* W5.2: yillar barabandek aylanib to'xtaydi. Tugash yili yo'q — davr davom etmoqda */}
+            <YearDrum
+              text={
+                era.yearTo === null
+                  ? `${formatYear(era.yearFrom, lang)} — ${formatYear(null, lang)}`
+                  : formatRange(era.yearFrom, era.yearTo, lang)
+              }
+            />
           </Badge>
         )}
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-dust">
-          {eraDescription(era, lang)}
+          {db(eraDescription(era, lang))}
         </p>
+        {/* W5.2: davr ajdodlari saf tortib chiqadi. Joy oldindan band — ro'yxat kechiksa ham sakrash yo'q */}
+        {((heroesData === undefined && !heroesError) || eraHeroes.length > 0) && (
+          /* Bitta qator, balandligi qat'iy (h-16): medalyonlar bir-biriga kirib turadi,
+             telefonda 5 tadan ortig'i yashirin — o'ralib ikkinchi qatorga tushmaydi */
+          <ul
+            aria-label={t.heroesLabel}
+            className="mt-6 flex h-16 flex-nowrap items-center justify-center max-sm:[&>li:nth-child(n+6)]:hidden"
+          >
+            {eraHeroes.slice(0, 8).map((h, i) => (
+              <li
+                key={h.slug}
+                className="tt-march relative -ms-4 first:ms-0 hover:z-10"
+                style={{ animationDelay: `${Math.min(i * 80, 560)}ms` }}
+              >
+                <Link
+                  href={`/qahramonlar/${encodeURIComponent(h.slug)}`}
+                  className="inline-grid rounded-full outline-offset-4 transition-transform hover:-translate-y-0.5"
+                  title={heroName(h, lang)}
+                >
+                  <HeroMedallion emoji={h.portraitEmoji} portraitUrl={h.portraitUrl} alt={heroName(h, lang)} size="sm" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
 
       <Panel corners className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
@@ -177,9 +223,9 @@ export default function EraPage({ params }: { params: Promise<{ code: string }> 
         </ButtonLink>
       </Panel>
 
-      <EraPath eraCode={era.code} heroes={(heroesData ?? []).filter((h) => h.eraId === era.id)} />
+      <EraPath eraCode={era.code} heroes={eraHeroes} />
 
-      <SectionTitle overline={t.overline} title={eraName(era, lang)} />
+      <SectionTitle overline={t.overline} title={db(eraName(era, lang))} />
 
       {sections.length > 0 ? (
         <div className="space-y-4">

@@ -13,6 +13,7 @@ import { Star } from "@/components/ui/Ornament";
 import { useBackdropEra } from "@/lib/backdrop";
 import { useLang, useT } from "@/lib/lang";
 import { useLite } from "@/lib/lite";
+import { useMotionTier } from "@/lib/motionTier";
 import { usePinchZoom } from "@/lib/usePinchZoom";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
@@ -127,6 +128,12 @@ function serverEra(): string | null {
 
 const NO_FEATURES: MapFeature[] = [];
 
+/** Bir vaqtda ko'pi bilan shuncha karvon (W5.3). */
+const MAX_CARAVANS = 3;
+/** Karvon yo'lni bir marta bosib o'tish vaqti. */
+const CARAVAN_SECONDS = 11;
+const routePathId = (id: number) => `tt-route-path-${id}`;
+
 /** Ekranda turgan qatlamlar: yangi davr qatlamlari kelguncha eskisi qoladi (xarita bo'shab qolmasin). */
 type Shown = { code: string; features: MapFeature[] };
 
@@ -135,6 +142,8 @@ export default function XaritalarPage() {
   const { lang } = useLang();
   const { country } = useCountry();
   const lite = useLite();
+  // SMIL (karvon) CSS dagi engil/kam harakat qoidalariga bo'ysunmaydi — JSX da tekshiriladi
+  const tier = useMotionTier();
   const zoom = usePinchZoom({ w: 1000, h: 700 });
   // Davrlar umumiy keshdan (lib/catalog.tsx)
   const { data: erasData, error: erasError, refresh: refreshEras } = useEras(country);
@@ -249,6 +258,13 @@ export default function XaritalarPage() {
   const selectedFeature = selected ? mapFeature(selected, lang) : null;
   /** «Avto»da kirish animatsiyalari tezlashadi — 3 soniyalik qadamga ulgursin. */
   const pace = auto ? 0.5 : 1;
+  /** W5.3 Karvon: tanlangan yo'lda yoki birinchi uchtasida; «Avto» paytida yo'q. */
+  const caravanRoutes =
+    tier !== "full" || auto
+      ? []
+      : routes.some((f) => f.id === selectedId)
+        ? routes.filter((f) => f.id === selectedId)
+        : routes.slice(0, MAX_CARAVANS);
 
   return (
     <div className="space-y-10">
@@ -346,6 +362,7 @@ export default function XaritalarPage() {
                     {/* Qalin shaffof chiziq — bosish maydonini kengaytiradi */}
                     <path d={f.geometry} stroke="transparent" strokeWidth="22" />
                     <path
+                      id={routePathId(f.id)}
                       d={f.geometry}
                       pathLength={1}
                       stroke="#f3d98b"
@@ -363,6 +380,34 @@ export default function XaritalarPage() {
                     >
                       <title>{mapFeature(f, lang).name}</title>
                     </path>
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* W5.3 Karvon: yo'l chizib bo'lingach chiqadi va yo'l bo'ylab yuradi.
+                Uch munchoq — yo'nalishga qarab buriladi, g'arbga ham teskari ko'rinmaydi.
+                Bosishni olmaydi: tanlash yo'lning keng shaffof chizig'ida. */}
+            <g key={`caravan-${shown?.code}`} pointerEvents="none" aria-hidden>
+              {caravanRoutes.map((f) => {
+                const i = routes.indexOf(f);
+                return (
+                  <g
+                    key={f.id}
+                    data-caravan={f.id}
+                    className="tt-caravan"
+                    style={{ animationDelay: `${400 + i * 300 + 2400}ms` }}
+                  >
+                    <g>
+                      {/* Xarita 1000 birlik — telefonda ~0,35 px/birlik: munchoqlar ko'rinadigan bo'lsin */}
+                      <circle r="17" fill="#f3d98b" opacity="0.28" />
+                      <circle r="8" fill="#fff4c9" stroke="#7a5f1c" strokeWidth="2" />
+                      <circle cx="-17" r="6" fill="#e7c065" stroke="#7a5f1c" strokeWidth="1.6" />
+                      <circle cx="-31" r="4.8" fill="#c8a247" stroke="#7a5f1c" strokeWidth="1.6" />
+                      <animateMotion dur={`${CARAVAN_SECONDS + i * 2}s`} repeatCount="indefinite" rotate="auto">
+                        <mpath href={`#${routePathId(f.id)}`} />
+                      </animateMotion>
+                    </g>
                   </g>
                 );
               })}
@@ -386,6 +431,18 @@ export default function XaritalarPage() {
                     }}
                   >
                     <circle cx={cx} cy={cy} r="16" fill="transparent" />
+                    {/* W5.4: davr almashganda shaharlar navbat bilan «yonadi» */}
+                    {!lite && (
+                      <circle
+                        key={`ignite-${shown?.code}`}
+                        cx={cx}
+                        cy={cy}
+                        r="13"
+                        fill="#f3d98b"
+                        className="tt-city-ignite"
+                        style={{ animationDelay: `${(300 + i * 90) * pace}ms` }}
+                      />
+                    )}
                     {active && (
                       <circle cx={cx} cy={cy} r="12" fill="none" stroke="#f3d98b" strokeOpacity="0.6" strokeWidth="1.5" />
                     )}
