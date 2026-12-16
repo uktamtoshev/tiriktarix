@@ -60,6 +60,21 @@ export default function KimBuTeaser({ asSection = false }: { asSection?: boolean
 
   if (failed) return null;
   const status = day?.status ?? (cached && cached.status !== "PLAYING" ? cached.status : null);
+  // O'yinlar zalida (asSection=false) server javobini kutayotganda joy oldindan band:
+  // aks holda tizer keyin paydo bo'lib, o'yinlar to'rini ~200 px pastga surardi (CLS, W6.7).
+  if (!status && !day && !asSection) {
+    return (
+      <Panel tone="steel" corners className="p-6">
+        <div aria-hidden className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-display text-base font-bold uppercase tracking-[0.08em] text-marble">{t.teaserTitle}</p>
+            <div className="mt-3 h-3.5 w-56 max-w-full rounded-sm bg-steel-2/60" />
+          </div>
+          <div className="h-[44px] w-40 shrink-0 rounded-md bg-steel-2/40" />
+        </div>
+      </Panel>
+    );
+  }
   if (!status) return null;
   const attempts = day ? day.attemptsUsed : (cached?.attemptsUsed ?? 0);
   const done = day ? isFinished(day) : status !== "PLAYING";

@@ -15,6 +15,7 @@ import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
+import EmptyState from "@/components/ui/EmptyState";
 import Badge from "@/components/ui/Badge";
 import FilmPoster from "@/components/ui/FilmPoster";
 import Button, { ButtonLink } from "@/components/ui/Button";
@@ -417,6 +418,9 @@ export default function FilmlarPage() {
         />
       )}
       {status === "loading" && <SkeletonCards count={4} />}
+
+      {/* Afisha butunlay bo'sh — bo'sh zal (W6.3) */}
+      {status === "ready" && films.length === 0 && <EmptyState />}
 
       {/* Ochiq holat: hozircha nashr etilgan seriya yo'q */}
       {films.length > 0 && published === 0 && (

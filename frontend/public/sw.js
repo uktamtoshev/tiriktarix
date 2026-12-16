@@ -16,8 +16,11 @@
   o'zgarganda. Eski «tt-*» keshlar activate paytida o'chadi.
 */
 
-const VERSION = "tt-shell-v1";
-const ASSETS = "tt-assets-v1";
+// W6.6 (vau-dizayn): v2 — /offline sahifasi yangi CSS (sahna, harakatlar, 11 px yorliqlar)
+// bilan qayta keshlansin, eski hashli assetlar bir yo'la ketsin. PAGES ataylab v1:
+// bolaning oflayn saqlangan sahifalari o'chmasin.
+const VERSION = "tt-shell-v2";
+const ASSETS = "tt-assets-v2";
 /** Oxirgi ochilgan sahifalar (M12.4): internet uzilsa bola o'sha sahifani ko'radi. */
 const PAGES = "tt-pages-v1";
 const MAX_PAGES = 10;

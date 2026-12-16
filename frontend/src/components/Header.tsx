@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isViewTransitionRunning, useTransitionLinkClick } from "@/lib/viewTransition";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -199,6 +200,8 @@ const SUN_BURST_MS = 1700;
 
 /** Sarlavhadagi tugmalar — bir xil o'lcham, ikki xil ohang. */
 const HEADER_BTN =
+  // W6.4 dan istisno: 1280 px da sakkiz bo'lim + tugmalar bir qatorga sig'ishi uchun 10 px qoldi
+  // (bular faqat keng ekranda; Lighthouse o'qilishi telefon ko'rinishini o'lchaydi).
   "shrink-0 whitespace-nowrap rounded-sm px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition";
 const HEADER_BTN_QUIET =
   "border border-steel-2 bg-steel/70 text-dust hover:border-zar/50 hover:text-marble";
@@ -209,6 +212,7 @@ export default function Header() {
   const t = useT(TXT);
   const { lang } = useLang();
   const pathname = usePathname();
+  const onNav = useTransitionLinkClick();
   const router = useRouter();
   // Profil va avatar umumiy keshdan (lib/catalog.tsx): sahifa almashganda qayta so'ralmaydi
   const profileData = useProfile().data ?? null;
@@ -311,6 +315,8 @@ export default function Header() {
     prevSection.current = section;
     if (!isMenuTransition(from, section)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // View transition ketayotgan bo'lsa — mazmun o'zi silliq almashadi, ikkinchi effekt kerak emas (W6.1)
+    if (isViewTransitionRunning()) return;
     // «Quyosh pardasi» faqat to'liq harakat darajasida (sust va o'rtacha qurilmada yo'q)
     if (motionLevelRef.current !== "full") return;
     // setState taymer ichida — effekt tanasida sinxron chaqirilmasin
@@ -460,6 +466,8 @@ export default function Header() {
 
       <header
       ref={headerRef}
+      // W6.1: sahifalar orasida sarlavha joyida turadi — faqat mazmun almashadi
+      style={{ viewTransitionName: "tt-header" }}
       className={`pt-safe sticky top-0 z-40 transition-all duration-500 ease-tt ${
         tucked && !menuOpen ? "max-md:-translate-y-full" : ""
       } ${
@@ -511,6 +519,7 @@ export default function Header() {
               <Link
                 key={href}
                 href={href}
+                onClick={onNav}
                 /*
                   Oraliq va harflar orasi 2xl gacha ataylab tor: ruscha
                   yozuvlar o'zbekchasidan uzunroq va til tanlagich ham joy

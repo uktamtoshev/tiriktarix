@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTransitionLinkClick } from "@/lib/viewTransition";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { getClientId, getRole, getToken, isTeacherApplicant, logout, Role } from "@/lib/api";
@@ -160,6 +161,7 @@ const PILL = "flex h-8 w-14 items-center justify-center rounded-full transition-
 export default function BottomNav() {
   const t = useT(TXT);
   const pathname = usePathname();
+  const onNav = useTransitionLinkClick();
   const online = useOnline();
   const keyboard = useKeyboardInset();
   // Fokusdagi maydon klaviatura ortida qolmasin (M5.5) — panel har sahifada turadi
@@ -237,6 +239,8 @@ export default function BottomNav() {
       <nav
         aria-label={t.navAria}
         data-testid="bottom-nav"
+        // W6.1: pastki panel sahifalar orasida joyida turadi
+        style={{ viewTransitionName: "tt-bnav" }}
         className={`tt-steel-surface fixed inset-x-0 bottom-0 z-40 border-t border-zar/25 pb-safe shadow-[0_-12px_32px_-16px_rgba(0,0,0,0.9)] transition-transform duration-200 md:hidden ${
           keyboard > 0 ? "translate-y-full" : ""
         }`}
@@ -249,6 +253,7 @@ export default function BottomNav() {
               <li key={tab.key} className="min-w-0">
                 <Link
                   href={tab.href}
+                  onClick={onNav}
                   aria-current={active ? "page" : undefined}
                   aria-label={badge ? t.todoAria(badge) : undefined}
                   className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold leading-none ${

@@ -6,7 +6,7 @@ type Size = "sm" | "md" | "lg" | "xl";
 
 const BASE =
   "relative inline-flex items-center justify-center gap-2 font-display font-semibold uppercase tracking-[0.12em] " +
-  "transition-all duration-200 ease-tt disabled:cursor-not-allowed disabled:opacity-45 " +
+  "transition-all duration-(--tt-fast) ease-tt disabled:cursor-not-allowed disabled:opacity-45 " +
   "hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]";
 
 const VARIANTS: Record<Variant, string> = {
@@ -45,7 +45,8 @@ type CommonProps = {
 };
 
 function classes({ variant = "zar", size = "md", sweep, className = "" }: CommonProps) {
-  return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${sweep ? "tt-sweep-loop" : "tt-sweep"} ${className}`;
+  // tt-press — bosilganda oltin «yolqin» (W6.2, ::before; ::after — tt-sweep niki)
+  return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${sweep ? "tt-sweep-loop" : "tt-sweep"} tt-press ${className}`;
 }
 
 export default function Button({

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GirihMandala } from "@/components/ui/Ornament";
 import { useMotionLevel } from "@/lib/lite";
-import { isViewTransitionRunning } from "@/lib/viewTransition";
+import { wasViewTransitionNavigation, isViewTransitionRunning } from "@/lib/viewTransition";
 
 /** Pardaning umumiy davomiyligi (CSS bilan bir xil — globals.css). */
 const SPIN_MS = 620;
@@ -40,7 +40,10 @@ export default function PageTransition() {
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // View transition (darvozadan modulga, lib/viewTransition.ts) o'zi animatsiya qiladi — parda kerak emas
-    setShown({ path: pathname, spinning: level !== "none" && !reduced && !isViewTransitionRunning() });
+    setShown({
+      path: pathname,
+      spinning: level !== "none" && !reduced && !isViewTransitionRunning() && !wasViewTransitionNavigation(pathname),
+    });
   }
 
   useEffect(() => {

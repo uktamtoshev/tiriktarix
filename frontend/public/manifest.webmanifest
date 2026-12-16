@@ -15,6 +15,10 @@
     { "src": "/logo/tirik-tarix-emblem-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/logo/tirik-tarix-icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "/screenshots/home-narrow.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow", "label": "Tirik tarix — bosh sahifa" },
+    { "src": "/screenshots/home-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Tirik tarix — bosh sahifa" }
+  ],
   "shortcuts": [
     { "name": "Sinovlar", "url": "/testlar?source=pwa-shortcut" },
     { "name": "O'yinlar", "url": "/oyinlar?source=pwa-shortcut" },

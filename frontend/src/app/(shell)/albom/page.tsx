@@ -17,7 +17,7 @@ import {
 import { useBackdropEra } from "@/lib/backdrop";
 import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import { eraName } from "@/lib/content.ru";
-import { COUNTRY_EMPTY, useCountry } from "@/lib/country";
+import { useCountry, useCountryEmpty } from "@/lib/country";
 import { eraEmoji } from "@/lib/eras";
 import { useLang, useT } from "@/lib/lang";
 import AlbumCard from "@/components/album/AlbumCard";
@@ -26,6 +26,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import FilterChip from "@/components/ui/FilterChip";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import Panel from "@/components/ui/Panel";
+import EmptyState from "@/components/ui/EmptyState";
 import SectionTitle from "@/components/ui/SectionTitle";
 import SignInNotice, { needsSignIn } from "@/components/ui/SignInNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
@@ -138,6 +139,7 @@ export default function AlbumPage() {
   const t = useT(TXT);
   const rarity = useT(RARITY_TXT);
   const { lang } = useLang();
+  const countryEmpty = useCountryEmpty();
   const { country } = useCountry();
   const erasRes = useEras(country);
   const heroesRes = useHeroes(country);
@@ -218,14 +220,7 @@ export default function AlbumPage() {
       {!failed && !ready && <SkeletonCards />}
 
       {ready && heroes.length === 0 && (
-        <Panel tone="hollow" className="p-8 text-center">
-          <p className="font-display text-sm uppercase tracking-[0.2em] text-marble">
-            {COUNTRY_EMPTY[lang].title}
-          </p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-dust">
-            {COUNTRY_EMPTY[lang].hint}
-          </p>
-        </Panel>
+        <EmptyState title={countryEmpty.title} hint={countryEmpty.hint} />
       )}
 
       {ready && heroes.length > 0 && album && (

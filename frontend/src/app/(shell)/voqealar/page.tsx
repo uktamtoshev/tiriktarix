@@ -7,6 +7,7 @@ import { eraEmoji, formatRange } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
 import Panel from "@/components/ui/Panel";
+import EmptyState from "@/components/ui/EmptyState";
 import Badge from "@/components/ui/Badge";
 import FilterChip from "@/components/ui/FilterChip";
 import { CornerFrame } from "@/components/ui/Ornament";
@@ -343,9 +344,11 @@ export default function EventsPage() {
       )}
 
       {visible.length === 0 && status === "ready" && (
-        <Panel tone="hollow" className="p-8 text-center">
-          <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
-        </Panel>
+        searching ? (
+          <EmptyState kind="search" title={t.emptyQuery(deferred.trim())} />
+        ) : (
+          <EmptyState hint={t.empty} />
+        )
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { MouseEvent, useCallback, useEffect, useRef } from "react";
 import { isLiteMode } from "./lite";
 import { prefersReducedMotion } from "./motionTier";
 
@@ -32,10 +32,26 @@ export function canUseViewTransition(): boolean {
   return true;
 }
 
-/** View transition hozir ketyaptimi — PageTransition o'z pardasini shu payt chiqarmaydi (ikki animatsiya bo'lmasin). */
-let running = false;
+/**
+ * View transition hozir ketyaptimi — PageTransition o'z pardasini shu payt chiqarmaydi
+ * (ikki animatsiya bo'lmasin). Hisoblagich: ikki marta tez bosilganda birinchi o'tishning
+ * yakuni ikkinchisi hali ketayotganda «tugadi» demasin (W6.1).
+ */
+let running = 0;
 export function isViewTransitionRunning(): boolean {
-  return running;
+  return running > 0;
+}
+
+/**
+ * Sekin sahifa: o'tish FALLBACK bo'yicha tugaydi, yangi sahifa esa keyinroq keladi.
+ * O'sha paytda PageTransition pardasi chiqmasin — bu o'tish allaqachon animatsiya qilingan
+ * (W6.1, ikki animatsiya bo'lmasin). Manzil va vaqt eslab qolinadi. Faqat o'qiladi
+ * (render ichida chaqiriladi — StrictMode ikki marta chizganda ham natija bir xil).
+ */
+const NAV_MEMORY_MS = 10_000;
+let lastNav: { path: string; at: number } | null = null;
+export function wasViewTransitionNavigation(pathname: string): boolean {
+  return lastNav !== null && lastNav.path === pathname && Date.now() - lastNav.at < NAV_MEMORY_MS;
 }
 
 /**
@@ -48,15 +64,15 @@ export function navigateWithTransition(update: () => void | Promise<void>): void
     void update();
     return;
   }
+  running++;
   try {
-    running = true;
     const t = (document as ViewTransitionDoc).startViewTransition!(update);
     // Bekor qilingan o'tish (yangi o'tish boshlandi) — xato emas
     t.finished.catch(() => {}).finally(() => {
-      running = false;
+      running = Math.max(0, running - 1);
     });
   } catch {
-    running = false;
+    running = Math.max(0, running - 1);
     void update();
   }
 }
@@ -67,7 +83,7 @@ export function navigateWithTransition(update: () => void | Promise<void>): void
  *   const go = useViewTransitionRouter();
  *   <button onClick={() => go("/qahramonlar/amir-temur")}>
  */
-export function useViewTransitionRouter(): (href: string) => void {
+export function useViewTransitionRouter(fallbackMs: number = FALLBACK_MS): (href: string) => void {
   const router = useRouter();
   const pathname = usePathname();
   const pending = useRef<(() => void) | null>(null);
@@ -89,10 +105,11 @@ export function useViewTransitionRouter(): (href: string) => void {
 
   return useCallback(
     (href: string) => {
+      if (canUseViewTransition()) lastNav = { path: new URL(href, window.location.origin).pathname, at: Date.now() };
       navigateWithTransition(
         () =>
           new Promise<void>((resolve) => {
-            const timer = setTimeout(done, FALLBACK_MS);
+            const timer = setTimeout(done, fallbackMs);
             function done() {
               clearTimeout(timer);
               if (pending.current === done) pending.current = null;
@@ -104,6 +121,42 @@ export function useViewTransitionRouter(): (href: string) => void {
           }),
       );
     },
-    [router],
+    [router, fallbackMs],
+  );
+}
+
+/** Navigatsiya tugmalari uchun qisqaroq kutish: sekin sahifada ekran uzoq «muzlab» turmasin. */
+const NAV_FALLBACK_MS = 700;
+
+/**
+ * Sarlavha va pastki panel havolalari uchun (W6.1): oddiy `<Link>` qoladi
+ * (oldindan yuklash, o'rta tugma, ekran o'quvchi), faqat oddiy chap bosishda
+ * o'tish view transition ichida bo'ladi — sarlavha va panel joyida turadi,
+ * faqat mazmun almashadi.
+ *
+ *   const onNav = useTransitionLinkClick();
+ *   <Link href="/testlar" onClick={onNav}>
+ *
+ * O'tmaydi: modifikatorli bosish, yangi oyna, tashqi havola, xuddi shu sahifa
+ * (pathname o'zgarmaydi — o'tish kutib qolardi), engil rejim va h.k.
+ */
+export function useTransitionLinkClick(): (e: MouseEvent<HTMLAnchorElement>) => void {
+  const go = useViewTransitionRouter(NAV_FALLBACK_MS);
+  const pathname = usePathname();
+  return useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.currentTarget;
+      if (a.target && a.target !== "_self") return;
+      const raw = a.getAttribute("href");
+      if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return;
+      if (!canUseViewTransition()) return;
+      const url = new URL(raw, window.location.origin);
+      if (url.pathname === pathname) return;
+      e.preventDefault();
+      go(url.pathname + url.search + url.hash);
+    },
+    [go, pathname],
   );
 }

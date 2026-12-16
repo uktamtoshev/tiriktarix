@@ -15,7 +15,7 @@ import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import { eraEmoji } from "@/lib/eras";
 import { useBackdropEra } from "@/lib/backdrop";
 import SectionTitle from "@/components/ui/SectionTitle";
-import Panel from "@/components/ui/Panel";
+import EmptyState from "@/components/ui/EmptyState";
 import FilterChip from "@/components/ui/FilterChip";
 import Button from "@/components/ui/Button";
 import Flashcards from "@/components/Flashcards";
@@ -571,9 +571,11 @@ export default function LibraryPage() {
       {toast && <Toast message={toast} onDone={closeToast} />}
 
       {visible.length === 0 && status === "ready" && !flashcards && (
-        <Panel tone="hollow" className="p-8 text-center">
-          <p className="text-sm text-dust">{searching ? t.emptyQuery(deferred.trim()) : t.empty}</p>
-        </Panel>
+        searching ? (
+          <EmptyState kind="search" title={t.emptyQuery(deferred.trim())} />
+        ) : (
+          <EmptyState hint={t.empty} />
+        )
       )}
       </div>
     </>

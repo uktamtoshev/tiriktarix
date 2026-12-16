@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore, ReactNode } from "react";
+import { useLang, useUz } from "./lang";
 
 /**
  * Qaysi TARIX ochilgan. Hozir bittasi — O'zbekiston.
@@ -135,3 +136,11 @@ export const COUNTRY_EMPTY: Record<"ru" | "uz" | "uk" | "en", { title: string; h
     hint: "A history methodologist is collecting and checking the material. For now you can go back to the history of Uzbekistan — the flag switches in your profile.",
   },
 };
+
+/** COUNTRY_EMPTY — tanlangan til va o'zbek yozuvida (kirill tanlansa lotin qolib ketmasin). */
+export function useCountryEmpty(): { title: string; hint: string } {
+  const { lang } = useLang();
+  const uz = useUz();
+  const e = COUNTRY_EMPTY[lang] ?? COUNTRY_EMPTY.uz;
+  return lang === "uz" ? { title: uz(e.title), hint: uz(e.hint) } : e;
+}

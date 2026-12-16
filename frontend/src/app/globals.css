@@ -1036,7 +1036,8 @@ html[data-lite] .tt-seal-stamp,
 html[data-lite] .tt-qala-hit,
 html[data-lite] .typing-dot,
 html[data-lite] .tt-install-banner,
-html[data-lite] .animate-pulse {
+html[data-lite] .animate-pulse,
+html[data-lite] .tt-shimmer {
   animation: none !important;
 }
 
@@ -1807,3 +1808,70 @@ html[data-lite] .tt-city-ignite { animation: none !important; opacity: 0; }
     }
   }
 }
+
+/* ==========================================================================
+   «Vau» W6.1 — yagona zal: sahifalar orasida sarlavha va pastki panel joyida
+   turadi, faqat mazmun (root) almashadi. Faqat GURUH animatsiyasi o'chiriladi:
+   eski/yangi tasvirlarniki ham o'chsa, ikkalasi to'liq ko'rinib (plus-lighter)
+   sarlavha «kuyib» ketardi.
+   ========================================================================== */
+::view-transition-group(tt-header),
+::view-transition-group(tt-bnav) {
+  animation: none;
+}
+::view-transition-old(tt-header),
+::view-transition-new(tt-header),
+::view-transition-old(tt-bnav),
+::view-transition-new(tt-bnav) {
+  animation-duration: 160ms;
+}
+
+/* ==========================================================================
+   «Vau» W6.2 — UI to'plamining mikroharakatlari. Hammasi --tt-fast dan uzun emas.
+   ========================================================================== */
+
+/* Tugma bosilganda — markazdan oltin yolqin; qo'yib yuborilganda --tt-fast da so'nadi.
+   ::before — chunki ::after ni tt-sweep egallagan. */
+.tt-press::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 226, 150, 0.55), rgba(243, 217, 139, 0.12) 55%, transparent 75%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity var(--tt-fast) var(--tt-ease);
+}
+.tt-press:active:not(:disabled)::before {
+  opacity: 1;
+  transition: none;
+}
+
+/* Filtr yorlig'i — bosilganda qisiladi, qo'yib yuborilganda prujina bilan qaytadi. */
+.tt-chip {
+  transition:
+    color var(--tt-fast) var(--tt-ease),
+    background-color var(--tt-fast) var(--tt-ease),
+    border-color var(--tt-fast) var(--tt-ease),
+    transform var(--tt-fast) var(--tt-spring);
+}
+.tt-chip:active {
+  transform: scale(0.94);
+}
+
+/* Skelet — po'lat ustidan o'tadigan oltin yaltirash. */
+.tt-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, rgba(243, 217, 139, 0.09) 45%, rgba(243, 217, 139, 0.16) 50%, rgba(243, 217, 139, 0.09) 55%, transparent 80%);
+  transform: translateX(-100%);
+  animation: tt-shimmer-kf 1.6s var(--tt-ease) infinite;
+}
+@keyframes tt-shimmer-kf {
+  to { transform: translateX(100%); }
+}
+html[data-lite] .tt-press::before { display: none; }
+html[data-lite] .tt-chip { transition-property: color, background-color, border-color; }
+html[data-lite] .tt-chip:active { transform: none; }

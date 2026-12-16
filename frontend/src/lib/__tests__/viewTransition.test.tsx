@@ -14,7 +14,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => pathname,
 }));
 
-import { canUseViewTransition, navigateWithTransition, useViewTransitionRouter } from "../viewTransition";
+import {
+  canUseViewTransition,
+  isViewTransitionRunning,
+  wasViewTransitionNavigation,
+  navigateWithTransition,
+  useTransitionLinkClick,
+  useViewTransitionRouter,
+} from "../viewTransition";
+import type { MouseEvent } from "react";
 
 /** Test uchun: DOM tiplaridagi qat'iy ViewTransition o'rniga erkin maydon. */
 type Doc = { startViewTransition?: unknown };
@@ -137,5 +145,91 @@ describe("useViewTransitionRouter", () => {
       vi.advanceTimersByTime(1500);
     });
     expect(settled).toBe(true);
+  });
+});
+
+describe("useTransitionLinkClick (W6.1)", () => {
+  function click(href: string, init: Partial<{ button: number; metaKey: boolean; target: string }> = {}) {
+    const a = document.createElement("a");
+    a.setAttribute("href", href);
+    if (init.target) a.target = init.target;
+    const preventDefault = vi.fn();
+    const e = {
+      defaultPrevented: false,
+      button: init.button ?? 0,
+      metaKey: init.metaKey ?? false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      currentTarget: a,
+      preventDefault,
+    } as unknown as MouseEvent<HTMLAnchorElement>;
+    return { e, preventDefault };
+  }
+
+  it("oddiy chap bosish — o'tish view transition ichida, havola o'zi ketmaydi", () => {
+    const start = installViewTransition();
+    const { result } = renderHook(() => useTransitionLinkClick());
+    const { e, preventDefault } = click("/testlar");
+    act(() => result.current(e));
+    expect(preventDefault).toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith("/testlar");
+  });
+
+  it("xuddi shu sahifa, modifikator, yangi oyna, tashqi havola — oddiy havola", () => {
+    const start = installViewTransition();
+    pathname = "/testlar";
+    const { result } = renderHook(() => useTransitionLinkClick());
+    for (const [href, init] of [
+      ["/testlar", {}],
+      ["/profil", { metaKey: true }],
+      ["/profil", { button: 1 }],
+      ["/profil", { target: "_blank" }],
+      ["https://example.com/x", {}],
+      ["//evil.example/x", {}],
+    ] as const) {
+      const { e, preventDefault } = click(href, init);
+      act(() => result.current(e));
+      expect(preventDefault).not.toHaveBeenCalled();
+    }
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("engil rejimda — oddiy havola", () => {
+    installViewTransition();
+    setLiteSetting("on");
+    const { result } = renderHook(() => useTransitionLinkClick());
+    const { e, preventDefault } = click("/testlar");
+    act(() => result.current(e));
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("ikki o'tish ustma-ust — birinchisi tugasa ham «ketyapti» holati saqlanadi", async () => {
+    let finishFirst!: () => void;
+    let call = 0;
+    (document as unknown as Doc).startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      call++;
+      const finished = call === 1 ? new Promise<void>((r) => (finishFirst = r)) : new Promise<void>(() => {});
+      return { finished };
+    });
+    navigateWithTransition(() => {});
+    navigateWithTransition(() => {});
+    expect(isViewTransitionRunning()).toBe(true);
+    finishFirst();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(isViewTransitionRunning()).toBe(true);
+  });
+});
+
+describe("wasViewTransitionNavigation (W6.1)", () => {
+  it("view transition bilan boshlangan manzil eslab qolinadi — sekin sahifa kelganda parda chiqmaydi", () => {
+    installViewTransition();
+    const { result } = renderHook(() => useViewTransitionRouter());
+    act(() => result.current("/xaritalar?era=3"));
+    expect(wasViewTransitionNavigation("/xaritalar")).toBe(true);
+    expect(wasViewTransitionNavigation("/testlar")).toBe(false);
   });
 });

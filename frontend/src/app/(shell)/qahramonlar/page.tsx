@@ -9,6 +9,7 @@ import { NO_ERAS, NO_HEROES, useEras, useHeroes } from "@/lib/catalog";
 import SectionTitle from "@/components/ui/SectionTitle";
 import { ButtonLink } from "@/components/ui/Button";
 import Panel from "@/components/ui/Panel";
+import EmptyState from "@/components/ui/EmptyState";
 import Badge from "@/components/ui/Badge";
 import { HeroProgressDots } from "@/components/ui/ProgressMarks";
 import FilterChip from "@/components/ui/FilterChip";
@@ -18,7 +19,7 @@ import { CornerFrame } from "@/components/ui/Ornament";
 import { Lang, useLang, useT } from "@/lib/lang";
 import OfflineNotice from "@/components/ui/OfflineNotice";
 import { SkeletonCards } from "@/components/ui/Skeleton";
-import { COUNTRY_EMPTY, useCountry } from "@/lib/country";
+import { useCountry, useCountryEmpty } from "@/lib/country";
 import { heroCard, portraitCaption } from "@/lib/heroes.ru";
 import { eraName } from "@/lib/content.ru";
 import { canUseViewTransition, useViewTransitionRouter } from "@/lib/viewTransition";
@@ -187,6 +188,7 @@ function serverEra(): string | null {
 export default function HeroesPage() {
   const t = useT(TXT);
   const { lang } = useLang();
+  const countryEmpty = useCountryEmpty();
   const { country } = useCountry();
   // Ajdodlar va davrlar umumiy keshdan (lib/catalog.tsx)
   const { data: heroesData, error: heroesError, refresh: refreshHeroes } = useHeroes(country);
@@ -374,21 +376,12 @@ export default function HeroesPage() {
 
       {/* Tanlangan tarix hali bo'sh — bu xato emas, buni aytib qo'yamiz */}
       {status === "ready" && heroes.length === 0 && (
-        <Panel tone="hollow" className="p-8 text-center">
-          <p className="font-display text-sm uppercase tracking-[0.2em] text-marble">
-            {COUNTRY_EMPTY[lang].title}
-          </p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-dust">
-            {COUNTRY_EMPTY[lang].hint}
-          </p>
-        </Panel>
+        <EmptyState title={countryEmpty.title} hint={countryEmpty.hint} />
       )}
 
       {/* Filtr hech narsa qoldirmasa — jim qolmaymiz */}
       {status === "ready" && visible.length === 0 && heroes.length > 0 && (
-        <Panel tone="hollow" className="p-6 text-center">
-          <p className="text-sm text-dust">{t.empty}</p>
-        </Panel>
+        <EmptyState kind="search" title={t.empty} />
       )}
 
       {/* ============ Buyuk ajdodlar (S) — kattaroq kartalar ============ */}

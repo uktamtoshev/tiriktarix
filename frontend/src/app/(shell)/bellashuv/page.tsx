@@ -944,7 +944,7 @@ export default function DuelPage() {
               <span className="text-[11px] text-dust">{t.streakNote}</span>
             </div>
           )}
-          <p className="font-display text-[10px] font-semibold uppercase tracking-[0.3em] text-zar/90">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.3em] text-zar/90">
             {t.yourQuestion}
           </p>
           <h2 className="mt-3 text-lg leading-relaxed text-marble max-sm:mt-2 max-sm:leading-snug sm:text-xl">
