@@ -350,7 +350,8 @@ public class AuthService {
     /**
      * Parolni almashtirish. Joriy parol so'raladi — o'qituvchi kabineti ochiq
      * qolgan kompyuterda begona parolni o'zgartira olmasin.
-     * TODO: JWT stateless — eski tokenlar parol almashgach ham amal qiladi (pilot uchun maqbul).
+     * O'z parolini almashtirish boshqa qurilmalardagi tokenlarni bekor qilmaydi
+     * (V356 faqat tiklashda ishlatiladi) — joriy seans uzilmasin deb.
      */
     @Transactional
     public void changePassword(Long userId, String current, String next) {

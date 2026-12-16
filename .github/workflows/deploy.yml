@@ -9,6 +9,12 @@ permissions:
   contents: read
   packages: write
 
+# Ikki deploy bir vaqtda serverga tegmasin. Ishlayotganini to'xtatmaymiz
+# (konteynerlar yarim yo'lda qolardi): yangisi navbatda kutadi.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 env:
   FRONTEND_SERVICE_NAME: tirik-tarix-frontend
   BACKEND_SERVICE_NAME: tirik-tarix-backend

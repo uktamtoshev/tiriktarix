@@ -21,7 +21,9 @@ import uz.tiriktarix.config.AppProperties;
  *
  * <p>Admin tokenida clientId bo'lmaydi: administratorda o'quvchi profili yo'q.
  *
- * TODO: refresh-token va parolni tiklash hozircha skoupdan tashqarida.
+ * <p>O'qituvchi yoki admin parolni tiklaganda eski tokenlar
+ * {@code users.tokens_valid_after} (V356) orqali bekor qilinadi.
+ * Refresh-token yo'q.
  */
 @Service
 public class JwtService {

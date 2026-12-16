@@ -23,6 +23,17 @@ describe("useT — o'zbek yozuvi", () => {
     expect(result.current).toEqual({ a: "Бош саҳифа", list: ["Аждодлар", "Ўйинлар"], deep: { b: "Чиқиш" } });
   });
 
+  it("havola manzillari (href va «/yo'l» satrlari) o'girilmaydi", async () => {
+    const { useT } = await load("uz-cyrl");
+    const TXT = {
+      ru: { items: [{ href: "/a", link: "/a", title: "x" }] },
+      en: { items: [{ href: "/a", link: "/a", title: "x" }] },
+      uz: { items: [{ href: "/qahramonlar/amir-temur", link: "/qahramonlar/amir-temur", title: "Sinfim" }] },
+    };
+    const { result } = renderHook(() => useT(TXT));
+    expect(result.current.items[0]).toEqual({ href: "/qahramonlar/amir-temur", link: "/qahramonlar/amir-temur", title: "Синфим" });
+  });
+
   it("natija havolasi renderlar orasida o'zgarmaydi", async () => {
     const { useT } = await load("uz-yangi");
     const TXT = { ru: { a: "x" }, en: { a: "x" }, uz: { a: "Shahar" } };

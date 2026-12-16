@@ -42,7 +42,7 @@ const TXT = {
   ru: {
     tagline: "Живая история",
     home: "Главная",
-    homeAria: "Tirik tarix — главная",
+    homeAria: "Tirik tarix, Живая история — главная",
     nav: {
       "/qahramonlar": "Предки",
       "/voqealar": "События",
@@ -78,7 +78,7 @@ const TXT = {
   en: {
     tagline: "Living History",
     home: "Home",
-    homeAria: "Tirik tarix — home",
+    homeAria: "Tirik tarix, Living History — home",
     nav: {
       "/qahramonlar": "Ancestors",
       "/voqealar": "Events",
@@ -114,7 +114,7 @@ const TXT = {
   uz: {
     tagline: "Jonli tarix",
     home: "Bosh sahifa",
-    homeAria: "Tirik tarix — bosh sahifa",
+    homeAria: "Tirik tarix, Jonli tarix — bosh sahifa",
     nav: {
       "/qahramonlar": "Ajdodlar",
       "/voqealar": "Voqealar",
@@ -150,7 +150,7 @@ const TXT = {
   uk: {
     tagline: "Жива історія",
     home: "Головна",
-    homeAria: "Tirik tarix — головна",
+    homeAria: "Tirik tarix, Жива історія — головна",
     nav: {
       "/qahramonlar": "Предки",
       "/voqealar": "Події",

@@ -207,8 +207,13 @@ function guardArgs(text: string, args: string[]): string {
   return text.replace(re, (m) => protect(m));
 }
 
+/* Manzil maydonlari va «/yo'l» ko'rinishidagi satrlar o'girilmaydi:
+   kirill yozuvida /қаҳрамонлар/... 404 beradi. */
+const URL_KEYS = new Set(["href", "src", "url", "to", "path"]);
+const PATH_RE = /^\/[A-Za-z0-9\-_/?=&#.%[\]]*$/;
+
 function deepTranslit(value: unknown, script: UzScript, args: string[]): unknown {
-  if (typeof value === "string") return translit(guardArgs(value, args), script);
+  if (typeof value === "string") return PATH_RE.test(value) ? value : translit(guardArgs(value, args), script);
   if (typeof value === "function") {
     const fn = value as (...a: unknown[]) => unknown;
     return (...a: unknown[]) => deepTranslit(fn(...a), script, stringArgs(a));
@@ -226,7 +231,7 @@ function deepTranslit(value: unknown, script: UzScript, args: string[]): unknown
   }
   if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) out[k] = deepTranslit(v, script, args);
+    for (const [k, v] of Object.entries(value)) out[k] = URL_KEYS.has(k) ? v : deepTranslit(v, script, args);
     return out;
   }
   return value;
