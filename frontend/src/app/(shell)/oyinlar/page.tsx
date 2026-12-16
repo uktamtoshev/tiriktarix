@@ -57,7 +57,15 @@ function parseTaskId(raw: string | null): number | null {
 /** /oyinlar?kind=&era=&mode=&projector=1 — o'yin tanlash → davr tanlash → o'yin. */
 export default function GamesPage() {
   return (
-    <Suspense fallback={<SkeletonCards count={2} />}>
+    // Serverda faqat shu zaxira chiziladi: ekran balandligida bo'lmasa futer birinchi kadrda
+    // ko'rinib, o'yinlar to'ri kelganda pastga sakrardi (Lighthouse CLS 0,42, W6.7)
+    <Suspense
+      fallback={
+        <div className="min-h-[100dvh]">
+          <SkeletonCards count={2} />
+        </div>
+      }
+    >
       <GamesInner />
     </Suspense>
   );
