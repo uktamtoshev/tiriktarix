@@ -1,14 +1,31 @@
 "use client";
 
-import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { ComponentType, lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { api, getClientId, isTeacherApplicant, Profile, ProfileStats, Rank } from "@/lib/api";
 import { read } from "@/lib/cache";
 import { diffMedals, diffRank, loadBaseline, saveBaseline } from "@/lib/rewards";
 import type { RewardItem } from "@/components/RewardCeremony";
 
-/* Marosim ekrani alohida bo'lak — faqat mukofot bo'lganda yuklanadi */
-const RewardCeremony = lazy(() => import("@/components/RewardCeremony"));
+/**
+ * Marosim ekrani alohida bo'lak — faqat mukofot bo'lganda yuklanadi.
+ * Bo'lak yuklanmasa (oflayn yoki deploydan keyin eski xesh), xato butun
+ * sahifani yiqitmasin: marosim jim o'tkazib yuboriladi.
+ */
+const RewardCeremony = lazy<ComponentType<{ item: RewardItem; onClose: () => void }>>(() =>
+  import("@/components/RewardCeremony").catch(() => ({ default: CeremonySkipped })),
+);
+
+function CeremonySkipped({ onClose }: { onClose: () => void }) {
+  // StrictMode effektni ikki marta chaqiradi — navbatdan bittadan ortiq tushmasin
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    onClose();
+  }, [onClose]);
+  return null;
+}
 
 const RANKS_TTL_MS = 3_600_000;
 /** Bir nechta «tirik-xp» ketma-ket kelsa, /stats bir marta so'raladi. */
@@ -104,11 +121,12 @@ export function RewardWatcher() {
     };
   }, []);
 
+  const next = useCallback(() => setQueue((q) => q.slice(1)), []);
   const current = queue[0];
   if (!current) return null;
   return (
     <Suspense fallback={null}>
-      <RewardCeremony key={itemKey(current)} item={current} onClose={() => setQueue((q) => q.slice(1))} />
+      <RewardCeremony key={itemKey(current)} item={current} onClose={next} />
     </Suspense>
   );
 }

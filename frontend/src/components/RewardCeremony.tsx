@@ -1,7 +1,7 @@
 "use client";
 
 import type { Achievement, Rank } from "@/lib/api";
-import { useLang, useT } from "@/lib/lang";
+import { useLang, useT, useUz } from "@/lib/lang";
 import { byLang, rankText } from "@/lib/pickText";
 import Ceremony from "@/components/ui/Ceremony";
 import Medal from "@/components/ui/Medal";
@@ -44,13 +44,16 @@ const TXT = {
 export default function RewardCeremony({ item, onClose }: { item: RewardItem; onClose: () => void }) {
   const t = useT(TXT);
   const { lang } = useLang();
+  // Bazadan kelgan o'zbekcha matn — tanlangan yozuvda (kirill/yangi lotin)
+  const uz = useUz();
+  const db = (s: string) => (lang === "uz" ? uz(s) : s);
 
   if (item.kind === "streak") {
     return <StreakMilestone milestone={item.milestone} onClose={onClose} />;
   }
 
   if (item.kind === "rank") {
-    const name = rankText(lang, item.rank.nameUz, item.rank.nameRu);
+    const name = db(rankText(lang, item.rank.nameUz, item.rank.nameRu));
     return (
       <Ceremony
         testId="rank-ceremony"
@@ -65,13 +68,13 @@ export default function RewardCeremony({ item, onClose }: { item: RewardItem; on
   }
 
   const m = item.medal;
-  const title = byLang(lang, m.titleUz, m.titleRu, m.titleEn);
+  const title = db(byLang(lang, m.titleUz, m.titleRu, m.titleEn));
   return (
     <Ceremony
       testId="medal-ceremony"
       overline={t.medalOver}
       title={title}
-      text={byLang(lang, m.descriptionUz, m.descriptionRu, m.descriptionEn)}
+      text={db(byLang(lang, m.descriptionUz, m.descriptionRu, m.descriptionEn))}
       emblem={<Medal emoji={m.emoji} label={title} engrave={title} size="lg" />}
       extra={item.more > 0 ? <p className="text-xs uppercase tracking-[0.2em] text-zar">{t.more(item.more)}</p> : undefined}
       actionLabel={t.go}
