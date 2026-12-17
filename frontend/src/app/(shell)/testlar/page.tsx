@@ -776,14 +776,17 @@ export default function TestsPage() {
         <p className="font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-zar/90">
           {t.gamesTitle}
         </p>
-        <nav aria-label={t.gamesAria} className="mt-3 flex flex-wrap gap-2.5">
+        {/* Telefonda qat'iy 2×3 to'r, katak balandligi bir xil (ikki qator matn sig'adi): erkin
+            o'ralishda veb-shrift kelgach tugmalar boshqa qatorlarga ko'chib, panel 54 px qisqarar
+            va butun katalog sakrardi (CPU ×4 + sekin 4G: CLS 0,103) */}
+        <nav aria-label={t.gamesAria} className="mt-3 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
           {GAMES.map((g) => (
             <ButtonLink
               key={g.kind}
               href={`/oyinlar?kind=${g.kind}`}
               variant="steel"
               size="sm"
-              className="min-h-[44px]"
+              className="min-h-[52px] w-full text-center leading-tight sm:min-h-[44px] sm:w-auto"
               title={gameTxt[g.kind].desc}
             >
               <span aria-hidden>{g.emoji}</span>
