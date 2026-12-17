@@ -401,7 +401,8 @@ export default function TestsPage() {
   /* Xatolar daftari (B11): ochiqmi, qaysi savollar bo'yicha (undefined — muddati yetganlar) va holati */
   const [review, setReview] = useState(false);
   const [reviewIds, setReviewIds] = useState<number[] | undefined>(undefined);
-  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
+  /* undefined — hali yuklanmoqda (joy band qilinadi, CLS), null — xato (karta chizilmaydi) */
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null | undefined>(undefined);
   /* Daftardan chiqqanda va sinovdan davr ro'yxatiga qaytganda daftar holati, eng yaxshi
      natijalar va progress qayta o'qiladi: sinov yangi xato/rekord qo'shgan bo'ladi, sahifa esa
      o'rnatilgan holda qoladi. */
@@ -809,6 +810,14 @@ export default function TestsPage() {
               {t.resumeCancel}
             </Button>
           </div>
+        </Panel>
+      )}
+
+      {/* Daftar holati alohida so'rov bilan keladi: kelguncha karta o'rni band turadi, aks holda
+          u katalog ustiga tushib, davrlar to'rini pastga itarardi (Lighthouse CLS, telefon) */}
+      {reviewSummary === undefined && (
+        <Panel corners aria-hidden className="flex items-center p-5">
+          <span className="block h-5 w-48 max-w-full animate-pulse rounded bg-steel-2/50" />
         </Panel>
       )}
 
