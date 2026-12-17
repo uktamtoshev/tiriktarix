@@ -161,13 +161,18 @@ function TopList({ rows, value, unit }: { rows: TopPupil[]; value: (p: TopPupil)
           <div className="relative flex items-center gap-3 px-3 py-1.5 text-sm">
             <span className="w-7 shrink-0 text-center font-display text-sm font-bold text-zar-bright">{MEDALS[i] ?? i + 1}</span>
             <Face p={p} />
-            <Link href={`/oqituvchi/oquvchi/${p.profileId}`} className="min-w-0 flex-1 truncate font-semibold text-marble underline-offset-4 hover:text-zar-bright hover:underline">
+            <Link
+              href={`/oqituvchi/oquvchi/${p.profileId}`}
+              title={topPupilName(p)}
+              className="min-w-0 flex-1 truncate font-semibold text-marble underline-offset-4 hover:text-zar-bright hover:underline"
+            >
               {topPupilName(p)}
             </Link>
             <Link href={`/oqituvchi/sinf/${p.classroomId}`} className="hidden shrink-0 text-[11px] text-dust hover:text-marble sm:inline">
               {p.classroomName}
             </Link>
-            <span className="w-20 shrink-0 text-right font-display text-sm font-bold text-zar-bright">
+            {/* Telefonda qat'iy kenglik yo'q: ism uchun joy qolsin (375 px da 93 px ga qirqilardi) */}
+            <span className="shrink-0 whitespace-nowrap text-right font-display text-sm font-bold text-zar-bright sm:w-20">
               {value(p)} {unit}
             </span>
           </div>

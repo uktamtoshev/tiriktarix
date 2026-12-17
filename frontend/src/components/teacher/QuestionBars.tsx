@@ -63,8 +63,9 @@ export default function QuestionBars({ stat, lang }: { stat: QuestionStat; lang:
             <span aria-hidden className={`w-4 shrink-0 font-display font-bold ${right ? "text-feruza-bright" : "text-dust"}`}>
               {LETTERS[i] ?? i + 1}
             </span>
-            {/* Variant matni ko'rinib turadi (sichqonchasiz qurilmalarda title ishlamaydi) */}
-            <span aria-hidden className={`w-20 shrink-0 truncate sm:w-28 ${right ? "text-feruza-bright" : "text-dust"}`}>
+            {/* Variant matni ko'rinib turadi (sichqonchasiz qurilmalarda title ishlamaydi). Kesilmaydi,
+                ikkinchi qatorga o'tadi: 375 px da «Farg'ona vodiysida» 80 px ga sig'may qirqilardi */}
+            <span aria-hidden className={`w-24 shrink-0 break-words leading-tight sm:w-28 ${right ? "text-feruza-bright" : "text-dust"}`}>
               {text}
             </span>
             <div className="h-2.5 min-w-[2rem] flex-1 rounded-sm bg-steel/50" aria-hidden>
