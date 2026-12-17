@@ -1,4 +1,4 @@
-import type { Era } from "@/lib/api";
+import type { Era, Hero } from "@/lib/api";
 
 /**
  * Server komponentlari uchun backend so'rovlari.
@@ -37,4 +37,10 @@ export async function serverEra(code: string): Promise<Era | null> {
   const eras = await serverGet<Era[]>("/api/eras");
   if (!Array.isArray(eras)) return null;
   return eras.find((e) => e.code === code) ?? null;
+}
+
+/** Ajdod (to'liq portret manzili uchun). Topilmasa yoki xato bo'lsa — `null`. */
+export async function serverHero(slug: string): Promise<Hero | null> {
+  const hero = await serverGet<Hero>(`/api/heroes/${encodeURIComponent(slug)}`);
+  return hero && typeof hero === "object" && hero.slug === slug ? hero : null;
 }

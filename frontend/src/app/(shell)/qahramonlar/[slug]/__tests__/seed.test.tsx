@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import HeroChatPage from "../page";
+import HeroChatPage from "../HeroChat";
 import { reload } from "@/lib/cache";
 import { heroesKey } from "@/lib/catalog";
 import { useCountry } from "@/lib/country";

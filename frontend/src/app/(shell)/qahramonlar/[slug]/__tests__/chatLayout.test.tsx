@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import HeroChatPage from "../page";
+import HeroChatPage from "../HeroChat";
 import { Lang, useLang } from "@/lib/lang";
 
 /**

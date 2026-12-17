@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import HeroMedallion, { MedallionAccent } from "@/components/ui/HeroMedallion";
 import { heroMorphStyle } from "@/lib/heroMorph";
+import { SHRINE_SIZES } from "@/lib/heroShrine";
 
 /**
  * W3.1 «Ajdod uyg'onadi» — suhbat sahifasidagi portret.
@@ -66,7 +67,7 @@ export function HeroShrine({
           fill
           /* Kadr kesilmaydi: kvadrat bo'lmagan portret chetlarda bo'sh joy qoldiradi */
           className="tt-kenburns object-contain"
-          sizes="(min-width: 1024px) 22rem, 100vw"
+          sizes={SHRINE_SIZES}
           priority
         />
       ) : (
