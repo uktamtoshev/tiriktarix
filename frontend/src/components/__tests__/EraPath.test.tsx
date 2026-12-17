@@ -67,4 +67,12 @@ describe("EraPath", () => {
     expect(document.querySelector('[data-state="current"]')).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(4);
   });
+
+  it("ajdodlar ro'yxati hali kelmagan — «0 ta ajdod» yozilmaydi", async () => {
+    impl = () => Promise.resolve(empty);
+    render(<EraPath eraCode="temuriylar" heroes={null} />);
+    expect(screen.getByText("Davr ajdodlari sizni kutmoqda")).toBeInTheDocument();
+    expect(screen.queryByText(/0 ta ajdod/)).toBeNull();
+    await waitFor(() => expect(calls).toBeGreaterThan(0));
+  });
 });

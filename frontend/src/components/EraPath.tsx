@@ -13,6 +13,7 @@ const TXT = {
     talk: "Ajdod bilan gaplash",
     talkDone: (k: number, n: number) => `${k} / ${n} ajdod bilan gaplashdingiz`,
     talkTodo: (n: number) => `Davrning ${n} ta ajdodi sizni kutmoqda`,
+    talkWait: "Davr ajdodlari sizni kutmoqda",
     micro: "Mikro-dars",
     microHint: "5 karta va 3 savol — 3 daqiqa",
     quiz: "Davr testi",
@@ -30,6 +31,7 @@ const TXT = {
     talk: "Поговорить с предком",
     talkDone: (k: number, n: number) => `Вы поговорили с ${k} из ${n} предков`,
     talkTodo: (n: number) => `Вас ждут предки этой эпохи: ${n}`,
+    talkWait: "Вас ждут предки этой эпохи",
     micro: "Микро-урок",
     microHint: "5 карточек и 3 вопроса — 3 минуты",
     quiz: "Тест эпохи",
@@ -47,6 +49,7 @@ const TXT = {
     talk: "Talk to the ancestor",
     talkDone: (k: number, n: number) => `You talked to ${k} of ${n} ancestors`,
     talkTodo: (n: number) => `The ancestors of this era are waiting: ${n}`,
+    talkWait: "The ancestors of this era are waiting",
     micro: "Micro-lesson",
     microHint: "5 cards and 3 questions — 3 minutes",
     quiz: "Era quiz",
@@ -95,7 +98,11 @@ export function pathNodes(
  * «Davr yo'li» (B93, ex-B45): davr sahifasida to'rt tugun — ajdod bilan gaplash → mikro-dars → test → o'yin.
  * Holat — progress-summary'dan; xato bo'lsa yo'l belgisiz ko'rinadi, sahifa buzilmaydi.
  */
-export default function EraPath({ eraCode, heroes }: { eraCode: string; heroes: Hero[] }) {
+/**
+ * `heroes` — `null`, ajdodlar ro'yxati hali kelmagan bo'lsa: davr sahifasi endi serverda
+ * chiziladi va ro'yxat keyinroq keladi — shu paytda «0 ta ajdod» yozilmasin, son ko'rsatilmaydi.
+ */
+export default function EraPath({ eraCode, heroes }: { eraCode: string; heroes: Hero[] | null }) {
   const t = useT(TXT);
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
 
@@ -109,7 +116,7 @@ export default function EraPath({ eraCode, heroes }: { eraCode: string; heroes: 
     };
   }, []);
 
-  const slugs = heroes.map((h) => h.slug);
+  const slugs = (heroes ?? []).map((h) => h.slug);
   const { nodes, talked, quiz } = pathNodes(eraCode, slugs, progress);
   const current = nodes.find((n) => n.done === false)?.id ?? null;
 
@@ -117,7 +124,7 @@ export default function EraPath({ eraCode, heroes }: { eraCode: string; heroes: 
     talk: {
       href: `/qahramonlar?davr=${encodeURIComponent(eraCode)}`,
       label: t.talk,
-      hint: talked > 0 ? t.talkDone(talked, slugs.length) : t.talkTodo(slugs.length),
+      hint: talked > 0 ? t.talkDone(talked, slugs.length) : heroes ? t.talkTodo(slugs.length) : t.talkWait,
     },
     micro: { href: `/mikro-dars/era/${encodeURIComponent(eraCode)}`, label: t.micro, hint: t.microHint },
     quiz: {

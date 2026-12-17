@@ -232,7 +232,7 @@ export default function EraView({ code, initialEra }: { code: string; initialEra
         </ButtonLink>
       </Panel>
 
-      <EraPath eraCode={era.code} heroes={eraHeroes} />
+      <EraPath eraCode={era.code} heroes={heroesData ? eraHeroes : null} />
 
       <SectionTitle overline={t.overline} title={db(eraName(era, lang))} />
 
