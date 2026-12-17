@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import { serverHero } from "@/lib/serverApi";
@@ -13,12 +14,27 @@ import HeroChatPage from "./HeroChat";
  * Ilgari rasm JS → gidratatsiya → `/api/heroes/<slug>` → rasm zanjirining oxirida
  * yuklanardi (Lighthouse, kompyuter: LCP 0,9 → 1,4 s); endi u JS bilan parallel keladi.
  *
- * Faqat `lg` va undan keng ekranda: telefonda mehrob yig'iq kartada yashirin,
- * katta rasm bekorga yuklanmasin. Ajdod topilmasa yoki backend javob bermasa —
- * hech narsa oldindan yuklanmaydi, sahifa avvalgidek ishlaydi.
+ * Ajdod so'rovi sahifani KUTTIRMAYDI: u alohida Suspense ichida, suhbat esa
+ * darhol chiziladi (zaldan o'tishdagi portret «uchishi» ham kechikmaydi).
  */
 export default async function HeroPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  return (
+    <>
+      <Suspense fallback={null}>
+        <PortraitPreload slug={slug} />
+      </Suspense>
+      <HeroChatPage params={params} />
+    </>
+  );
+}
+
+/**
+ * Faqat `lg` va undan keng ekranda: telefonda mehrob yig'iq kartada yashirin,
+ * katta rasm bekorga yuklanmasin. Ajdod topilmasa yoki backend javob bermasa —
+ * hech narsa oldindan yuklanmaydi.
+ */
+async function PortraitPreload({ slug }: { slug: string }) {
   const hero = await serverHero(slug);
   const full = hero?.portraitUrl ? (hero.portraitFullUrl ?? hero.portraitUrl) : null;
   if (full) {
@@ -31,5 +47,5 @@ export default async function HeroPage({ params }: { params: Promise<{ slug: str
       media: SHRINE_MEDIA,
     });
   }
-  return <HeroChatPage params={params} />;
+  return null;
 }
