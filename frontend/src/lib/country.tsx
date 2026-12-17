@@ -34,7 +34,7 @@ export const COUNTRY_NAME: Record<Country, { uz: string; ru: string; uk: string;
 };
 
 const STORAGE_KEY = "tirik-mamlakat";
-const DEFAULT_COUNTRY: Country = "UZ";
+export const DEFAULT_COUNTRY: Country = "UZ";
 
 function isCountry(value: unknown): value is Country {
   return value === "UZ";
