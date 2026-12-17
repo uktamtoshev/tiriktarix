@@ -112,7 +112,10 @@ function parseSections(text: string) {
  */
 export default function EraView({ code, initialEra }: { code: string; initialEra: Era | null }) {
   const t = useT(TXT);
-  const { lang } = useLang();
+  // `script` ham hook'dan: sahifa serverda chiziladi, gidratatsiyada esa hook serverdagi
+  // yozuvni (lotin) qaytaradi. Hook'siz yordamchilar (eraName, formatYear) o'zi
+  // localStorage ni o'qib, kirillda React #418 (matn mos kelmadi) berardi.
+  const { lang, script } = useLang();
   // Bazadan kelgan o'zbekcha matn — tanlangan yozuvda (kirill/yangi lotin)
   const uz = useUz();
   const db = (text: string) => (lang === "uz" ? uz(text) : text);
@@ -171,7 +174,7 @@ export default function EraView({ code, initialEra }: { code: string; initialEra
           {eraEmoji(era.code)}
         </p>
         <h1 className="mt-4 font-display text-2xl font-bold uppercase leading-tight tracking-[0.06em] text-marble sm:text-3xl">
-          {db(eraName(era, lang))}
+          {db(eraName(era, lang, script))}
         </h1>
         {era.yearFrom !== null && (
           <Badge tone="dust" className="mt-4">
@@ -179,14 +182,14 @@ export default function EraView({ code, initialEra }: { code: string; initialEra
             <YearDrum
               text={
                 era.yearTo === null
-                  ? `${formatYear(era.yearFrom, lang)} — ${formatYear(null, lang)}`
-                  : formatRange(era.yearFrom, era.yearTo, lang)
+                  ? `${formatYear(era.yearFrom, lang, undefined, script)} — ${formatYear(null, lang, undefined, script)}`
+                  : formatRange(era.yearFrom, era.yearTo, lang, script)
               }
             />
           </Badge>
         )}
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-dust">
-          {db(eraDescription(era, lang))}
+          {db(eraDescription(era, lang, script))}
         </p>
         {/* W5.2: davr ajdodlari saf tortib chiqadi. Joy oldindan band — ro'yxat kechiksa ham sakrash yo'q */}
         {((heroesData === undefined && !heroesError) || eraHeroes.length > 0) && (
@@ -234,7 +237,7 @@ export default function EraView({ code, initialEra }: { code: string; initialEra
 
       <EraPath eraCode={era.code} heroes={heroesData ? eraHeroes : null} />
 
-      <SectionTitle overline={t.overline} title={db(eraName(era, lang))} />
+      <SectionTitle overline={t.overline} title={db(eraName(era, lang, script))} />
 
       {sections.length > 0 ? (
         <div className="space-y-4">

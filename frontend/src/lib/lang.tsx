@@ -273,8 +273,10 @@ export function useT<T>(texts: Texts<T>): T {
  * То же самое вне компонента — когда язык уже известен. O'zbekcha uchun
  * joriy yozuv ombordan o'qiladi (chaqiruvchi `useLang()` orqali qayta chiziladi).
  */
-export function pick<T>(texts: Texts<T>, lang: Lang): T {
-  if (lang === "uz") return uzTexts(texts, currentScript());
+export function pick<T>(texts: Texts<T>, lang: Lang, script?: UzScript): T {
+  // `script` — server chizgan sahifada (gidratatsiya) hook'dan olingan yozuv; berilmasa —
+  // localStorage dagi joriy yozuv (serverdagi lotin HTML bilan to'qnashishi mumkin)
+  if (lang === "uz") return uzTexts(texts, script ?? currentScript());
   return texts[lang] ?? texts.uz;
 }
 

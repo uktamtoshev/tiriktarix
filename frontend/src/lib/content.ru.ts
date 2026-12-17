@@ -17,6 +17,7 @@
  */
 
 import { Lang, uzText } from "@/lib/lang";
+import { translit, type UzScript } from "@/lib/translit";
 
 /**
  * Ruscha matn bo'sh bo'lsa o'zbekchasini beradi. Bo'sh satr ham «yo'q».
@@ -30,12 +31,17 @@ function pick<T extends string | null>(
   uz: T,
   lang: Lang,
   en?: string | null,
+  script?: UzScript,
 ): T | string {
   // `en`: inglizcha ustun (V357+/V404). Bo'sh bo'lsa — o'zbekcha asl (ruscha emas).
   // O'zbekcha asl (yoki bo'sh tarjima o'rniga zaxira) tanlangan yozuvda
   // ko'rsatiladi: kirill/yangi lotinda davr, voqea, film nomlari lotincha
   // qolib ketmasin. `uzText` lotin yozuvida va serverda matnga tegmaydi.
-  const fallback = (): T | string => (uz == null ? uz : uzText(uz));
+  // `script` berilsa — shu yozuvda (server chizgan sahifa gidratatsiyasi: useLang() dagi yozuv
+  // serverdagi bilan bir xil); berilmasa — localStorage dagi joriy yozuv (uzText).
+  const toScript = (s: string): string =>
+    script === undefined ? uzText(s) : script === "latn" ? s : translit(s, script);
+  const fallback = (): T | string => (uz == null ? uz : toScript(uz));
   if (lang === "en") return en != null && en.trim() !== "" ? en : fallback();
   if (lang !== "ru") return fallback();
   return ru != null && ru.trim() !== "" ? ru : fallback();
@@ -45,16 +51,18 @@ function pick<T extends string | null>(
 export function eraName(
   era: { nameUz: string; nameRu?: string | null; nameEn?: string | null },
   lang: Lang,
+  script?: UzScript,
 ): string {
-  return pick(era.nameRu, era.nameUz, lang, era.nameEn);
+  return pick(era.nameRu, era.nameUz, lang, era.nameEn, script);
 }
 
 /** Davr tavsifi. */
 export function eraDescription(
   era: { descriptionUz: string; descriptionRu?: string | null; descriptionEn?: string | null },
   lang: Lang,
+  script?: UzScript,
 ): string {
-  return pick(era.descriptionRu, era.descriptionUz, lang, era.descriptionEn);
+  return pick(era.descriptionRu, era.descriptionUz, lang, era.descriptionEn, script);
 }
 
 /** Vaqt lentasi voqeasi. */

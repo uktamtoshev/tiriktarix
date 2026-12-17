@@ -1,6 +1,7 @@
 /** Davrlar bilan ishlash uchun umumiy yordamchilar (bir nechta sahifa ishlatadi). */
 
 import { Lang, pick } from "@/lib/lang";
+import type { UzScript } from "@/lib/translit";
 
 /**
  * Davr belgilari. Kalit — `eras.code`, u butun jadval bo'yicha yagona.
@@ -38,18 +39,18 @@ const TXT = {
 };
 
 /** Milodgacha bo'lgan yillar manfiy saqlanadi: -329 → «329 m.a.» / «329 до н. э.». */
-export function formatYear(year: number | null, lang: Lang, openLabel?: string): string {
-  const t = pick(TXT, lang);
+export function formatYear(year: number | null, lang: Lang, openLabel?: string, script?: UzScript): string {
+  const t = pick(TXT, lang, script);
   if (year === null) return openLabel ?? t.open;
   return year < 0 ? t.bc(Math.abs(year)) : String(year);
 }
 
 /** Voqea oralig'i: bir yil bo'lsa bitta son, aks holda «dan — gacha». */
-export function formatRange(yearFrom: number, yearTo: number | null, lang: Lang): string {
+export function formatRange(yearFrom: number, yearTo: number | null, lang: Lang, script?: UzScript): string {
   if (yearTo && yearTo !== yearFrom) {
-    return `${formatYear(yearFrom, lang)} — ${formatYear(yearTo, lang)}`;
+    return `${formatYear(yearFrom, lang, undefined, script)} — ${formatYear(yearTo, lang, undefined, script)}`;
   }
-  return formatYear(yearFrom, lang);
+  return formatYear(yearFrom, lang, undefined, script);
 }
 
 /**

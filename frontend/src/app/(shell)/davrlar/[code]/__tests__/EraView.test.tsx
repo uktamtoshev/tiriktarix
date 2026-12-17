@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import { useLang, type LangChoice } from "@/lib/lang";
 import type { Era } from "@/lib/api";
 
 /**
@@ -50,4 +53,36 @@ describe("EraView", () => {
     render(<EraView code="temuriylar" initialEra={null} />);
     expect(screen.getByRole("status")).toHaveTextContent("Yuklanmoqda");
   });
+
+  afterEach(() => switchLang("uz"));
+
+  it("kirill yozuvida gidratatsiya serverdagi lotin HTML bilan to'qnashmaydi (React #418)", async () => {
+    // Qadimgi davr: «m.a.» yili va tugash yili yo'q («hozirgacha») — ikkalasi ham yozuvga o'giriladi
+    const era: Era = { ...ERA, yearFrom: -3000, yearTo: null };
+    // Server: localStorage yo'q — lotin
+    switchLang("uz");
+    const html = renderToString(<EraView code="temuriylar" initialEra={era} />);
+    expect(html).toContain("Temuriylar davri");
+    // Brauzer: bola kirill yozuvini tanlagan
+    switchLang("uz-cyrl");
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(container, <EraView code="temuriylar" initialEra={era} />, {
+        onRecoverableError: (e) => errors.push(e),
+      });
+    });
+    expect(errors).toEqual([]);
+    // Gidratatsiyadan keyin — tanlangan yozuvda
+    expect(container.querySelector("h1")?.textContent).toBe("Темурийлар даври");
+    container.remove();
+  });
 });
+
+/* Til ombori modul darajasida keshlanadi — setChoice orqali almashtiriladi. */
+function switchLang(choice: LangChoice) {
+  const { result } = renderHook(() => useLang());
+  act(() => result.current.setChoice(choice));
+}
